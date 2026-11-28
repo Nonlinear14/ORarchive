@@ -151,6 +151,9 @@
 }
 
 .handout-card-open {
+  /* 블록으로: inline-block 버튼이면 Safari · iPad(WebKit)가 칸 밖으로 잘린 롤꾸 미리보기 높이까지 줄 높이에 넣어
+     같은 줄 카드가 모두 길어진다 (2026-11-29) */
+  display: block;
   border: 0;
   padding: 0;
   width: 100%;
