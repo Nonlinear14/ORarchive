@@ -12,9 +12,9 @@ import { useMyDocuments } from '../../../lib/useMyDocuments'
 import { useRepository } from '../../../lib/useRepository'
 import { logPlatformChip } from '../../../lib/kindChips'
 import '../roll20/roll20Log.css'
-import { ImportLogDialog } from '../roll20/pages/ImportLogDialog'
+import { NewLogDialog } from './NewLogDialog'
 
-/** /logs — 로그 아카이브 › 로그 목록: 내 로그 목록 + 새 로그 불러오기 (코코포리아 로그도 생기면 여기에 함께) */
+/** /logs — 로그 아카이브 › 로그 목록: 내 로그 목록 + 새 로그 불러오기 (Roll20 / 코코포리아 탭) */
 type Platform = 'all' | 'Roll20' | '코코포리아'
 
 export default function LogListPage() {
@@ -97,7 +97,7 @@ export default function LogListPage() {
             </>
           ))}
       </section>
-      {importing && <ImportLogDialog onClose={() => setImporting(false)} />}
+      {importing && <NewLogDialog onClose={() => setImporting(false)} />}
       {deleting && (
         <ConfirmDialog
           title="로그를 삭제할까요?"

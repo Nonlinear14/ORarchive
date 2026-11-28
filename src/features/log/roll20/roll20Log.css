@@ -300,6 +300,29 @@
   margin: 0;
 }
 
+.import-ways.single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* 새 로그 불러오기: 플랫폼 탭 */
+.import-platforms {
+  margin: 14px 0 0;
+  max-width: 360px;
+}
+
+.import-platforms button {
+  font-weight: 600;
+}
+
+.import-platforms button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.import-lock {
+  margin: 8px 0 0;
+}
+
 @media (max-width: 750px) {
   .import-ways {
     grid-template-columns: minmax(0, 1fr);

@@ -71,7 +71,10 @@ describe('로그 목록 · Roll20 로그 편집 — 불러오기', () => {
     expect(await screen.findByText('아직 불러온 로그가 없어요.')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: /새 로그 불러오기/ }))
-    const dialog = screen.getByRole('dialog', { name: 'Roll20 로그 불러오기' })
+    // 로그 목록에서는 Roll20 / 코코포리아 탭이 있는 "새 로그 불러오기" 창 (처음엔 Roll20 탭)
+    const modal = screen.getByRole('dialog', { name: '새 로그 불러오기' })
+    expect(within(modal).getByRole('tab', { name: 'Roll20 로그' })).toHaveAttribute('aria-selected', 'true')
+    const dialog = within(modal).getByRole('tabpanel', { name: 'Roll20 로그' })
     const file = new File([SAMPLE], 'Chat Log for 안개 낀 도서관.html', { type: 'text/html' })
     fireEvent.change(within(dialog).getByLabelText('채팅 로그 HTML 파일'), { target: { files: [file] } })
 

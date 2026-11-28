@@ -1,4 +1,4 @@
-import { useRef, useState, type ClipboardEvent, type DragEvent } from 'react'
+import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { Icon } from '../../../../components/Icon'
 import { Modal } from '../../../../components/Modal'
@@ -50,6 +50,18 @@ function Summary({ result, fileName }: { result: ParseResult; fileName?: string 
 
 /** 새 Roll20 로그 불러오기: HTML 파일 올리기(왼쪽) · 채팅 아카이브 붙여넣기(오른쪽)를 한 화면에 */
 export function ImportLogDialog({ onClose }: { onClose(): void }) {
+  return (
+    <Modal title="Roll20 로그 불러오기" eyebrow="LOG ARCHIVE / ROLL20" onClose={onClose} wide className="import-modal">
+      <Roll20ImportBody onClose={onClose} />
+    </Modal>
+  )
+}
+
+/**
+ * 불러오기 창의 내용 (Roll20 로그 불러오기 창 · 로그 목록의 "새 로그 불러오기" 창 Roll20 탭이 같이 쓴다).
+ * onInput: 로그를 읽어 결과가 생기면 true (새 로그 불러오기 창은 그동안 다른 플랫폼 탭을 막는다)
+ */
+export function Roll20ImportBody({ onClose, onInput }: { onClose(): void; onInput?(has: boolean): void }) {
   const repo = useRepository()
   const navigate = useNavigate()
   const [reading, setReading] = useState(false)
@@ -60,6 +72,8 @@ export function ImportLogDialog({ onClose }: { onClose(): void }) {
   const [saving, setSaving] = useState(false)
   const [dragging, setDragging] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
+  const hasResult = result !== null
+  useEffect(() => onInput?.(hasResult), [onInput, hasResult])
 
   function read(html: string, name?: string) {
     setError(null)
@@ -127,7 +141,7 @@ export function ImportLogDialog({ onClose }: { onClose(): void }) {
   }
 
   return (
-    <Modal title="Roll20 로그 불러오기" eyebrow="LOG ARCHIVE / ROLL20" onClose={onClose} wide className="import-modal">
+    <>
       {/* 두 가지 불러오기를 한 화면에 (2026-11-29): 왼쪽 HTML 파일 · 오른쪽 붙여넣기 (좁은 화면은 위아래) */}
       <div className="import-ways">
         <section className="import-way" aria-labelledby="import-way-file">
@@ -216,6 +230,6 @@ export function ImportLogDialog({ onClose }: { onClose(): void }) {
         </button>
       </div>
       <p className="field-help">원본 파일은 서버에 올리지 않아요. 불러온 편집본만 내 계정에 비공개로 저장돼요.</p>
-    </Modal>
+    </>
   )
 }

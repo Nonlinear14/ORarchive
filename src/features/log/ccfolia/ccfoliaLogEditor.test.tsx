@@ -79,6 +79,32 @@ describe('코코포리아 로그 편집', () => {
     expect(fake.control.tables.documents[0]).toMatchObject({ type: 'log', title: '안개 낀 밤' })
   })
 
+  it('로그 목록의 새 로그 불러오기: 코코포리아 탭에서 읽으면 Roll20 탭을 막는다 · 불러오면 코코포리아 편집으로', async () => {
+    const fake = createFakeSupabase()
+    renderApp('/logs', { client: fake.client })
+    fireEvent.click(await screen.findByRole('button', { name: /새 로그 불러오기/ }))
+    const modal = screen.getByRole('dialog', { name: '새 로그 불러오기' })
+    const roll20Tab = within(modal).getByRole('tab', { name: 'Roll20 로그' })
+    const ccfTab = within(modal).getByRole('tab', { name: '코코포리아 로그' })
+    expect(roll20Tab).toHaveAttribute('aria-selected', 'true')
+    fireEvent.click(ccfTab)
+    const panel = within(modal).getByRole('tabpanel', { name: '코코포리아 로그' })
+    expect(within(panel).getByRole('region', { name: /HTML · JSON 파일로 불러오기/ })).toBeInTheDocument()
+
+    // 읽기에 실패하면 막지 않는다
+    fireEvent.change(within(panel).getByLabelText('코코포리아 로그 파일'), { target: { files: [new File(['<p>아님</p>'], 'x.html', { type: 'text/html' })] } })
+    expect(await within(panel).findByText(/코코포리아 로그 형식이 아니에요/)).toBeInTheDocument()
+    expect(roll20Tab).toBeEnabled()
+
+    fireEvent.change(within(panel).getByLabelText('코코포리아 로그 파일'), { target: { files: [new File([JSON_SAMPLE], '안개 낀 밤.json', { type: 'application/json' })] } })
+    expect(await within(panel).findByText(/메시지 5개/)).toBeInTheDocument()
+    expect(roll20Tab).toBeDisabled()
+    expect(within(modal).getByRole('note')).toHaveTextContent('코코포리아 로그를 읽었어요')
+    fireEvent.click(within(panel).getByRole('button', { name: '불러오기' }))
+    await stage()
+    expect(screen.getByTestId('location').textContent).toMatch(/^\/studio\/log\/ccfolia\//)
+  })
+
   it('JSON 파일도 불러온다: 주사위 결과를 이어 붙이고, 프로필 이미지를 저널로 넣는다', async () => {
     const fake = createFakeSupabase()
     renderApp('/studio/log/ccfolia', { client: fake.client })
