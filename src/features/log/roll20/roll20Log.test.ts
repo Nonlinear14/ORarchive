@@ -16,7 +16,7 @@ import {
 } from './edits'
 import { inlineCss, logBlogCode, logFileName, logHtmlFile } from './export'
 import { isRoll20Log, resolveLog, serializeLog } from './model'
-import { detectRule, parseRoll20Log, Roll20ParseError } from './parse'
+import { parseRoll20Log, Roll20ParseError } from './parse'
 import { extensionSetsDescItalic, logCss, renderMessagesHtml, textToHtml, visibleMessages } from './render'
 import { editableHtmlToText } from './editor/inlineText'
 import { isEditable } from './model'
@@ -61,8 +61,10 @@ describe('Roll20 로그 읽기', () => {
     expect(roll).toMatchObject({ speaker: 'GM 하워드 (GM)', you: true })
     expect(roll.html).toContain('sheet-rolltemplate-coc-1')
     expect(whisper).toMatchObject({ speaker: '엘리너', whisper: 'from', text: '발자국 크기 기억나세요?' })
-    expect(stats).toMatchObject({ messages: 7, speakers: 2, whispers: 1, hidden: 1, rolls: 1, brokenAvatars: 1, sheetCss: true, rule: '크툴루의 부름' })
-    expect(content.rule).toBe('크툴루의 부름')
+    expect(stats).toMatchObject({ messages: 7, speakers: 2, whispers: 1, hidden: 1, rolls: 1, brokenAvatars: 1, sheetCss: true })
+    // 룰 인식은 없앴다 (2026-11-29): 새로 불러온 로그에는 룰을 저장하지 않는다
+    expect(content.rule).toBeUndefined()
+    expect('rule' in stats).toBe(false)
   })
 
   it('다른 사람이 쓴 HTML 의 스크립트·이벤트·javascript: 주소를 지우고, 시트 CSS 의 @import 를 지운다', () => {
@@ -264,14 +266,10 @@ describe('바로 수정한 글자 읽기', () => {
   })
 })
 
-describe('룰 감지 · 저널 주소', () => {
-  it('시트 롤템플릿 이름으로 룰을 알아낸다', () => {
-    expect(detectRule('<div class="sheet-rolltemplate-coc-1">')).toBe('크툴루의 부름')
-    expect(detectRule('<div class="sheet-rolltemplate-InsDice">')).toBe('인세인')
-    expect(detectRule('.sheet-rolltemplate-Ninpo{}')).toBe('인세인')
-    expect(detectRule('<div class="sheet-rolltemplate-atkdmg">')).toBe('D&D 5판')
-    expect(detectRule('<div class="sheet-rolltemplate-mysheet">')).toBe('')
-    expect(detectRule('그냥 대화')).toBe('')
+describe('예전 룰 값 · 저널 주소', () => {
+  it('예전에 저장된 룰 값은 지우지 않고 그대로 둔다 (화면에는 보이지 않음)', () => {
+    expect(resolveLog({ format: 'roll20-log', v: 1, messages: [], rule: '크툴루의 부름' }).rule).toBe('크툴루의 부름')
+    expect(resolveLog({ format: 'roll20-log', v: 1, messages: [] }).rule).toBeUndefined()
   })
 
   it('저널로 쓸 수 있는 주소: 웹 주소와 불러온 이미지(data:image)만', () => {

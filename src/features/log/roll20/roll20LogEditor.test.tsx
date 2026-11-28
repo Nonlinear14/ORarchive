@@ -80,15 +80,14 @@ describe('로그 목록 · Roll20 로그 편집 — 불러오기', () => {
     expect(within(dialog).getByText(/저널 1개가 PC 폴더 경로예요/)).toBeInTheDocument()
     expect(within(dialog).getByLabelText('로그 이름')).toHaveValue('안개 낀 도서관')
 
-    expect(within(dialog).getByLabelText('룰')).toHaveValue('크툴루의 부름')
-    fireEvent.change(within(dialog).getByLabelText('룰'), { target: { value: '크툴루의 부름 7판' } })
+    expect(within(dialog).queryByLabelText('룰')).toBeNull() // 룰 인식 없음 (2026-11-29)
     fireEvent.click(within(dialog).getByRole('button', { name: '불러오기' }))
     await stage()
     const doc = fake.control.tables.documents[0]
     expect(doc).toMatchObject({ type: 'log', title: '안개 낀 도서관' })
     expect(screen.getByTestId('location').textContent).toBe(`/studio/log/roll20/${doc.id}`)
     expect(resolveLog(doc.content as never).messages).toHaveLength(5)
-    expect(resolveLog(doc.content as never).rule).toBe('크툴루의 부름 7판')
+    expect(resolveLog(doc.content as never).rule).toBeUndefined()
   })
 
   it('채팅 아카이브를 복사해 붙여 넣어도 읽는다 · 채팅이 아니면 알려 준다', async () => {
@@ -387,15 +386,14 @@ describe('Roll20 로그 편집 — 편집 화면', () => {
     await waitFor(() => expect(saved().messages[1].text).toBe('책장 번호가 이상해요.'), { timeout: 3000 })
   })
 
-  it('룰: 감지한 룰을 머리에 보여 주고, 바꿀 수 있고, 로그 목록에는 룰 대신 플랫폼 칩 · 안내와 내보내기는 미리보기 위아래', async () => {
-    const { client, row: doc, saved } = seedLog()
+  it('룰 칸 없음 (예전 룰 값은 그대로) · 로그 목록에는 플랫폼 칩 · 안내와 내보내기는 미리보기 위아래', async () => {
+    const fake = createFakeSupabase()
+    const doc = fake.control.insertDocument({ type: 'log', title: '안개 낀 도서관', content: { ...serializeLog(parseRoll20Log(SAMPLE).content), rule: '크툴루의 부름 7판' } })
+    const client = fake.client
     renderApp(`/studio/log/roll20/${doc.id}`, { client })
     await stage()
-    const rule = screen.getByLabelText('룰')
-    expect(rule).toHaveValue('크툴루의 부름')
-    fireEvent.change(rule, { target: { value: '크툴루의 부름 7판' } })
-    fireEvent.blur(rule)
-    await waitFor(() => expect(saved().rule).toBe('크툴루의 부름 7판'), { timeout: 3000 })
+    expect(screen.queryByLabelText('룰')).toBeNull()
+    expect(screen.queryByText('크툴루의 부름 7판')).toBeNull()
 
     const preview = screen.getByRole('region', { name: '로그 미리보기' })
     expect(within(preview).getByText(/원본 파일은 서버에 올리지 않아요/)).toBeInTheDocument()

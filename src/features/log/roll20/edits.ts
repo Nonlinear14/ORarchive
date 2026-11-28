@@ -195,10 +195,6 @@ export const setOption =
     return { ...stored, options: { ...options, [key]: value } }
   }
 
-export const setRule =
-  (rule: string): LogEdit =>
-  (stored) =>
-    stored.rule === rule ? stored : { ...stored, rule }
 
 /** 찾아 바꾸기: 수정 가능한 메시지의 글자만 바꾼다 (꾸민 글자는 꾸밈을 두고 글자만, 판정·주사위는 건드리지 않는다) */
 export function countMatches(messages: LogMessage[], find: string): number {

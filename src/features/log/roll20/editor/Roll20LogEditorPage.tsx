@@ -26,11 +26,10 @@ import {
   setMessageSpeaker,
   setMessageHtml,
   setMessageText,
-  setRule,
   type LogEdit,
 } from '../edits'
 import { logBlogCode, logFileName, logHtmlFile } from '../export'
-import { isEditable, isRoll20Log, resolveLog, RULE_SUGGESTIONS, speakersOf, type LogMessage, type Roll20LogContent } from '../model'
+import { isEditable, isRoll20Log, resolveLog, speakersOf, type LogMessage, type Roll20LogContent } from '../model'
 import { visibleMessages } from '../render'
 import '../../../handout/studio/HandoutStudio.css'
 import '../roll20Log.css'
@@ -146,39 +145,6 @@ function MessageSheet({
         </button>
       </div>
     </>
-  )
-}
-
-/** 룰 칸: 입력을 마치면(포커스가 빠지거나 Enter) 반영 */
-function RuleField({ rule, onCommit }: { rule: string; onCommit(rule: string): void }) {
-  const [draft, setDraft] = useState<string | null>(null)
-  const commit = () => {
-    if (draft !== null && draft.trim() !== rule) onCommit(draft.trim())
-    setDraft(null)
-  }
-  return (
-    <div className="rule-field">
-      <label htmlFor="log-rule">룰</label>
-      <input
-        id="log-rule"
-        className="field-input"
-        list="log-rule-suggestions"
-        maxLength={60}
-        placeholder="기타"
-        value={draft ?? rule}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={commit}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') e.currentTarget.blur()
-          if (e.key === 'Escape') setDraft(null)
-        }}
-      />
-      <datalist id="log-rule-suggestions">
-        {RULE_SUGGESTIONS.map((r) => (
-          <option key={r} value={r} />
-        ))}
-      </datalist>
-    </div>
   )
 }
 
@@ -324,7 +290,6 @@ function LogEditor({ doc, draft, content, status, offlineCopy, edit, flush, chil
             Roll20 로그 · 메시지 {content.messages.length.toLocaleString('ko-KR')}개 · v{doc.version} ·{' '}
             {offlineCopy ? '이 기기에 저장해 둔 사본' : `${formatRelativeTime(doc.updated_at)} 서버에 저장`}
           </p>
-          <RuleField rule={content.rule} onCommit={(rule) => apply(setRule(rule))} />
         </div>
         <div className="editor-toolbar">
           <SaveStatusChip status={status} />

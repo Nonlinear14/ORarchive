@@ -504,25 +504,6 @@
 }
 
 /* 머리의 룰 칸 */
-.rule-field {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 8px;
-  max-width: 280px;
-}
-
-.rule-field label {
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--text-muted);
-  flex: none;
-}
-
-.rule-field .field-input {
-  padding: 6px 9px;
-}
-
 /* 캐릭터: 저널 버튼 · 색 동그라미 · 숨기기/삭제 */
 .char-av-btn {
   border: 0;
