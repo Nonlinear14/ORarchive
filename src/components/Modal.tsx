@@ -8,10 +8,12 @@ interface ModalProps {
   children: ReactNode
   /** 넓은 창 (코드 보기 등) */
   wide?: boolean
+  /** 창(modal-card)에 덧붙일 class */
+  className?: string
 }
 
 /** 목업의 modal-overlay / modal-card. Esc·배경 클릭으로 닫힌다. */
-export function Modal({ title, eyebrow, onClose, children, wide = false }: ModalProps) {
+export function Modal({ title, eyebrow, onClose, children, wide = false, className }: ModalProps) {
   const titleId = useId()
   const cardRef = useRef<HTMLDivElement>(null)
 
@@ -37,7 +39,7 @@ export function Modal({ title, eyebrow, onClose, children, wide = false }: Modal
         if (event.target === event.currentTarget) onClose()
       }}
     >
-      <div className={wide ? 'modal-card wide' : 'modal-card'} role="dialog" aria-modal="true" aria-labelledby={titleId} ref={cardRef}>
+      <div className={['modal-card', wide ? 'wide' : '', className ?? ''].filter(Boolean).join(' ')} role="dialog" aria-modal="true" aria-labelledby={titleId} ref={cardRef}>
         <button type="button" className="modal-x" aria-label="닫기" onClick={onClose}>
           ×
         </button>

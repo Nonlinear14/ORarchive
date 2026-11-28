@@ -245,21 +245,66 @@
 }
 
 /* 불러오기 창 */
-.import-tabs {
-  margin: 16px 0 14px;
+/* 로그 불러오기 창: HTML 파일(왼쪽) · 붙여넣기(오른쪽)를 한 화면에 (2026-11-29) */
+.modal-card.import-modal {
+  width: min(900px, 100%);
 }
 
-.import-tabs button {
-  display: inline-flex;
+.import-ways {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  margin: 16px 0 6px;
+}
+
+.import-way {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.import-way-title {
+  display: flex;
   align-items: center;
-  justify-content: center;
   gap: 6px;
+  margin: 0 0 10px;
+  font-size: 14px;
   font-weight: 700;
+  color: var(--text);
 }
 
-.import-tabs .ico {
+.import-way-title .ico {
   width: 15px;
   height: 15px;
+  color: var(--text-muted);
+}
+
+.import-way .dropzone,
+.import-way .pastezone {
+  box-sizing: border-box;
+  height: 120px;
+  min-height: 0;
+  margin-bottom: 12px;
+}
+
+.import-way .dropzone {
+  align-content: center;
+}
+
+.import-way .pastezone {
+  padding: 48px 18px 0;
+  resize: none;
+}
+
+.import-way .field-help {
+  margin: 0;
+}
+
+@media (max-width: 750px) {
+  .import-ways {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px;
+  }
 }
 
 .dropzone {
@@ -275,8 +320,9 @@
   cursor: pointer;
 }
 
+/* 창이 열릴 때 저절로 받은 포커스에는 테두리를 그리지 않는다 (키보드로 왔을 때만) */
 .dropzone.dragging,
-.dropzone:focus-within {
+.dropzone:has(input:focus-visible) {
   border-color: var(--point);
   outline: 2px solid var(--point);
   outline-offset: 2px;

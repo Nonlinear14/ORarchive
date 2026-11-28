@@ -11,8 +11,6 @@ import { parseRoll20Log, type ParseResult } from '../parse'
 /** 편집본 크기 한도. 이보다 크면 자동 저장이 느려지고 무료 DB 용량을 많이 써서 막는다 */
 const MAX_CONTENT_BYTES = 8 * 1024 * 1024
 
-type Tab = 'file' | 'paste'
-
 function Summary({ result, fileName }: { result: ParseResult; fileName?: string }) {
   const { stats } = result
   const n = (v: number) => v.toLocaleString('ko-KR')
@@ -50,11 +48,10 @@ function Summary({ result, fileName }: { result: ParseResult; fileName?: string 
   )
 }
 
-/** 새 Roll20 로그 불러오기: HTML 파일 올리기 / 채팅 아카이브 붙여넣기 */
+/** 새 Roll20 로그 불러오기: HTML 파일 올리기(왼쪽) · 채팅 아카이브 붙여넣기(오른쪽)를 한 화면에 */
 export function ImportLogDialog({ onClose }: { onClose(): void }) {
   const repo = useRepository()
   const navigate = useNavigate()
-  const [tab, setTab] = useState<Tab>('file')
   const [reading, setReading] = useState(false)
   const [result, setResult] = useState<ParseResult | null>(null)
   const [fileName, setFileName] = useState<string | undefined>()
@@ -132,18 +129,13 @@ export function ImportLogDialog({ onClose }: { onClose(): void }) {
   }
 
   return (
-    <Modal title="Roll20 로그 불러오기" eyebrow="LOG ARCHIVE / ROLL20" onClose={onClose} wide>
-      <div className="segmented import-tabs" role="tablist" aria-label="불러오는 방법">
-        <button type="button" role="tab" aria-selected={tab === 'file'} className={tab === 'file' ? 'active' : ''} onClick={() => setTab('file')}>
-          <Icon name="upload" /> HTML 파일 올리기
-        </button>
-        <button type="button" role="tab" aria-selected={tab === 'paste'} className={tab === 'paste' ? 'active' : ''} onClick={() => setTab('paste')}>
-          <Icon name="paste" /> 붙여넣기
-        </button>
-      </div>
-
-      {tab === 'file' ? (
-        <div role="tabpanel" aria-label="HTML 파일 올리기">
+    <Modal title="Roll20 로그 불러오기" eyebrow="LOG ARCHIVE / ROLL20" onClose={onClose} wide className="import-modal">
+      {/* 두 가지 불러오기를 한 화면에 (2026-11-29): 왼쪽 HTML 파일 · 오른쪽 붙여넣기 (좁은 화면은 위아래) */}
+      <div className="import-ways">
+        <section className="import-way" aria-labelledby="import-way-file">
+          <h3 id="import-way-file" className="import-way-title">
+            <Icon name="upload" /> HTML 파일로 불러오기
+          </h3>
           <label
             className={dragging ? 'dropzone dragging' : 'dropzone'}
             onDragOver={(e) => {
@@ -154,8 +146,7 @@ export function ImportLogDialog({ onClose }: { onClose(): void }) {
             onDrop={onDrop}
           >
             <Icon name="upload" />
-            <b>저장한 채팅 로그 HTML 파일을 끌어다 놓거나 눌러서 고르세요</b>
-            <small>Roll20 채팅 아카이브에서 Ctrl+S → 파일 형식 '웹페이지, 전체'로 저장한 파일</small>
+            <b>파일을 끌어다 놓거나 눌러서 고르세요</b>
             <input
               ref={fileRef}
               type="file"
@@ -165,12 +156,25 @@ export function ImportLogDialog({ onClose }: { onClose(): void }) {
               onChange={(e) => void readFile(e.target.files?.[0])}
             />
           </label>
+          <ol className="import-steps">
+            <li>
+              Roll20 채팅 아카이브(<b>Chat Archive</b>)를 엽니다.
+            </li>
+            <li>
+              <b>Ctrl+S</b>를 누르고 파일 형식을 <b>'웹페이지, 전체'</b>로 저장합니다.
+            </li>
+            <li>저장한 .html 파일을 위 상자에 끌어다 놓거나 눌러서 고릅니다.</li>
+          </ol>
           <p className="field-help">
-            '웹페이지, 전체'로 저장해 주세요. 저장 파일 속 저널 · 이미지 주소는 PC 폴더 경로로 바뀌지만, 불러올 때 파일 안에 남아 있는 원래 주소로 되살려요. ('HTML만'으로 저장하면 메시지가 담기지 않아 불러올 수 없어요)
+            'HTML만'으로 저장하면 메시지가 담기지 않아 불러올 수 없어요. '웹페이지, 전체'로 저장하면 저널 · 이미지 주소가 PC 폴더 경로로 바뀌지만, 불러올 때 파일 안에 남아 있는 원래 주소로 되살려요.
           </p>
-        </div>
-      ) : (
-        <div role="tabpanel" aria-label="붙여넣기">
+        </section>
+
+        <section className="import-way" aria-labelledby="import-way-paste">
+          <h3 id="import-way-paste" className="import-way-title">
+            <Icon name="paste" /> 붙여넣기로 불러오기
+          </h3>
+          <textarea className="pastezone" aria-label="채팅 로그 붙여넣기" placeholder="여기를 누르고 Ctrl+V" value="" onChange={() => {}} onPaste={onPaste} />
           <ol className="import-steps">
             <li>
               Roll20 채팅 아카이브를 열고 <b>Show on One Page</b>를 누릅니다.
@@ -179,15 +183,14 @@ export function ImportLogDialog({ onClose }: { onClose(): void }) {
               페이지에서 <b>Ctrl+A</b>로 전체 선택한 뒤 <b>Ctrl+C</b>로 복사합니다.
             </li>
             <li>
-              아래 칸을 누르고 <b>Ctrl+V</b>로 붙여 넣습니다.
+              위 상자를 누르고 <b>Ctrl+V</b>로 붙여 넣습니다.
             </li>
           </ol>
-          <textarea className="pastezone" aria-label="채팅 로그 붙여넣기" placeholder="여기를 누르고 Ctrl+V" value="" onChange={() => {}} onPaste={onPaste} />
           <p className="field-help">
             확장 프로그램으로 채팅을 꾸몄다면 그 꾸밈도 함께 반영돼요. 확장 프로그램을 쓰지 않은 페이지를 붙여 넣으면 시트 판정 디자인이 오지 않아 판정 표가 기본 모양으로 보여요.
           </p>
-        </div>
-      )}
+        </section>
+      </div>
 
       {reading && <p className="field-help" role="status">로그를 읽는 중이에요… 메시지가 많으면 몇 초 걸려요.</p>}
       {error && (

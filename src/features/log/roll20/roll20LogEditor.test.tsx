@@ -94,8 +94,14 @@ describe('로그 목록 · Roll20 로그 편집 — 불러오기', () => {
   it('채팅 아카이브를 복사해 붙여 넣어도 읽는다 · 채팅이 아니면 알려 준다', async () => {
     renderApp('/studio/log/roll20', { client: createFakeSupabase().client })
     const dialog = await screen.findByRole('dialog')
-    fireEvent.click(within(dialog).getByRole('tab', { name: /붙여넣기/ }))
-    const zone = within(dialog).getByLabelText('채팅 로그 붙여넣기')
+    // 탭 없이 한 화면: 왼쪽 HTML 파일 · 오른쪽 붙여넣기, 각각 소제목과 방법 설명 (2026-11-29)
+    expect(within(dialog).queryByRole('tab')).toBeNull()
+    const file = within(dialog).getByRole('region', { name: /HTML 파일로 불러오기/ })
+    const paste = within(dialog).getByRole('region', { name: /붙여넣기로 불러오기/ })
+    expect(within(file).getByLabelText('채팅 로그 HTML 파일')).toBeInTheDocument()
+    expect(within(file).getAllByText(/웹페이지, 전체/).length).toBeGreaterThan(0)
+    expect(within(paste).getByText(/Show on One Page/)).toBeInTheDocument()
+    const zone = within(paste).getByLabelText('채팅 로그 붙여넣기')
 
     fireEvent.paste(zone, { clipboardData: { getData: (type: string) => (type === 'text/plain' ? '그냥 글' : '') } })
     expect(within(dialog).getByRole('alert')).toHaveTextContent('채팅 내용을 찾지 못했어요')
