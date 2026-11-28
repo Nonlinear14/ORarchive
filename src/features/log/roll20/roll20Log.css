@@ -307,7 +307,7 @@
 /* 새 로그 불러오기: 플랫폼 탭 */
 .import-platforms {
   margin: 14px 0 0;
-  max-width: 360px;
+  width: 100%;
 }
 
 .import-platforms button {
