@@ -515,3 +515,23 @@ export const ROLL20_LINK_CSS = `
 .textchatcontainer a{color:#08c;text-decoration:underline;cursor:default}
 .textchatcontainer .message{word-break:keep-all}
 `
+
+/**
+ * 메시지(줄) 하나를 다른 메시지 앞/뒤로 옮긴다 (2026-11-29, 끌기 · ↑↓).
+ * 메시지 글자는 그대로 두고 순서만 바꾼다 — 메시지 사이의 줄바꿈 · 빈 줄과 앞뒤 글자는 제자리.
+ * 반환: 새 코드와 옮긴 메시지의 새 번호 (옮길 수 없으면 null)
+ */
+export function moveMessage(code: string, from: number, target: number, side: 'before' | 'after'): { code: string; index: number } | null {
+  const spans = messageSpans(code)
+  if (from < 0 || from >= spans.length || target < 0 || target >= spans.length || from === target) return null
+  const texts = spans.map((s) => code.slice(s.start, s.end))
+  const gaps = spans.slice(0, -1).map((s, i) => code.slice(s.end, spans[i + 1].start))
+  const head = code.slice(0, spans[0].start)
+  const tail = code.slice(spans[spans.length - 1].end)
+  const order = spans.map((_, i) => i).filter((i) => i !== from)
+  const at = order.indexOf(target) + (side === 'after' ? 1 : 0)
+  order.splice(at, 0, from)
+  if (order.every((v, i) => v === i)) return null
+  const body = order.map((i, k) => texts[i] + (k < gaps.length ? gaps[k] : '')).join('')
+  return { code: head + body + tail, index: at }
+}

@@ -37,6 +37,7 @@ import {
   italicRemoved,
   messageSlots,
   messageSpans,
+  moveMessage,
   setColor,
   setDesc,
   setFontValue,
@@ -185,6 +186,39 @@ function CodeEditor({ doc, draft, content, status, offlineCopy, edit, flush, chi
   const multi = messages.length > 1
   const sel = multi && selected !== null && selected < messages.length ? selected : null
   const toggleMessage = useCallback((i: number) => setSelected((cur) => (cur === i ? null : i)), [])
+  // 메시지 순서 바꾸기 (끌기 · ↑↓, PC): 옮긴 메시지가 계속 선택된 채로
+  const moveTo = useCallback(
+    (from: number, target: number, side: 'before' | 'after') => {
+      const moved = moveMessage(code, from, target, side)
+      if (!moved) return
+      apply(withCode(moved.code))
+      setSelected(moved.index)
+    },
+    [code, apply],
+  )
+  useEffect(() => {
+    if (sel === null) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return
+      const target = e.target as HTMLElement | null
+      // 미리보기(그림자 DOM)를 누른 뒤의 키만: 입력 칸 · 버튼에서는 건드리지 않는다
+      const inPreview = e.composedPath().some((el) => el instanceof HTMLElement && el.matches('.r20-chat'))
+      if (!inPreview && target !== document.body) return
+      if (target?.matches('input, textarea, select, button') || target?.isContentEditable) return
+      if (e.key === 'ArrowUp' && sel > 0) {
+        e.preventDefault()
+        moveTo(sel, sel - 1, 'before')
+      } else if (e.key === 'ArrowDown' && sel < messages.length - 1) {
+        e.preventDefault()
+        moveTo(sel, sel + 1, 'after')
+      } else if (e.key === 'Escape') {
+        e.preventDefault()
+        setSelected(null)
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [sel, messages.length, moveTo])
   // 여러 메시지인데 아무것도 고르지 않았으면 내용 칸은 비우고 안내만 (색은 문서 전체)
   const picking = multi && sel === null
   const slotRefs = useMemo(() => messageSlots(code), [code])
@@ -343,7 +377,13 @@ function CodeEditor({ doc, draft, content, status, offlineCopy, edit, flush, chi
           </div>
           <div className="canvas-stage r20-stage">
             {code.trim() ? (
-              <ChatPreview code={code} answers={answers} selected={multi ? sel : null} onSelect={multi ? toggleMessage : undefined} />
+              <ChatPreview
+                code={code}
+                answers={answers}
+                selected={multi ? sel : null}
+                onSelect={multi ? toggleMessage : undefined}
+                onMove={multi ? moveTo : undefined}
+              />
             ) : (
               <p className="r20-empty" role="note">
                 편집 패널의 "코드 직접 고치기"에 롤꾸 코드를 붙여 넣으세요.

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
+import type { CaretPoint } from './RichField'
 import { ensureViewerFonts } from '../../../lib/pretendard'
 import { blockBoxCss, boxedCss, frameCss, imageCss, ruleBoxCss, runCss, sealCss, textCss } from '../blockStyles'
 import { blockImage, BLOCK_FONT_STACK, isLineBlock, lineSegments, ruleLength, type RuleSpec, MAX_SPLIT, MIN_SPLIT, rowMargins, splitOf, withoutMargins, type Align, type HandoutLayout, type ImageBlock, type LayoutBlock, type LayoutRow, type SpaceBlock, type TextBlock } from '../layout'
@@ -26,7 +27,20 @@ export interface BlockEditing {
   onSplit(rowId: string, split: number): void
 }
 
-function TextBody({ block, editing }: { block: TextBlock; editing?: BlockEditing }) {
+function TextBody({
+  block,
+  editing,
+  active,
+  caretAt,
+  onDone,
+}: {
+  block: TextBlock
+  editing?: BlockEditing
+  /** 글자 편집 중 (더블 클릭으로 시작) */
+  active?: boolean
+  caretAt?: CaretPoint | null
+  onDone?(): void
+}) {
   const style = block.style
   let css = textCss(style)
   if (style.boxed) css = { ...css, ...boxedCss(style) }
@@ -36,6 +50,9 @@ function TextBody({ block, editing }: { block: TextBlock; editing?: BlockEditing
       style={rs(css)}
       label={TEXT_DEF.label}
       placeholder={TEXT_DEF.placeholder}
+      active={!!active}
+      caretAt={caretAt}
+      onDone={onDone}
       onChange={(text, runs) => editing.onText(block.id, text, runs)}
     />
   ) : (
@@ -165,19 +182,68 @@ interface BlockCanvasProps {
 /** 블록 핸드아웃 캔버스 (roll20 출력과 같은 blockStyles 를 쓴다) */
 export function BlockCanvas({ layout, editing, label }: BlockCanvasProps) {
   const rootRef = useRef<HTMLDivElement>(null)
-  const [drag, setDrag] = useState<{ id: string; target: DropTarget | null; mark: Indicator | null } | null>(null)
-  const pending = useRef<{ id: string; x: number; y: number; pointer: number } | null>(null)
+  const [drag, setDrag] = useState<{
+    id: string
+    target: DropTarget | null
+    mark: Indicator | null
+  } | null>(null)
+  const pending = useRef<{
+    id: string
+    x: number
+    y: number
+    pointer: number
+  } | null>(null)
+  // 글상자 글자 편집 (2026-11-29): 한 번 누르면 블록 선택, 더블 클릭(휴대폰은 두 번 톡)하면 글자 편집.
+  // 그 블록 하나만 고른 동안만 이어진다 (다른 블록 · 빈 곳을 누르면 끝)
+  const [textEdit, setTextEdit] = useState<{
+    id: string
+    at: CaretPoint | null
+  } | null>(null)
+  const single1 = editing && editing.selectedIds.length === 1 ? editing.selectedIds[0] : null
+  const editingTextId = textEdit && textEdit.id === single1 ? textEdit.id : null
+  const lastTap = useRef<{ id: string; time: number } | null>(null)
 
   const allIds = layout.rows.map((r) => r.id)
   const inTwo = new Set(layout.rows.filter((r) => r.blocks.length > 1).flatMap((r) => r.blocks.map((b) => b.id)))
   // 미리보기·이미지 파일 글꼴: Pretendard 웹폰트
   useEffect(() => ensureViewerFonts(), [])
 
-  function startDrag(id: string, event: PointerEvent<HTMLElement>) {
-    event.preventDefault()
-    event.currentTarget.setPointerCapture?.(event.pointerId)
-    setDrag({ id, target: null, mark: null })
-  }
+  // 고른 블록 하나: ↑/↓ 로 한 줄 위 · 아래로 (2열 줄의 블록은 그 줄 위 · 아래로 빼낸다), Enter 글자 편집, Esc 선택 풀기
+  const keyRef = useRef<(e: KeyboardEvent) => void>(() => {})
+  useEffect(() => {
+    keyRef.current = (e: KeyboardEvent) => {
+      if (!editing || !single1 || editingTextId || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return
+      const target = e.target as HTMLElement | null
+      const inCanvas = !!target && !!rootRef.current?.contains(target)
+      if (!inCanvas && target !== document.body) return
+      if (target?.matches('input, textarea, select, button') || target?.isContentEditable) return
+      const rowIndex = layout.rows.findIndex((r) => r.blocks.some((b) => b.id === single1))
+      if (rowIndex < 0) return
+      const row = layout.rows[rowIndex]
+      const block = row.blocks.find((b) => b.id === single1)!
+      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        e.preventDefault()
+        const up = e.key === 'ArrowUp'
+        let to: DropTarget | null = null
+        if (row.blocks.length > 1) to = { kind: up ? 'before' : 'after', rowId: row.id }
+        else if (up && rowIndex > 0) to = { kind: 'before', rowId: layout.rows[rowIndex - 1].id }
+        else if (!up && rowIndex < layout.rows.length - 1) to = { kind: 'after', rowId: layout.rows[rowIndex + 1].id }
+        if (to) editing.onMove(single1, to)
+      } else if (e.key === 'Enter' && block.type === 'text') {
+        e.preventDefault()
+        setTextEdit({ id: single1, at: null })
+      } else if (e.key === 'Escape') {
+        e.preventDefault()
+        editing.onSelect(null)
+      }
+    }
+  })
+  useEffect(() => {
+    if (!editing) return
+    const onKey = (e: KeyboardEvent) => keyRef.current(e)
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [editing])
   function moveDrag(event: PointerEvent<HTMLElement>) {
     const root = rootRef.current
     if (pending.current && !drag && root) {
@@ -257,7 +323,19 @@ export function BlockCanvas({ layout, editing, label }: BlockCanvasProps) {
   const renderBlock = (block: LayoutBlock): ReactNode => {
     const selected = editing?.selectedIds.includes(block.id) ?? false
     const single = selected && editing?.selectedIds.length === 1
-    const cls = ['hb-block', editing ? 'is-editable' : '', selected ? 'is-selected' : '', drag?.id === block.id ? 'is-dragging' : '']
+    const textEditing = editingTextId === block.id
+    const startTextEdit = (at: CaretPoint | null) => {
+      if (block.type !== 'text' || !editing) return
+      if (!single) editing.onSelect(block.id)
+      setTextEdit({ id: block.id, at })
+    }
+    const cls = [
+      'hb-block',
+      editing ? 'is-editable' : '',
+      selected ? 'is-selected' : '',
+      textEditing ? 'is-text-editing' : '',
+      drag?.id === block.id ? 'is-dragging' : '',
+    ]
       .filter(Boolean)
       .join(' ')
     return (
@@ -272,7 +350,8 @@ export function BlockCanvas({ layout, editing, label }: BlockCanvasProps) {
         onPointerDown={
           editing
             ? (event) => {
-                if ((event.target as Element).closest('.hb-bubble')) return
+                // 글자 편집 중인 글상자 안: 글자 고르기 · 커서 (블록 고르기 · 끌기 없음)
+                if (textEditing) return
                 // Ctrl(Cmd)+누르기: 여러 개 고르기 (마우스 · PC 에서만). 글상자도 입력으로 들어가지 않는다
                 if ((event.ctrlKey || event.metaKey) && event.pointerType !== 'touch') {
                   event.preventDefault()
@@ -280,40 +359,64 @@ export function BlockCanvas({ layout, editing, label }: BlockCanvasProps) {
                   return
                 }
                 editing.onSelect(block.id)
-                // 이미지 · 구분선 · 공백 블록은 블록 자체를 끌어서 옮긴다 (글자 블록은 손잡이로 — 글자 선택과 겹치지 않게)
-                if (block.type !== 'text' && single) pending.current = { id: block.id, x: event.clientX, y: event.clientY, pointer: event.pointerId }
+                // 이미 고른 블록은 끌어서 옮긴다 (글상자도 — 글자 편집 중이 아닐 때. 손잡이는 없앰 2026-11-29)
+                if (single)
+                  pending.current = {
+                    id: block.id,
+                    x: event.clientX,
+                    y: event.clientY,
+                    pointer: event.pointerId,
+                  }
               }
             : undefined
         }
         onPointerMove={editing ? moveDrag : undefined}
-        onPointerUp={editing ? endDrag : undefined}
-        onMouseDown={editing ? (event) => (event.ctrlKey || event.metaKey) && event.preventDefault() : undefined}
-        onFocus={editing ? () => !editing.selectedIds.includes(block.id) && editing.onSelect(block.id) : undefined}
+        onPointerUp={
+          editing
+            ? (event) => {
+                const dragged = !!drag
+                endDrag()
+                // 휴대폰: 같은 글상자를 두 번 톡 하면 글자 편집 (dblclick 이 오지 않는 브라우저도 있다)
+                if (event.pointerType !== 'touch' || dragged || textEditing || block.type !== 'text') return
+                const now = Date.now()
+                const last = lastTap.current
+                lastTap.current = { id: block.id, time: now }
+                if (last && last.id === block.id && now - last.time < 350) {
+                  lastTap.current = null
+                  startTextEdit({ x: event.clientX, y: event.clientY })
+                }
+              }
+            : undefined
+        }
+        onDoubleClick={
+          editing && block.type === 'text' && !textEditing ? (event) => startTextEdit({ x: event.clientX, y: event.clientY }) : undefined
+        }
+        onMouseDown={
+          editing && !textEditing
+            ? (event) => {
+                // 글상자: 글자 편집 중이 아니면 눌러도 글자 칸에 커서가 들어가지 않게 (블록 고르기 · 끌기만).
+                // 다른 입력 칸의 포커스는 빼 준다 (그 칸의 '입력을 마치면 반영'이 그대로 되게)
+                if (block.type === 'text') {
+                  event.preventDefault()
+                  const active = document.activeElement
+                  if (active instanceof HTMLElement && active !== document.body) active.blur()
+                } else if (event.ctrlKey || event.metaKey) event.preventDefault()
+              }
+            : undefined
+        }
       >
         {block.type === 'text' ? (
-          <TextBody block={block} editing={editing} />
+          <TextBody
+            block={block}
+            editing={editing}
+            active={textEditing}
+            caretAt={textEditing ? textEdit?.at : null}
+            onDone={() => setTextEdit(null)}
+          />
         ) : block.type === 'space' ? (
           <SpaceBody block={block} editing={!!editing} />
         ) : (
           <ImageBody block={block} editing={!!editing} contentWidth={layout.contentWidth} />
-        )}
-        {single && (
-          <div className="hb-bubble">
-            <button
-              type="button"
-              className="hb-handle"
-              aria-label="블록 옮기기"
-              title="끌어서 옮기기"
-              onPointerDown={(event) => startDrag(block.id, event)}
-              onPointerMove={moveDrag}
-              onPointerUp={endDrag}
-              onPointerCancel={() => setDrag(null)}
-            >
-              <svg viewBox="0 0 10 16" aria-hidden="true">
-                {[2, 8].flatMap((cx) => [3, 8, 13].map((cy) => <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="1.6" fill="currentColor" />))}
-              </svg>
-            </button>
-          </div>
         )}
       </div>
     )

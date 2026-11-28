@@ -174,6 +174,38 @@ describe('롤꾸코드 편집', () => {
     expect(await screen.findByRole('complementary', { name: '롤꾸 편집' })).toBeInTheDocument()
   })
 
+  it('여러 메시지: 고른 메시지 표시는 핸드아웃 블록과 같고, ↑ ↓ 로 순서를 바꿔도 같은 메시지가 선택된 채로 (저장 · 되돌리기)', async () => {
+    const fake = createFakeSupabase()
+    const code = '/desc 하나\n/desc 둘\n/desc 셋'
+    const row = fake.control.insertDocument({ type: 'roll20code', title: '세 줄', content: roll20CodeContent(code) })
+    renderApp(`/studio/roll20code/${row.id}`, { client: fake.client })
+    const card = await screen.findByRole('region', { name: '꾸미기' })
+    const saved = () => docsOf(fake).find((d) => d.id === row.id)!.content.code!
+    const shadow = screen.getByTestId('roll20-chat').shadowRoot!
+    expect(shadow.querySelector('style')!.textContent).toContain('.picking .message.is-picked{box-shadow:0 0 0 2px var(--point),0 0 0 6px')
+    expect(shadow.querySelector('style')!.textContent).not.toContain('background-color:color-mix')
+
+    fireEvent.click(shadow.querySelector('.message[data-msg="0"]')!)
+    expect(within(card).getByText('메시지 1 편집 중')).toBeInTheDocument()
+    fireEvent.keyDown(shadow.querySelector('.message[data-msg="0"]')!, { key: 'ArrowDown' })
+    // 옮긴 메시지(하나)가 2번째가 되고 계속 선택된 채로
+    expect(within(card).getByText('메시지 2 편집 중')).toBeInTheDocument()
+    expect(shadow.querySelector('.message[data-msg="1"]')).toHaveClass('is-picked')
+    expect(shadow.querySelector('.message[data-msg="1"]')).toHaveTextContent('하나')
+    fireEvent.keyDown(document.body, { key: 'ArrowDown' })
+    expect(within(card).getByText('메시지 3 편집 중')).toBeInTheDocument()
+
+    vi.useFakeTimers()
+    await saveNow()
+    expect(saved()).toBe('/desc 둘\n/desc 셋\n/desc 하나')
+    fireEvent.click(screen.getByRole('button', { name: '되돌리기' }))
+    await saveNow()
+    expect(saved()).toBe('/desc 둘\n/desc 하나\n/desc 셋')
+    // Esc 로 선택 풀기
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(within(card).getByText('수정할 열을 선택해 주세요')).toBeInTheDocument()
+  })
+
   it('여러 메시지: 미리보기에서 메시지를 누르면 그 메시지만 · 글꼴 칸 · 색은 그 메시지 안에서만', async () => {
     const fake = createFakeSupabase()
     const row = fake.control.insertDocument({ type: 'roll20code', title: '세션 카드', content: roll20CodeContent(MULTI_MIXED) })

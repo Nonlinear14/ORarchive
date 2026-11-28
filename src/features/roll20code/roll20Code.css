@@ -462,3 +462,13 @@
   font-weight: 500;
 }
 
+
+/* 여러 메시지 롤꾸: 고른 메시지를 끌 때 놓을 자리 (2026-11-29) */
+.r20-drop-line {
+  position: fixed;
+  height: 2px;
+  background: var(--point);
+  z-index: 20;
+  pointer-events: none;
+  border-radius: 1px;
+}

@@ -290,7 +290,7 @@ function StudioEditor({ doc, draft, content, layout, status, offlineCopy, edit, 
             {/* 예전 형식은 업데이트 전까지 편집이 막혀 있으므로 편집 안내를 숨긴다 */}
             {!legacy && (
               <span className="edit-hint">
-                <Icon name="edit" /> 글자를 클릭해서 바로 수정하고, 블록을 골라 손잡이로 옮기세요
+                <Icon name="edit" /> 블록을 누르면 선택, 글상자는 더블 클릭해서 수정하고, 고른 블록은 끌어서 옮기세요
               </span>
             )}
             <span className="canvas-meta">{look.template.name}</span>
@@ -332,7 +332,7 @@ function StudioEditor({ doc, draft, content, layout, status, offlineCopy, edit, 
           </div>
           <div className="canvas-footer">
             <span>✧ ORarchive Template Engine</span>
-            <span>Enter 줄바꿈 · Ctrl+누르기로 같은 종류 여러 개 고르기</span>
+            <span>누르면 선택 · 글상자는 더블 클릭으로 글자 편집 · 고른 블록은 끌거나 ↑↓ 로 옮기기 · Ctrl+누르기로 여러 개 고르기</span>
           </div>
           <ExportBar layout={layout} title={draft.title} snapshot={snapshot} notify={show} />
           {/* 이미지 파일 저장용: 화면 밖에 그린 읽기 전용 캔버스 */}

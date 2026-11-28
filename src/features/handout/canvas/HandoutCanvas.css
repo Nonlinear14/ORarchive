@@ -211,38 +211,25 @@
   background: color-mix(in srgb, var(--point) 12%, transparent);
 }
 
-/* 선택한 블록의 메뉴 버블: 끌어서 옮기는 손잡이 */
-.hb-bubble {
-  position: absolute;
-  top: -14px;
-  left: -34px;
-  z-index: 4;
-  line-height: 0;
+/* 블록 고르기 · 옮기기 (2026-11-29, 손잡이 없음): 한 번 누르면 선택, 고른 블록은 끌어서 옮긴다.
+   글상자는 더블 클릭(휴대폰은 두 번 톡)해야 글자 편집 — 그 전에는 끌어도 글자가 골라지지 않는다 */
+.hb-canvas.editable .hb-block:not(.is-text-editing) {
+  user-select: none;
+  -webkit-user-select: none;
 }
 
-.hb-handle {
-  width: 26px;
-  height: 30px;
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: none;
+.hb-canvas.editable .hb-block:not(.is-text-editing) .hc-field {
+  cursor: default;
+}
+
+.hb-canvas.editable .hb-block.is-selected:not(.is-text-editing),
+.hb-canvas.editable .hb-block.is-selected:not(.is-text-editing) .hc-field {
   cursor: grab;
   touch-action: none;
-  padding: 0;
 }
 
-.hb-handle svg {
-  width: 9px;
-  height: 15px;
-}
-
-.hb-handle:focus-visible {
-  outline: 2px solid var(--point);
-  outline-offset: 2px;
+.hb-canvas.editable .hb-block.is-text-editing .hc-field {
+  cursor: text;
 }
 
 .hb-drop {

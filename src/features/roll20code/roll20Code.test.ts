@@ -21,6 +21,7 @@ import {
   slotAsQuery,
   textSlots,
   uniqueQueries,
+  moveMessage,
 } from './parse'
 
 const [judge, chapter, full] = ROLL20_CODE_SAMPLES.map((s) => s.code)
@@ -132,5 +133,21 @@ describe('여러 줄 롤꾸', () => {
   it('이미지 주소 바꾸기', () => {
     const img = imageMessages(MULTI_IMAGES)[1]
     expect(setImageUrl(MULTI_IMAGES, img, 'https://i.imgur.com/new.png')).toBe(MULTI_IMAGES.replace('https://i.imgur.com/k5lEBRJ.png', 'https://i.imgur.com/new.png'))
+  })
+})
+
+describe('메시지 순서 바꾸기 (moveMessage)', () => {
+  const code = '/desc 하나\n/desc 둘\n\n/desc 셋 ?{질문|가,\n나}\n/desc 넷'
+  it('메시지 글자는 그대로, 순서만 · 메시지 사이 줄바꿈 · 빈 줄은 제자리', () => {
+    // 넷을 맨 앞으로
+    expect(moveMessage(code, 3, 0, 'before')).toEqual({ code: '/desc 넷\n/desc 하나\n\n/desc 둘\n/desc 셋 ?{질문|가,\n나}', index: 0 })
+    // 하나를 셋(줄바꿈이 든 질문 메시지) 뒤로
+    expect(moveMessage(code, 0, 2, 'after')?.code).toBe('/desc 둘\n/desc 셋 ?{질문|가,\n나}\n\n/desc 하나\n/desc 넷')
+  })
+  it('제자리 · 없는 번호는 null', () => {
+    expect(moveMessage(code, 1, 2, 'before')).toBeNull()
+    expect(moveMessage(code, 1, 0, 'after')).toBeNull()
+    expect(moveMessage(code, 1, 1, 'before')).toBeNull()
+    expect(moveMessage(code, 9, 0, 'before')).toBeNull()
   })
 })

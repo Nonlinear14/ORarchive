@@ -125,7 +125,7 @@ describe('핸드아웃 스튜디오 — 캔버스 직접 편집', () => {
     expect(canvas).toHaveTextContent('달빛 아래의 초대장')
     expect(screen.getByRole('complementary', { name: '디자인 설정', hidden: true })).toHaveAttribute('inert')
     expect(screen.getByLabelText('문서 제목')).toHaveAttribute('readonly')
-    expect(screen.queryByText(/글자를 클릭해서 바로 수정하고/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/블록을 누르면 선택, 글상자는 더블 클릭해서 수정하고/)).not.toBeInTheDocument()
     // 아직 서버 값은 그대로
     expect(control.tables.documents.find((d) => d.id === row.id)?.content).toEqual({ text: '예전 본문' })
 
@@ -139,7 +139,7 @@ describe('핸드아웃 스튜디오 — 캔버스 직접 편집', () => {
     expect(screen.queryByText(/예전 형식으로 저장된 핸드아웃입니다/)).not.toBeInTheDocument()
     expect(field('body')).toHaveTextContent('예전 본문')
     expect(screen.getByLabelText('문서 제목')).not.toHaveAttribute('readonly')
-    expect(screen.getByText(/글자를 클릭해서 바로 수정하고/)).toBeInTheDocument()
+    expect(screen.getByText(/블록을 누르면 선택, 글상자는 더블 클릭해서 수정하고/)).toBeInTheDocument()
     // 업데이트는 되돌리기 기록에 남지 않는다 (예전 형식으로 되돌아가지 않게)
     expect(screen.getByRole('button', { name: /되돌리기/ })).toBeDisabled()
   })
@@ -191,7 +191,9 @@ describe('핸드아웃 스튜디오 — 휴대폰에서 충돌', () => {
 
       vi.useFakeTimers()
       const body = field('body')
-      body.focus()
+      // 글상자는 더블 클릭해야 글자 편집 (2026-11-29)
+      fireEvent.pointerDown(body.closest('[data-block-id]')!)
+      fireEvent.doubleClick(body)
       expect(body).toHaveFocus()
       typeInto(body, '휴대폰에서 쓴 본문')
       await saveNow()
@@ -637,17 +639,41 @@ describe('핸드아웃 스튜디오 — 블록 편집 · 디자인 설정', () =
     expect(img).not.toHaveProperty('rule')
   })
 
-  it('블록 옮기기 손잡이: ↑ ↓ 키로는 옮기지 않는다 (끌어서만)', async () => {
-    const { control } = await openStudio()
-    const updates = () => control.calls.filter((c) => c.op === 'update').length
+  it('손잡이 없음 · 한 번 누르면 선택, 더블 클릭하면 글자 편집 · 고른 블록은 ↑ ↓ 키로 옮기기 (선택 유지) · Esc', async () => {
+    const { saved } = await openStudio()
+    const order = (content: unknown) => (rowsOf(content) ?? []).flatMap((r) => r.blocks.map((b) => b.id))
     select('f-signature')
-    const handle = screen.getByRole('button', { name: '블록 옮기기' })
-    expect(handle).toHaveAttribute('title', '끌어서 옮기기')
+    expect(screen.queryByRole('button', { name: '블록 옮기기' })).not.toBeInTheDocument()
+    // 한 번 누르면 블록만 고르고 글자 칸은 편집 상태가 아니다
+    expect(field('signature')).toHaveAttribute('contenteditable', 'false')
+    expect(block('f-signature')).toHaveClass('is-selected')
+
     vi.useFakeTimers()
-    fireEvent.keyDown(handle, { key: 'ArrowUp' })
-    fireEvent.keyDown(handle, { key: 'ArrowDown' })
+    const shown = () => [...document.querySelectorAll<HTMLElement>('.hb-canvas.editable [data-block-id]')].map((el) => el.dataset.blockId)
+    const at = shown().indexOf('f-signature')
+    fireEvent.keyDown(document.body, { key: 'ArrowUp' })
     await saveNow()
-    expect(updates()).toBe(0)
+    expect(shown().indexOf('f-signature')).toBe(at - 1)
+    expect(order(saved().content).indexOf('f-signature')).toBe(at - 1)
+    expect(block('f-signature')).toHaveClass('is-selected')
+
+    // Enter(또는 더블 클릭)로 글자 편집, Esc 로 끝내고 다시 Esc 로 선택 풀기
+    fireEvent.keyDown(document.body, { key: 'Enter' })
+    expect(field('signature')).not.toHaveAttribute('contenteditable', 'false')
+    expect(field('signature')).toHaveFocus()
+    fireEvent.keyDown(field('signature'), { key: 'Escape' })
+    expect(field('signature')).toHaveAttribute('contenteditable', 'false')
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(block('f-signature')).not.toHaveClass('is-selected')
+
+    fireEvent.pointerDown(block('f-body'))
+    fireEvent.doubleClick(field('body'))
+    expect(field('body')).toHaveFocus()
+    // 글자 편집 중에는 ↑ ↓ 가 블록을 옮기지 않는다
+    const now = order(saved().content)
+    fireEvent.keyDown(field('body'), { key: 'ArrowUp' })
+    await saveNow()
+    expect(order(saved().content)).toEqual(now)
   })
 
   it('Ctrl(Cmd)+누르기: 같은 종류만 여러 개 고르고, 바꾼 값은 모두에 (되돌리기 한 번) · 다른 종류는 무시', async () => {
