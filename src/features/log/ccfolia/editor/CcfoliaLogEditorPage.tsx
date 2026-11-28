@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Link, Navigate, useParams } from 'react-router'
+import { Link, Navigate, useLocation, useParams } from 'react-router'
 import { DeletedRecovery } from '../../../../components/document/DeletedRecovery'
 import '../../../../components/document/DocumentEditor.css'
 import { SyncNotices } from '../../../../components/document/SyncNotices'
@@ -149,6 +149,15 @@ interface EditorProps {
 
 function CcfEditor({ doc, draft, content, status, offlineCopy, edit, flush, children }: EditorProps) {
   const { toast, show } = useToast()
+  // JSON 불러오기에서 줄이지 못한 프로필 이미지가 있으면 한 번 알린다
+  const location = useLocation()
+  const avatarFailed = (location.state as { avatarFailed?: number } | null)?.avatarFailed ?? 0
+  const notified = useRef(false)
+  useEffect(() => {
+    if (!avatarFailed || notified.current) return
+    notified.current = true
+    show(`프로필 이미지 ${avatarFailed}개는 저널로 넣지 못했어요. 캐릭터 목록에서 저널을 직접 넣을 수 있어요.`, 'error')
+  }, [avatarFailed, show])
   const { apply, undo, redo, canUndo, canRedo } = useLogHistory(draft.content, edit)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [menuId, setMenuId] = useState<string | null>(null)

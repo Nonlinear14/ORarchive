@@ -151,11 +151,25 @@
 - 실제 샘플(HTML 3개 · JSON 1개)은 다른 사람의 대화라 저장소에 넣지 않는다. 확인용 `*.local.test.ts`(저장소 제외)로 읽어 봄: JSON 과 같은 세션의 HTML 이 1840개 메시지 모두 같게 읽힌다.
 - 목업: Claude 아티팩트 "코코포리아 로그 편집 — 실제 화면 목업"(지어낸 데이터).
 
+## 5-4. 2026-11-29 변경 (모두 배포)
+- **로그 메시지 선택 · 옮기기 (Roll20 · 코코포리아 공통, PC):** `log/roll20/editor/messageSelect.ts` — `useMessageDrag`(고른 메시지 끌기, 놓을 자리 가로선, 상자 끝 자동 스크롤, 끈 뒤 click 버림), `useSelectionKeys`(↑↓ · Enter · Delete/Backspace · Esc, 로그 안이나 body 에서만), `useClearOnOutside`, `revealSelected`(옮긴 뒤 DOM 이 옮겨져 빠진 포커스를 되돌림). 선택은 편집기 페이지의 `selectedId`(메시지 id). 휴대폰(`touchMenu`)은 예전 메뉴.
+- **핸드아웃 블록:** 손잡이(`hb-bubble`) 없앰. `BlockCanvas` 가 글상자 글자 편집 상태(`textEdit`, 고른 블록 하나일 때만)를 들고, `RichField` 는 `active` 일 때만 contentEditable(더블 클릭 자리 커서 `caretAt`, Esc 는 `stopPropagation` 후 편집만 끝). 휴대폰 두 번 톡은 pointerup 시간으로 직접 판단. 고른 블록 하나는 끌기 · ↑↓(`moveBlock` before/after), 여러 개 고르면 못 옮김(회귀 테스트 있음).
+- **롤꾸코드 메시지:** 고른 표시를 블록과 같게(`ChatPreview` PICK_CSS). 끌기 · ↑↓ 로 순서 바꾸기 — `parse.ts` 의 `moveMessage`(메시지 글자 · 사이 빈 줄은 그대로, 순서만). 메시지 속 링크를 브라우저가 끌어 가지 않게 mousedown 에서 preventDefault.
+- **불러오기 창:** Roll20 은 탭 없이 HTML 파일(왼쪽) · 붙여넣기(오른쪽). 로그 목록의 "새 로그 불러오기"는 `log/pages/NewLogDialog.tsx`(Roll20 / 코코포리아 탭, 한쪽을 읽으면 다른 탭 막음). 내용은 `Roll20ImportBody` · `CcfoliaImportBody`(사이드바 메뉴 창과 같이 씀). 룰 인식 · 룰 칸 없앰(예전 `rule` 값은 `resolveLog` 가 읽기만).
+- **저널:** `avatarImage.ts` 의 `avatarRect` — 비율과 상관없이 높이 맞춤으로 96×96 저장. 링크 저널은 표시에서 높이 맞춤(`.av-fit`, 코코포리아 `.ccf-av`, Roll20 은 `.avatar.user-avatar` 만). 코코포리아 JSON 프로필 이미지를 줄이지 못하면 그 캐릭터만 저널 없이 넣고 편집 화면에서 알림(`location.state.avatarFailed`).
+- **코코포리아 수정:** 탭 이름은 메시지 오른쪽 · 누르면 기존 탭으로 바꾸기, 대사 기본색 #1a1a1a · 이름 아래 대사, 서술자 5줄 · 탭 4개 넘으면 목록 안 스크롤, 빈 색 동그라미는 출력 색.
+- **iPad 템플릿 목록:** 카드 버튼(`.handout-card-open`)을 `display:block` 으로 — WebKit 이 inline-block 버튼 속 잘린 롤꾸 미리보기 높이까지 줄 높이에 넣던 문제. 확인용으로 이 작업 환경에 Playwright WebKit 을 설치함.
+- **코드 정렬 설정:** `.prettierrc`(작은따옴표 · 세미콜론 없음 · 150자 · 끝 쉼표). 기존 파일을 한꺼번에 다시 정렬하지는 않았다 — 고친 부분만 맞춘다.
+
+**다음 할 일 보고 때 함께 알릴 것 (사용자 요청)**
+- 주요 화면(로그 편집 · 핸드아웃 편집 · 롤꾸코드 편집)의 iPad · Safari(WebKit) 점검: 아직 할지 정하지 않음.
+- 롤꾸코드 스타일 프리셋은 취소 — 할 일 목록에서 뺀다.
+
 ## 5-1. 롤꾸코드 편집 (2026-11-28 배포)
 - 새 문서 종류 `roll20code` (content: `{format:'roll20-code', v:1, code}`), 마이그레이션 `0002_roll20code.sql` 적용 완료(실제 저장·삭제로 확인).
 - 코드: `src/features/roll20code/` — `parse.ts`(링크 `[글자](#" style="…")` 읽기 · 괄호 짝 맞추기 · 같은 색 묶기 · 그 자리만 고치기 · 채팅 모양 그리기), `model.ts`(문서 형식 · 새 롤꾸코드 경로), `testSamples.ts`(테스트용 샘플 3종 — 앱에는 기본 제공 롤꾸 없음), `editor/`(미리보기 + 꾸미기 카드 + 편집 패널), `pages/Roll20CodeStartPage.tsx`(선택 창: 내 롤꾸코드만 + 새 롤꾸코드). 새 롤꾸코드는 `/studio/roll20code/new` 빈 편집기에서 처음 입력할 때 문서를 만들고, 만드는 동안 입력한 내용은 `location.state.r20Pending`으로 넘겨 한 번 반영한다.
 - 여러 메시지(2026-11-28): `parse.ts`의 `messageSpans`(질문 안 줄바꿈은 이어 붙임) · `messageSlots` · `imageMessages` · `fontProps`/`setFontValue` · `colorGroups(code, message)`. 미리보기(`ChatPreview`)는 메시지마다 `data-msg`를 달고 누르면 고른다. 테스트용 여러 줄 샘플 3종도 `testSamples.ts`.
-- 다음: 스타일 프리셋은 나중에.
+- 스타일 프리셋은 하지 않기로 함(2026-11-29 취소).
 
 ## 5-2. 수동 저장 (2026-11-28 배포)
 - 동기화 계층(`documentSync.ts`)에 `manual` 옵션: 입력은 그대로 IndexedDB 기록, `saveNow()`를 부를 때만 전송(누른 한 번만, 저장 중 입력은 '저장하지 않음'으로 남음), 실패 시 자동 재시도 없음, `discardChanges()`로 버리기. 기록에 `manual: true` → `backgroundSync.ts`가 보내지 않고 상단 목록에 "저장하지 않음 · 열어서 저장"으로 표시. 회귀 테스트는 `documentSync.test.ts`의 '수동 저장' 묶음.

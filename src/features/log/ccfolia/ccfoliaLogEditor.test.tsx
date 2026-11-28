@@ -19,7 +19,11 @@ ${p('#d3004d', 'other', '유진', '잡담입니다.')}
 
 // 이미지 줄이기는 브라우저 canvas 가 필요하다 — 테스트에서는 그대로 돌려준다
 vi.mock('./avatars', () => ({
-  avatarsFromJson: async (avatars: Record<string, string>) => ({ avatars: Object.fromEntries(Object.keys(avatars).map((k) => [k, 'data:image/png;base64,c21hbGw='])), failed: 0 }),
+  // '유진' 이미지는 줄이지 못한 것으로 (알림 확인용)
+  avatarsFromJson: async (avatars: Record<string, string>) => {
+    const ok = Object.keys(avatars).filter((k) => k !== '유진')
+    return { avatars: Object.fromEntries(ok.map((k) => [k, 'data:image/png;base64,c21hbGw='])), failed: Object.keys(avatars).length - ok.length }
+  },
 }))
 
 const JSON_SAMPLE = JSON.stringify({
@@ -119,6 +123,9 @@ describe('코코포리아 로그 편집', () => {
     expect(content.messages[4].tab).toBe('잡담')
     expect(content.characters['하늘'].avatar).toBe('data:image/png;base64,c21hbGw=')
     expect(content.characters['GM']).toBeUndefined()
+    // 줄이지 못한 프로필 이미지는 그 캐릭터만 저널 없이 · 편집 화면에서 알림
+    expect(content.characters['유진']?.avatar).toBeUndefined()
+    expect(await screen.findByText('프로필 이미지 1개는 저널로 넣지 못했어요. 캐릭터 목록에서 저널을 직접 넣을 수 있어요.')).toBeInTheDocument()
   })
 
   it('대사를 클릭해 고치고 되돌린다 · 판정 · system 은 고칠 수 없고 옮길 수 있다', async () => {

@@ -71,8 +71,10 @@ export function CcfoliaImportBody({ onClose, onInput }: { onClose(): void; onInp
     setError(null)
     // JSON 로그의 프로필 이미지는 저널 크기로 줄여 캐릭터 설정에 넣는다
     let characters = result.content.characters
+    let avatarFailed = 0
     if (result.avatars) {
       const shrunk = await avatarsFromJson(result.avatars)
+      avatarFailed = shrunk.failed
       characters = { ...characters }
       for (const [speaker, avatar] of Object.entries(shrunk.avatars)) characters[speaker] = { ...characters[speaker], avatar }
     }
@@ -84,7 +86,8 @@ export function CcfoliaImportBody({ onClose, onInput }: { onClose(): void; onInp
     }
     try {
       const doc = await repo.create({ type: 'log', title: title.trim() || '코코포리아 로그', content })
-      navigate(documentPath(doc.type, doc.id, CCFOLIA_LOG_FORMAT))
+      // 줄이지 못한 프로필 이미지 수는 편집 화면에서 알린다 (그 캐릭터는 저널 없이 들어간다, 2026-11-29)
+      navigate(documentPath(doc.type, doc.id, CCFOLIA_LOG_FORMAT), avatarFailed ? { state: { avatarFailed } } : undefined)
     } catch (err) {
       setError(errorMessageOf(err))
       setSaving(false)
