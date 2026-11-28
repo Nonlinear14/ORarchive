@@ -676,6 +676,26 @@ describe('핸드아웃 스튜디오 — 블록 편집 · 디자인 설정', () =
     expect(order(saved().content)).toEqual(now)
   })
 
+  it('블록을 여러 개 고르면 옮길 수 없다 (↑ ↓ 키 · 끌기 모두)', async () => {
+    const { control } = await openStudio()
+    const updates = () => control.calls.filter((c) => c.op === 'update').length
+    const shown = () => [...document.querySelectorAll<HTMLElement>('.hb-canvas.editable [data-block-id]')].map((el) => el.dataset.blockId)
+    select('f-title')
+    fireEvent.pointerDown(block('f-signature'), { ctrlKey: true })
+    expect(document.querySelectorAll('.hb-canvas.editable .is-selected')).toHaveLength(2)
+    const before = shown()
+    vi.useFakeTimers()
+    fireEvent.keyDown(document.body, { key: 'ArrowUp' })
+    fireEvent.keyDown(document.body, { key: 'ArrowDown' })
+    // 고른 블록 하나를 끌어도 옮겨지지 않는다 (누르면 그 블록 하나만 고른 상태가 될 뿐)
+    fireEvent.pointerDown(block('f-signature'), { clientX: 10, clientY: 10, pointerId: 1 })
+    fireEvent.pointerMove(block('f-signature'), { clientX: 10, clientY: 200, pointerId: 1 })
+    fireEvent.pointerUp(block('f-signature'), { clientX: 10, clientY: 200, pointerId: 1 })
+    await saveNow()
+    expect(shown()).toEqual(before)
+    expect(updates()).toBe(0)
+  })
+
   it('Ctrl(Cmd)+누르기: 같은 종류만 여러 개 고르고, 바꾼 값은 모두에 (되돌리기 한 번) · 다른 종류는 무시', async () => {
     const { saved } = await openStudio()
     select('f-title')
