@@ -102,7 +102,8 @@ describe('코코포리아 로그 편집', () => {
 
     fireEvent.change(within(panel).getByLabelText('코코포리아 로그 파일'), { target: { files: [new File([JSON_SAMPLE], '안개 낀 밤.json', { type: 'application/json' })] } })
     expect(await within(panel).findByText(/메시지 5개/)).toBeInTheDocument()
-    expect(roll20Tab).toBeDisabled()
+    // 탭 잠금은 읽은 결과를 넘겨받은 뒤에 따로 바뀐다 — 느린 기기(CI)에서는 한 박자 늦을 수 있어 기다린다
+    await waitFor(() => expect(roll20Tab).toBeDisabled())
     expect(within(modal).getByRole('note')).toHaveTextContent('코코포리아 로그를 읽었어요')
     fireEvent.click(within(panel).getByRole('button', { name: '불러오기' }))
     await stage()
