@@ -155,6 +155,7 @@
 - 코드: `src/features/character/` — `model.ts`(형식 · 보기 resolveCharacter · 저장 characterContent(모르는 키 · 예전 text 보존) · 칸 옮기기 moveField · 팔레트 · 시나리오 정렬 · summary), `CharacterCard.tsx`(카드 · 저널 · 룰 칩), `pages/CharacterArchivePage.tsx`, `editor/`(CharacterEditorPage · ProfileTab · ScenarioTab), `character.css`(클래스는 `cp-` · `char-` 접두 — 설정 화면 `.profile-row`, 로그 `.char-list` 와 겹치지 않게).
 - 목록 조회에 `summary:content->summary` 추가(`documents.ts`), 테스트용 가짜 Supabase 도 `->` 를 읽는다. `documentPath('character')` = `/characters/:id`, 문서 주소 · 대기 목록도 캐릭터 편집기로(수동 저장이라 기본 편집기로 열지 않음).
 - `useManualSave` 에 `noun`(나가기 창 문구), `avatarImage.ts` 에 `imageFileToSquares`(여러 크기 정사각형).
+- 보기 / 편집(2026-11-29): `CharacterEditorPage` 의 `editing` 상태(새 캐릭터는 늘 편집), 보기는 `editor/ProfileView.tsx`, 시나리오는 `ScenarioTab` 의 `readOnly`. 이름은 칸 배치 밖(`OUTSIDE_ROWS`), 한마디는 `SOLO_FIELDS`(한 줄 혼자). 룰 칩 색은 `ruleTone`(model.ts) + `--chip-r1~8` 토큰.
 - 4-2 준비 메모: 룰 파일 저장(계정별)과 공유 링크는 마이그레이션이 필요. 레퍼런스 분석(엑셀 · 마기카로기아 코코포리아 출력)은 이 대화의 검토 보고에 있음 — 마기카로기아는 캐릭터 말 · 장서 말 두 출력, 채팅 팔레트는 시트의 체크 칸으로 고름.
 
 ## 5-4. 2026-11-29 변경 (모두 배포)
