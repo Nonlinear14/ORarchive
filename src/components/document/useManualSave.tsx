@@ -13,13 +13,15 @@ interface ManualSaveOptions {
   saveBeforeLeave?(): Promise<boolean>
   /** 새 문서: 아무것도 하지 않음. 저장된 문서: 저장하지 않은 변경 버리기 */
   discard(): void
+  /** 나가기 창 문구의 대상 (기본 '템플릿') */
+  noun?: string
 }
 
 /**
  * 저장하지 않은 변경이 있을 때 다른 화면으로 가려 하면 막고 "아직 저장하지 않았어요" 창을 띄운다.
  * allowNext() 를 부른 뒤의 이동 한 번은 묻지 않는다 (저장 후 새 문서 · 사본 편집기로 넘어갈 때).
  */
-export function useManualSave({ dirty, isNew, save, saveBeforeLeave, discard }: ManualSaveOptions) {
+export function useManualSave({ dirty, isNew, save, saveBeforeLeave, discard, noun = '템플릿' }: ManualSaveOptions) {
   const allow = useRef(false)
   const blocker = useBlocker(
     useCallback(
@@ -74,7 +76,7 @@ export function useManualSave({ dirty, isNew, save, saveBeforeLeave, discard }: 
       >
         <p>
           {isNew
-            ? '이 템플릿은 아직 한 번도 저장하지 않았어요. 삭제하면 목록에 남지 않아요.'
+            ? `이 ${noun}${/[가-힣]/.test(noun.slice(-1)) && (noun.charCodeAt(noun.length - 1) - 0xac00) % 28 ? '은' : '는'} 아직 한 번도 저장하지 않았어요. 삭제하면 목록에 남지 않아요.`
             : '마지막으로 저장한 뒤에 고친 내용이 있어요. 변경을 버리면 마지막으로 저장한 상태로 남아요.'}
         </p>
         {failed && (

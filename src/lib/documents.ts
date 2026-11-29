@@ -13,6 +13,8 @@ export type DocumentSummary = Pick<
   rule?: string | null
   /** 목록용: content->>format (로그 플랫폼 구분) */
   format?: string | null
+  /** 목록용: content->summary (캐릭터 카드 · 목록 요약, 다른 종류는 null) */
+  summary?: Json | null
 }
 
 /** 자동 저장으로 보내는 편집 가능 필드 */
@@ -64,6 +66,7 @@ export function documentPath(type: DocumentType, id: string, format?: string | n
   if (type === 'handout') return `/studio/handout/${id}`
   if (type === 'log') return format?.startsWith('ccfolia') ? `/studio/log/ccfolia/${id}` : `/studio/log/roll20/${id}`
   if (type === 'roll20code') return `/studio/roll20code/${id}`
+  if (type === 'character') return `/characters/${id}`
   return `/documents/${id}`
 }
 
@@ -88,8 +91,12 @@ function fail(error: { message: string; code?: string }): never {
   throw new RepositoryError(error.message, error.code)
 }
 
-/** 목록용 칸. 로그는 본문 전체 대신 룰 이름(content->>rule)·형식(content->>format)만 가져온다 */
-const SUMMARY_COLUMNS = 'id, type, title, visibility, version, project_id, created_at, updated_at, rule:content->>rule, format:content->>format'
+/**
+ * 목록용 칸. 본문 전체 대신 로그의 룰 이름(content->>rule)·형식(content->>format),
+ * 캐릭터 요약(content->summary — 이름 · 한마디 · 작은 저널 · 기록 수 · 룰)만 가져온다
+ */
+const SUMMARY_COLUMNS =
+  'id, type, title, visibility, version, project_id, created_at, updated_at, rule:content->>rule, format:content->>format, summary:content->summary'
 
 /**
  * documents 테이블 접근. 소유자 필터는 RLS 가 보장하지만, 쿼리에도 명시해 인덱스를 타게 한다.

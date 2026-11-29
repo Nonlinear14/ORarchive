@@ -24,13 +24,15 @@ const CcfoliaLogEditorPage = lazy(() => import('./features/log/ccfolia/editor/Cc
 const HandoutStudioPage = lazy(() => import('./features/handout/studio/HandoutStudioPage'))
 const Roll20CodeStartPage = lazy(() => import('./features/roll20code/pages/Roll20CodeStartPage'))
 const Roll20CodeEditorPage = lazy(() => import('./features/roll20code/editor/Roll20CodeEditorPage'))
+const CharacterArchivePage = lazy(() => import('./features/character/pages/CharacterArchivePage'))
+const CharacterEditorPage = lazy(() => import('./features/character/editor/CharacterEditorPage'))
 
 function Lazy({ children }: { children: ReactNode }) {
   return <Suspense fallback={<LoadingState label="화면을 불러오는 중…" />}>{children}</Suspense>
 }
 
 /** 실제 화면이 있는 경로 (나머지 내비 경로는 '준비 중' 자리표시) */
-const implemented = new Set(['/', '/settings', '/templates', '/studio/handout', '/studio/roll20code', '/logs', '/studio/log/roll20', '/studio/log/ccfolia'])
+const implemented = new Set(['/', '/settings', '/characters', '/templates', '/studio/handout', '/studio/roll20code', '/logs', '/studio/log/roll20', '/studio/log/ccfolia'])
 
 export function App() {
   return (
@@ -48,6 +50,8 @@ export function App() {
             <Route path="/studio/handout/:id" element={<Lazy><HandoutStudioPage /></Lazy>} />
             <Route path="/studio/roll20code" element={<Lazy><Roll20CodeStartPage /></Lazy>} />
             <Route path="/studio/roll20code/:id" element={<Lazy><Roll20CodeEditorPage /></Lazy>} />
+            <Route path="/characters" element={<Lazy><CharacterArchivePage /></Lazy>} />
+            <Route path="/characters/:id" element={<Lazy><CharacterEditorPage /></Lazy>} />
             <Route path="/logs" element={<Lazy><LogListPage /></Lazy>} />
             <Route path="/studio/log/roll20" element={<Lazy><Roll20LogStartPage /></Lazy>} />
             <Route path="/studio/log/roll20/:id" element={<Lazy><Roll20LogEditorPage /></Lazy>} />

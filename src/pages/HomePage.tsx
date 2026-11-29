@@ -11,6 +11,7 @@ import { formatRelativeTime } from '../lib/format'
 import { readRecentViews, recentOf, templateKinds, type RecentView } from '../lib/recentViews'
 import { useDocumentContent } from '../lib/useDocumentContent'
 import { useMyDocuments } from '../lib/useMyDocuments'
+import { CharacterCard } from '../features/character/CharacterCard'
 import { isTouchOnly, usePressAccent } from '../lib/usePressAccent'
 import './HomePage.css'
 
@@ -42,7 +43,7 @@ interface RecentItem {
 function useRecentItems(docs: DocumentSummary[], ready: boolean) {
   const { user } = useAuth()
   return useMemo(() => {
-    if (!user || !ready) return { templates: [], characters: [] }
+    if (!user || !ready) return { templates: [] }
     const byId = new Map(docs.map((doc) => [doc.id, doc]))
     const alive = readRecentViews(user.id).flatMap((view) => {
       const doc = byId.get(view.id)
@@ -52,7 +53,7 @@ function useRecentItems(docs: DocumentSummary[], ready: boolean) {
       const wanted = new Set(recentOf(alive.map((item) => item.view), kinds, RECENT_LIMIT).map((view) => view.id))
       return alive.filter((item) => wanted.has(item.view.id))
     }
-    return { templates: pick(templateKinds), characters: pick(['character']) }
+    return { templates: pick(templateKinds) }
   }, [user, docs, ready])
 }
 
@@ -151,7 +152,7 @@ function RecentSection({
 }
 
 /** 섹션 아래 편집 메뉴 바로가기 (설명 없이 이름만). 예전 홈 바로가기 카드처럼 2칸 폭의 큰 버튼. 준비 중인 메뉴는 누를 수 없게 */
-function HomeActions({ tone, items }: { tone: 'template' | 'log'; items: { to: string; label: string; ready?: boolean }[] }) {
+function HomeActions({ tone, items }: { tone: 'template' | 'log' | 'character'; items: { to: string; label: string; ready?: boolean }[] }) {
   const navigate = useNavigate()
   const { pressed, press } = usePressAccent()
   return (
@@ -185,6 +186,39 @@ function HomeActions({ tone, items }: { tone: 'template' | 'log'; items: { to: s
 }
 
 const RECENT_LOGS = 4
+const RECENT_CHARACTERS = 4
+
+/** 캐릭터 아카이브: 최근 수정한 캐릭터 4명 (2026-11-29 — 서버 수정 날짜 순이라 모든 기기에서 같다) */
+function CharacterSection({ docs, loading }: { docs: DocumentSummary[]; loading: boolean }) {
+  const characters = docs
+    .filter((doc) => doc.type === 'character')
+    .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+    .slice(0, RECENT_CHARACTERS)
+  return (
+    <section className="home-section" aria-labelledby="home-characters">
+      <div className="section-top">
+        <div>
+          <h2 id="home-characters">캐릭터 아카이브</h2>
+          <p>최근 수정한 캐릭터</p>
+        </div>
+      </div>
+      {loading ? (
+        <div className="recent-empty" aria-busy="true">
+          불러오는 중…
+        </div>
+      ) : characters.length > 0 ? (
+        <div className="home-char-grid">
+          {characters.map((doc) => (
+            <CharacterCard key={doc.id} doc={doc} compact />
+          ))}
+        </div>
+      ) : (
+        <div className="recent-empty">아직 캐릭터가 없어요.</div>
+      )}
+      <HomeActions tone="character" items={[{ to: '/characters', label: '캐릭터 보기' }]} />
+    </section>
+  )
+}
 
 /** 로그 아카이브: 최근 수정한 로그 4건 (목록 보기) */
 function LogSection({ docs, loading }: { docs: DocumentSummary[]; loading: boolean }) {
@@ -227,7 +261,7 @@ function LogSection({ docs, loading }: { docs: DocumentSummary[]; loading: boole
 export function HomePage() {
   const { user, profile } = useAuth()
   const { status, docs, error, reload } = useMyDocuments()
-  const { templates, characters } = useRecentItems(docs, status === 'ready')
+  const { templates } = useRecentItems(docs, status === 'ready')
   const loading = status === 'loading'
 
   return (
@@ -244,21 +278,7 @@ export function HomePage() {
           </span>
         </div>
       )}
-      <RecentSection
-        id="home-characters"
-        title="캐릭터 아카이브"
-        description="최근에 연 캐릭터"
-        items={characters}
-        loading={loading}
-        more={{ to: '/characters', label: '캐릭터 보기' }}
-        empty={
-          <>
-            아직 캐릭터가 없어요.
-            <br />
-            <small>캐릭터 시트는 준비 중이에요.</small>
-          </>
-        }
-      />
+<CharacterSection docs={docs} loading={loading} />
       <LogSection docs={docs} loading={loading} />
       <RecentSection
         id="home-templates"

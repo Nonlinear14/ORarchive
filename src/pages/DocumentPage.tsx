@@ -142,14 +142,14 @@ function DocumentEditor({ docId }: { docId: string }) {
  * 이 문서를 열 편집기를 정한다 — 문서를 열기(동기화 시작) 전에.
  * 기본 편집기는 자동 저장이라, 수동 저장 문서(핸드아웃 · 롤꾸코드)를 열면 저장하지 않은 변경을 보내 버린다.
  * 그래서 종류는 이 기기의 대기 기록 → 마지막으로 본 사본 → 서버 순으로 읽기만 해서 알아낸다.
- * - handout · roll20code: 항상 그 편집기로 (삭제된 문서 복구도 그 편집기가 맡는다)
+ * - handout · roll20code · character: 항상 그 편집기로 (삭제된 문서 복구도 그 편집기가 맡는다, 캐릭터는 2026-11-29 부터 수동 저장)
  * - log: Roll20 · 코코포리아 로그면 그 로그 편집기로, 아니면(아주 예전 `{ text }` 로그) 기본 편집기
  * - 그 밖: 기본 편집기
  */
 type Route = { to: string } | { basic: true } | { notFound: true } | { error: true }
 
 function editorFor(type: DocumentType | undefined, content: DocumentContent | undefined, id: string): Route {
-  if (type === 'handout' || type === 'roll20code') return { to: documentPath(type, id) }
+  if (type === 'handout' || type === 'roll20code' || type === 'character') return { to: documentPath(type, id) }
   if (type === 'log' && content && isRoll20Log(content)) return { to: documentPath('log', id) }
   if (type === 'log' && content && isCcfoliaLog(content)) return { to: documentPath('log', id, CCFOLIA_LOG_FORMAT) }
   return { basic: true }

@@ -112,6 +112,13 @@ export function createFakeSupabase(options: FakeSupabaseOptions = {}) {
         out[json[1]] = value === undefined || value === null ? null : String(value)
         return
       }
+      // 'alias:column->field' (JSON 값 그대로)
+      const raw = /^(\w+):(\w+)->(\w+)$/.exec(key)
+      if (raw) {
+        const value = (row[raw[2]] as Row | undefined)?.[raw[3]]
+        out[raw[1]] = value === undefined ? null : structuredClone(value)
+        return
+      }
       out[key] = row[key]
     })
     return out

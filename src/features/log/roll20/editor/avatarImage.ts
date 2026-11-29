@@ -36,26 +36,38 @@ export function avatarRect(width: number, height: number, size = SIZE) {
  * PNG 가 너무 커서 JPG 로 저장할 때만 흰색으로 채운다.
  */
 export async function imageFileToAvatar(file: File): Promise<string> {
+  const [data] = await imageFileToSquares(file, [{ size: SIZE, maxLength: MAX_DATA_URL }])
+  return data
+}
+
+/**
+ * 이미지 파일 → 정사각형 data URL 여러 크기 (캐릭터 저널 256px + 목록용 작은 그림, 2026-11-29).
+ * 그림 자리는 avatarRect(높이 맞춤 · 가운데). PNG 가 한도를 넘으면 JPG(흰 바탕)로.
+ */
+export async function imageFileToSquares(file: File, sizes: { size: number; maxLength: number }[]): Promise<string[]> {
   if (!/^image\/(png|jpe?g|gif|webp)$/i.test(file.type)) throw new Error('PNG·JPG·GIF·WEBP 이미지만 쓸 수 있어요.')
   const img = await loadImage(file)
-  const canvas = document.createElement('canvas')
-  canvas.width = SIZE
-  canvas.height = SIZE
-  const ctx = canvas.getContext('2d')
-  if (!ctx) throw new Error('이 브라우저에서는 이미지를 줄일 수 없어요. 링크 주소를 써 주세요.')
-  const { x, y, w, h } = avatarRect(img.naturalWidth, img.naturalHeight)
-  ctx.imageSmoothingQuality = 'high'
-  ctx.drawImage(img, x, y, w, h)
-  // 투명 배경을 살리려고 PNG 를 먼저 쓰고, 너무 크면 JPG 로 (JPG 는 투명이 없어 흰 바탕 위에 다시 그린다)
-  let data = canvas.toDataURL('image/png')
-  if (data.length > MAX_DATA_URL) {
-    ctx.globalCompositeOperation = 'destination-over'
-    ctx.fillStyle = '#ffffff'
-    ctx.fillRect(0, 0, SIZE, SIZE)
-    data = canvas.toDataURL('image/jpeg', 0.85)
-  }
-  if (data.length > MAX_DATA_URL) throw new Error('이미지를 충분히 줄이지 못했어요. 다른 이미지를 써 주세요.')
-  return data
+  return sizes.map(({ size, maxLength }) => {
+    const canvas = document.createElement('canvas')
+    canvas.width = size
+    canvas.height = size
+    const ctx = canvas.getContext('2d')
+    if (!ctx) throw new Error('이 브라우저에서는 이미지를 줄일 수 없어요. 링크 주소를 써 주세요.')
+    const { x, y, w, h } = avatarRect(img.naturalWidth, img.naturalHeight, size)
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(img, x, y, w, h)
+    // 투명 배경을 살리려고 PNG 를 먼저 쓰고, 너무 크면 JPG 로 (JPG 는 투명이 없어 흰 바탕 위에 다시 그린다)
+    let data = canvas.toDataURL('image/png')
+    if (data.length > maxLength) {
+      ctx.globalCompositeOperation = 'destination-over'
+      ctx.fillStyle = '#ffffff'
+      ctx.fillRect(0, 0, size, size)
+      data = canvas.toDataURL('image/jpeg', 0.85)
+      if (data.length > maxLength) data = canvas.toDataURL('image/jpeg', 0.7)
+    }
+    if (data.length > maxLength) throw new Error('이미지를 충분히 줄이지 못했어요. 다른 이미지를 써 주세요.')
+    return data
+  })
 }
 
 /** 로그 속 이미지 최대 폭 (Roll20 채팅 칸보다 넉넉하게) */

@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest'
+import {
+  addField,
+  characterContent,
+  characterTitle,
+  fieldValue,
+  moveField,
+  newCharacterContent,
+  readSummary,
+  removeField,
+  resolveCharacter,
+  safeImage,
+  setFieldValue,
+  sortScenarios,
+  themeShades,
+  togglePalette,
+  UNNAMED_CHARACTER,
+  type ScenarioRecord,
+} from './model'
+
+const base = () => resolveCharacter(newCharacterContent(), UNNAMED_CHARACTER)
+
+describe('캐릭터 문서', () => {
+  it('새 캐릭터: 기본 칸 · 줄 배치 · 테마색, 이름이 비면 문서 제목은 "이름 없는 캐릭터"', () => {
+    const v = base()
+    expect(v.profile.fields.map((f) => f.label)).toEqual(['이름', '국적', '나이', '성별', '젠더', '직업', '한마디', '외관', '성격', '테마색'])
+    expect(v.profile.rows).toEqual([['name'], ['nationality', 'age', 'sex'], ['gender', 'job'], ['saying'], ['look'], ['personality'], ['color']])
+    expect(characterTitle(v.profile)).toBe(UNNAMED_CHARACTER)
+    expect(v.legacy).toBe(false)
+  })
+
+  it('예전(1단계) 문서: 제목을 이름으로 보여 주고, 저장할 때 예전 text 는 그대로 남긴다', () => {
+    const raw = { text: '예전 메모' }
+    const v = resolveCharacter(raw, '한서윤')
+    expect(v.legacy).toBe(true)
+    expect(v.legacyText).toBe('예전 메모')
+    expect(fieldValue(v.profile, 'name')).toBe('한서윤')
+    const saved = characterContent(raw, v) as Record<string, unknown>
+    expect(saved.text).toBe('예전 메모')
+    expect(saved.format).toBe('character')
+    expect(saved.summary).toMatchObject({ name: '한서윤', scenarios: 0, rules: [] })
+  })
+
+  it('저장할 때 모르는 키(sheets 등)는 그대로, summary 는 다시 만든다', () => {
+    const raw = { ...(newCharacterContent() as object), sheets: [{ rule: '인세인' }, { rule: '크툴루의 부름 7판' }] }
+    const v = resolveCharacter(raw, '')
+    expect(v.rules).toEqual(['인세인', '크툴루의 부름 7판'])
+    const profile = setFieldValue(setFieldValue(v.profile, 'name', '도윤재'), 'saying', '문은 열지 마')
+    const saved = characterContent(raw, { ...v, profile }) as Record<string, unknown>
+    expect(saved.sheets).toEqual(raw.sheets)
+    expect(readSummary(saved.summary, '')).toMatchObject({ name: '도윤재', saying: '문은 열지 마', rules: ['인세인', '크툴루의 부름 7판'] })
+  })
+
+  it('칸 옮기기: 같은 줄 왼쪽 · 오른쪽(최대 3칸), 위 · 아래 새 줄, 다른 줄이 3칸이면 그대로', () => {
+    const p = base().profile
+    // 직업을 이름 오른쪽에
+    expect(moveField(p, 'job', { kind: 'cell', id: 'name', side: 'after' }).rows.slice(0, 3)).toEqual([
+      ['name', 'job'],
+      ['nationality', 'age', 'sex'],
+      ['gender'],
+    ])
+    // 3칸 줄(국적 · 나이 · 성별)에는 더 못 넣는다
+    expect(moveField(p, 'job', { kind: 'cell', id: 'age', side: 'before' })).toBe(p)
+    // 같은 줄 안에서 순서 바꾸기는 된다
+    expect(moveField(p, 'sex', { kind: 'cell', id: 'nationality', side: 'before' }).rows[1]).toEqual(['sex', 'nationality', 'age'])
+    // 새 줄로 빼면 원래 줄은 줄고, 빈 줄은 없어진다
+    const moved = moveField(p, 'name', { kind: 'row', row: 6, side: 'after' })
+    expect(moved.rows[0]).toEqual(['nationality', 'age', 'sex'])
+    expect(moved.rows.at(-1)).toEqual(['name'])
+  })
+
+  it('추가 칸은 맨 아래 한 줄, 이름 · 한마디 · 테마색은 지울 수 없다', () => {
+    const { profile, id } = addField(base().profile, 'text')
+    expect(profile.rows.at(-1)).toEqual([id])
+    expect(profile.fields.at(-1)).toMatchObject({ label: '새 칸', kind: 'text', value: '' })
+    expect(removeField(profile, id).fields.some((f) => f.id === id)).toBe(false)
+    for (const locked of ['name', 'saying', 'color']) expect(removeField(profile, locked)).toBe(profile)
+    expect(removeField(profile, 'job').rows).not.toContainEqual(expect.arrayContaining(['job']))
+  })
+
+  it('테마 팔레트: 9단계(가운데가 테마색), 고른 순서로 최대 5개', () => {
+    const shades = themeShades('#6b7fa8')
+    expect(shades).toHaveLength(9)
+    expect(shades[4]).toBe('#6b7fa8')
+    let p = base().profile
+    for (const c of shades) p = togglePalette(p, c)
+    expect(p.palette).toEqual(shades.slice(0, 5))
+    expect(togglePalette(p, shades[1]).palette).toEqual([shades[0], ...shades.slice(2, 5)])
+  })
+
+  it('시나리오는 시작일 최신순, 시작일 없는 기록은 맨 위', () => {
+    const s = (title: string, start: string): ScenarioRecord => ({ id: title, title, rule: '', start, end: '', growth: '', link: '' })
+    expect(sortScenarios([s('a', '2026-01-02'), s('b', ''), s('c', '2026-03-01')]).map((x) => x.title)).toEqual(['b', 'c', 'a'])
+  })
+
+  it('저널 그림은 data:image 또는 https 주소만', () => {
+    expect(safeImage('https://example.com/a.png')).toBe('https://example.com/a.png')
+    expect(safeImage('http://example.com/a.png')).toBe('')
+    expect(safeImage('javascript:alert(1)')).toBe('')
+    expect(safeImage('data:image/png;base64,AAAA')).toBe('data:image/png;base64,AAAA')
+    expect(safeImage('data:text/html;base64,AAAA')).toBe('')
+  })
+})

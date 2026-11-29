@@ -1,0 +1,407 @@
+import type { DocumentContent, DocumentSummary } from '../../lib/documents'
+
+/**
+ * 캐릭터 문서 (type: 'character', 4단계 · 2026-11-29).
+ * - profile: 인적사항 — 칸(fields) + 줄 배치(rows, 한 줄에 최대 3칸) + 저널 이미지 + 테마색 팔레트
+ * - scenarios: 다녀온 시나리오 기록
+ * - sheets: 룰별 캐릭터 시트 (4-2 에서 채운다 — 여기서는 읽기만 하고 그대로 둔다)
+ * - summary: 목록 · 홈 카드용 요약 (저장할 때마다 다시 만든다. 목록은 본문 대신 이것만 가져온다)
+ * 저장 값에 모르는 키가 있으면 그대로 둔다 (예전 1단계 문서의 text 등).
+ */
+export const CHARACTER_FORMAT = 'character'
+export const CHARACTER_VERSION = 1
+
+/** 새 캐릭터 · 이름이 빈 캐릭터의 문서 제목 */
+export const UNNAMED_CHARACTER = '이름 없는 캐릭터'
+export const NEW_CHARACTER_PATH = '/characters/new'
+
+export type FieldKind = 'line' | 'text' | 'color'
+
+export interface ProfileField {
+  id: string
+  /** 칸 이름 (기본 칸은 고정, 추가 칸은 사용자가 정함) */
+  label: string
+  kind: FieldKind
+  value: string
+  /** 기본 칸 표시 (이름 · 한마디 · 테마색은 지울 수 없음) */
+  builtin?: BuiltinKey
+}
+
+export type BuiltinKey = 'name' | 'nationality' | 'age' | 'sex' | 'gender' | 'job' | 'saying' | 'look' | 'personality' | 'color'
+
+/** 지울 수 없는 기본 칸 */
+export const LOCKED_FIELDS: ReadonlySet<string> = new Set<BuiltinKey>(['name', 'saying', 'color'])
+
+/** 한 줄에 놓을 수 있는 칸 수 */
+export const MAX_COLUMNS = 3
+/** 테마 팔레트에서 고를 수 있는 색 수 */
+export const MAX_PALETTE = 5
+export const DEFAULT_THEME = '#6b7fa8'
+
+const BUILTINS: { key: BuiltinKey; label: string; kind: FieldKind }[] = [
+  { key: 'name', label: '이름', kind: 'line' },
+  { key: 'nationality', label: '국적', kind: 'line' },
+  { key: 'age', label: '나이', kind: 'line' },
+  { key: 'sex', label: '성별', kind: 'line' },
+  { key: 'gender', label: '젠더', kind: 'line' },
+  { key: 'job', label: '직업', kind: 'line' },
+  { key: 'saying', label: '한마디', kind: 'line' },
+  { key: 'look', label: '외관', kind: 'text' },
+  { key: 'personality', label: '성격', kind: 'text' },
+  { key: 'color', label: '테마색', kind: 'color' },
+]
+
+const DEFAULT_ROWS: BuiltinKey[][] = [['name'], ['nationality', 'age', 'sex'], ['gender', 'job'], ['saying'], ['look'], ['personality'], ['color']]
+
+export interface CharacterProfile {
+  fields: ProfileField[]
+  /** 칸 id 의 줄 배치 (한 줄에 1~3칸) */
+  rows: string[][]
+  /** 저널 이미지: 256px 정사각형 data URL 또는 https 주소 */
+  journal: string
+  /** 목록 카드 · 목록 아이콘용 작은 그림 (data URL, 주소로 넣었으면 같은 주소) */
+  thumb: string
+  /** 테마색에서 고른 시트 색 (최대 5개, 고른 순서) */
+  palette: string[]
+}
+
+export interface ScenarioRecord {
+  id: string
+  title: string
+  /** 룰 이름 (등록한 룰에서 고르거나 직접 입력) */
+  rule: string
+  /** YYYY-MM-DD (없으면 '') */
+  start: string
+  end: string
+  /** 성장 (글) */
+  growth: string
+  /** 관련 링크 (http · https 만) */
+  link: string
+}
+
+export interface CharacterSummary {
+  name: string
+  saying: string
+  thumb: string
+  color: string
+  scenarios: number
+  /** 룰 이름 (시트를 등록한 순서) */
+  rules: string[]
+}
+
+export interface CharacterView {
+  profile: CharacterProfile
+  scenarios: ScenarioRecord[]
+  /** 4-2 전까지는 읽기만 — 룰 이름 목록만 쓴다 */
+  rules: string[]
+  /** 예전(1단계) 문서의 본문 글 — 지우지 않고 보여 주기만 */
+  legacyText: string
+  /** 캐릭터 형식으로 저장된 적이 없는 문서 */
+  legacy: boolean
+}
+
+const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {})
+const str = (v: unknown) => (typeof v === 'string' ? v : '')
+
+export function isCharacter(raw: unknown): boolean {
+  return obj(raw).format === CHARACTER_FORMAT
+}
+
+let seq = 0
+/** 칸 · 기록 id (문서 안에서만 쓰므로 짧게) */
+export function newId(prefix: string): string {
+  seq += 1
+  return `${prefix}-${Date.now().toString(36)}${seq.toString(36)}${Math.random().toString(36).slice(2, 6)}`
+}
+
+function defaultProfile(name: string): CharacterProfile {
+  return {
+    fields: BUILTINS.map((b) => ({
+      id: b.key,
+      label: b.label,
+      kind: b.kind,
+      value: b.key === 'name' ? name : b.key === 'color' ? DEFAULT_THEME : '',
+      builtin: b.key,
+    })),
+    rows: DEFAULT_ROWS.map((row) => [...row]),
+    journal: '',
+    thumb: '',
+    palette: [],
+  }
+}
+
+function resolveField(raw: unknown): ProfileField | null {
+  const f = obj(raw)
+  const id = str(f.id)
+  if (!id) return null
+  const builtin = BUILTINS.find((b) => b.key === f.builtin)
+  const kind: FieldKind = builtin ? builtin.kind : f.kind === 'text' ? 'text' : 'line'
+  return {
+    id,
+    label: builtin ? builtin.label : str(f.label),
+    kind,
+    value: str(f.value),
+    ...(builtin ? { builtin: builtin.key } : {}),
+  }
+}
+
+function resolveProfile(raw: unknown, title: string): CharacterProfile {
+  const p = obj(raw)
+  if (!Array.isArray(p.fields)) return defaultProfile(title === UNNAMED_CHARACTER ? '' : title)
+  const fields: ProfileField[] = []
+  const seen = new Set<string>()
+  for (const f of p.fields) {
+    const field = resolveField(f)
+    if (field && !seen.has(field.id)) {
+      seen.add(field.id)
+      fields.push(field)
+    }
+  }
+  // 지울 수 없는 기본 칸이 빠졌으면 채운다 (보기에서만)
+  for (const key of LOCKED_FIELDS) {
+    if (!fields.some((f) => f.builtin === key)) {
+      const b = BUILTINS.find((x) => x.key === key)!
+      fields.push({ id: key, label: b.label, kind: b.kind, value: key === 'color' ? DEFAULT_THEME : '', builtin: b.key })
+    }
+  }
+  // 줄 배치: 있는 칸만, 줄마다 최대 3칸, 빠진 칸은 맨 아래 한 줄씩
+  const placed = new Set<string>()
+  const rows: string[][] = []
+  for (const row of Array.isArray(p.rows) ? p.rows : []) {
+    if (!Array.isArray(row)) continue
+    const ids = row.filter((id): id is string => typeof id === 'string' && seen.has(id) && !placed.has(id)).slice(0, MAX_COLUMNS)
+    ids.forEach((id) => placed.add(id))
+    if (ids.length) rows.push(ids)
+  }
+  for (const f of fields) if (!placed.has(f.id)) rows.push([f.id])
+  const palette = (Array.isArray(p.palette) ? p.palette : []).filter((c): c is string => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c))
+  return {
+    fields,
+    rows,
+    journal: safeImage(str(p.journal)),
+    thumb: safeImage(str(p.thumb)),
+    palette: palette.slice(0, MAX_PALETTE),
+  }
+}
+
+function resolveScenario(raw: unknown): ScenarioRecord | null {
+  const s = obj(raw)
+  const id = str(s.id)
+  if (!id) return null
+  return {
+    id,
+    title: str(s.title),
+    rule: str(s.rule),
+    start: isDate(str(s.start)) ? str(s.start) : '',
+    end: isDate(str(s.end)) ? str(s.end) : '',
+    growth: str(s.growth),
+    link: str(s.link),
+  }
+}
+
+const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v)
+
+/** 저장 값 → 화면용 보기 (저장 값은 바꾸지 않는다) */
+export function resolveCharacter(raw: unknown, title: string): CharacterView {
+  const c = obj(raw)
+  const legacy = !isCharacter(raw)
+  const scenarios = (Array.isArray(c.scenarios) ? c.scenarios : []).map(resolveScenario).filter((s): s is ScenarioRecord => !!s)
+  const rules = (Array.isArray(c.sheets) ? c.sheets : []).map((s) => str(obj(s).rule)).filter(Boolean)
+  return {
+    profile: resolveProfile(c.profile, title),
+    scenarios,
+    rules: [...new Set(rules)],
+    legacyText: legacy ? str(c.text) : '',
+    legacy,
+  }
+}
+
+export function fieldValue(profile: CharacterProfile, key: BuiltinKey): string {
+  return profile.fields.find((f) => f.builtin === key)?.value ?? ''
+}
+
+export function themeColor(profile: CharacterProfile): string {
+  const c = fieldValue(profile, 'color')
+  return /^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : DEFAULT_THEME
+}
+
+/** 문서 제목 (= 캐릭터 이름, 비면 '이름 없는 캐릭터') */
+export function characterTitle(profile: CharacterProfile): string {
+  return fieldValue(profile, 'name').trim() || UNNAMED_CHARACTER
+}
+
+export function summarize(view: Pick<CharacterView, 'profile' | 'scenarios' | 'rules'>): CharacterSummary {
+  return {
+    name: fieldValue(view.profile, 'name').trim(),
+    saying: fieldValue(view.profile, 'saying').trim(),
+    thumb: view.profile.thumb,
+    color: themeColor(view.profile),
+    scenarios: view.scenarios.length,
+    rules: view.rules,
+  }
+}
+
+/**
+ * 보기를 저장 값으로. 예전 저장 값(raw)의 모르는 키(sheets, 예전 text 등)는 그대로 둔다.
+ * summary 는 늘 다시 만든다.
+ */
+export function characterContent(raw: unknown, view: Pick<CharacterView, 'profile' | 'scenarios' | 'rules'>): DocumentContent {
+  return {
+    ...obj(raw),
+    format: CHARACTER_FORMAT,
+    v: CHARACTER_VERSION,
+    profile: view.profile,
+    scenarios: view.scenarios,
+    summary: summarize(view),
+  } as unknown as DocumentContent
+}
+
+/** 빈 새 캐릭터 */
+export function newCharacterContent(): DocumentContent {
+  return characterContent({}, { profile: defaultProfile(''), scenarios: [], rules: [] })
+}
+
+/** 목록에 온 summary (content->summary) 읽기 */
+export function readSummary(raw: unknown, title: string): CharacterSummary {
+  const s = obj(raw)
+  const rules = Array.isArray(s.rules) ? s.rules.filter((r): r is string => typeof r === 'string') : []
+  const color = str(s.color)
+  return {
+    name: str(s.name) || (title === UNNAMED_CHARACTER ? '' : title),
+    saying: str(s.saying),
+    thumb: safeImage(str(s.thumb)),
+    color: /^#[0-9a-f]{6}$/i.test(color) ? color : DEFAULT_THEME,
+    scenarios: typeof s.scenarios === 'number' ? s.scenarios : 0,
+    rules,
+  }
+}
+
+/** 목록 행(DocumentSummary)의 캐릭터 요약 */
+export function characterSummaryOf(doc: Pick<DocumentSummary, 'summary' | 'title'>): CharacterSummary {
+  return readSummary(doc.summary, doc.title)
+}
+
+/** 그림 주소는 우리가 만든 data URL(이미지) 이나 https 주소만 */
+export function safeImage(src: string): string {
+  if (/^data:image\/(png|jpeg|webp|gif);base64,[a-z0-9+/=]+$/i.test(src)) return src
+  return isWebUrl(src) && src.startsWith('https://') ? src : ''
+}
+
+export function isWebUrl(v: string): boolean {
+  try {
+    const url = new URL(v)
+    return url.protocol === 'https:' || url.protocol === 'http:'
+  } catch {
+    return false
+  }
+}
+
+// ---------- 인적사항 편집 ----------
+
+export function setFieldValue(profile: CharacterProfile, id: string, value: string): CharacterProfile {
+  return { ...profile, fields: profile.fields.map((f) => (f.id === id ? { ...f, value } : f)) }
+}
+
+export function setFieldLabel(profile: CharacterProfile, id: string, label: string): CharacterProfile {
+  return { ...profile, fields: profile.fields.map((f) => (f.id === id && !f.builtin ? { ...f, label } : f)) }
+}
+
+/** 추가 칸: 맨 아래 한 줄로 */
+export function addField(profile: CharacterProfile, kind: 'line' | 'text'): { profile: CharacterProfile; id: string } {
+  const id = newId('f')
+  return {
+    id,
+    profile: { ...profile, fields: [...profile.fields, { id, label: '새 칸', kind, value: '' }], rows: [...profile.rows, [id]] },
+  }
+}
+
+export function removeField(profile: CharacterProfile, id: string): CharacterProfile {
+  const field = profile.fields.find((f) => f.id === id)
+  if (!field || (field.builtin && LOCKED_FIELDS.has(field.builtin))) return profile
+  return {
+    ...profile,
+    fields: profile.fields.filter((f) => f.id !== id),
+    rows: profile.rows.map((row) => row.filter((x) => x !== id)).filter((row) => row.length),
+  }
+}
+
+export type DropTarget =
+  /** 이 줄 위 · 아래에 새 줄로 */
+  | { kind: 'row'; row: number; side: 'before' | 'after' }
+  /** 이 칸 왼쪽 · 오른쪽에 (같은 줄) */
+  | { kind: 'cell'; id: string; side: 'before' | 'after' }
+
+/** 칸 옮기기. 다른 줄이 이미 3칸이면 옮기지 않는다 (그대로 돌려준다) */
+export function moveField(profile: CharacterProfile, id: string, target: DropTarget): CharacterProfile {
+  const from = profile.rows.findIndex((row) => row.includes(id))
+  if (from < 0) return profile
+  if (target.kind === 'cell') {
+    if (target.id === id) return profile
+    const to = profile.rows.findIndex((row) => row.includes(target.id))
+    if (to < 0) return profile
+    if (to !== from && profile.rows[to].length >= MAX_COLUMNS) return profile
+  }
+  const rows = profile.rows.map((row) => row.filter((x) => x !== id))
+  if (target.kind === 'row') {
+    // 빈 줄은 아직 지우지 않았으므로 줄 번호가 그대로 맞다
+    rows.splice(target.side === 'before' ? target.row : target.row + 1, 0, [id])
+    return { ...profile, rows: rows.filter((row) => row.length) }
+  }
+  const to = rows.findIndex((row) => row.includes(target.id))
+  const pos = rows[to].indexOf(target.id) + (target.side === 'after' ? 1 : 0)
+  rows[to].splice(pos, 0, id)
+  return { ...profile, rows: rows.filter((row) => row.length) }
+}
+
+// ---------- 테마 팔레트 ----------
+
+function hexToRgb(hex: string): [number, number, number] {
+  const n = Number.parseInt(hex.slice(1), 16)
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+}
+
+function rgbToHex([r, g, b]: number[]): string {
+  return `#${[r, g, b]
+    .map((v) =>
+      Math.round(Math.min(255, Math.max(0, v)))
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`
+}
+
+const mix = (a: number[], b: number[], t: number) => a.map((v, i) => v + (b[i] - v) * t)
+
+/** 테마색에서 밝은색 → 어두운색 9단계 (가운데가 테마색) */
+export function themeShades(color: string): string[] {
+  const base = hexToRgb(/^#[0-9a-f]{6}$/i.test(color) ? color : DEFAULT_THEME)
+  const white = [255, 255, 255]
+  const black = [0, 0, 0]
+  return [0.8, 0.6, 0.4, 0.2]
+    .map((t) => rgbToHex(mix(base, white, t)))
+    .concat(
+      rgbToHex(base),
+      [0.2, 0.4, 0.6, 0.8].map((t) => rgbToHex(mix(base, black, t))),
+    )
+}
+
+/** 팔레트에서 색 고르기 / 빼기 (최대 5개, 고른 순서) */
+export function togglePalette(profile: CharacterProfile, color: string): CharacterProfile {
+  const has = profile.palette.includes(color)
+  if (!has && profile.palette.length >= MAX_PALETTE) return profile
+  return { ...profile, palette: has ? profile.palette.filter((c) => c !== color) : [...profile.palette, color] }
+}
+
+// ---------- 시나리오 기록 ----------
+
+export function emptyScenario(): ScenarioRecord {
+  return { id: newId('s'), title: '', rule: '', start: '', end: '', growth: '', link: '' }
+}
+
+/** 시작일 최신순 (시작일이 없는 기록은 맨 위) */
+export function sortScenarios(list: ScenarioRecord[]): ScenarioRecord[] {
+  return [...list].sort((a, b) => {
+    if (!a.start !== !b.start) return a.start ? 1 : -1
+    return b.start.localeCompare(a.start)
+  })
+}
