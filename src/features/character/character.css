@@ -330,10 +330,10 @@
   border-color: var(--point);
 }
 
-/* 한마디: 칸 이름 없이 한 줄 인용 (세리프 — 사이트에서 이곳만 예외, 기기에 있는 명조를 쓴다) */
+/* 한마디: 칸 이름 없이 한 줄 인용 (세리프 KoPubWorld바탕체 — 사이트에서 이곳만 예외) */
 .cp-saying,
 .cp-saying-input {
-  font-family: 'AppleMyungjo', 'Apple Myungjo', 'Batang', '바탕', 'Noto Serif KR', 'Nanum Myeongjo', serif;
+  font-family: var(--font-serif);
   font-size: 20px;
   font-weight: 700;
   line-height: 1.6;

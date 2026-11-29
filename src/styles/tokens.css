@@ -69,7 +69,9 @@
   --line: #e2e2e2;
   --line-strong: #d0d0d0;
 
-  --font: 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', system-ui, sans-serif;
+  /* 사이트 화면 글꼴 (fonts.css): 산세리프 KoPubWorld돋움체 · 세리프 KoPubWorld바탕체 */
+  --font: 'KoPubWorld Dotum', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', system-ui, sans-serif;
+  --font-serif: 'KoPubWorld Batang', 'AppleMyungjo', 'Batang', 'Noto Serif KR', serif;
 
   /* 사이드바 (배경보다 한 단계 짙은 무채색 면) */
   --side-bg: var(--surface-2);

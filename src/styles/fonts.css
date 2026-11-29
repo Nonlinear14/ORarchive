@@ -1,0 +1,77 @@
+/*
+ * 사이트 화면 글꼴 (2026-11-29): 산세리프 KoPubWorld돋움체, 세리프 KoPubWorld바탕체.
+ * jsdelivr 의 npm 패키지 font-kopubworld 웹폰트를 쓴다 (버전 고정). 굵기는 Light 300 · Medium 400~500 · Bold 700 세 단계뿐이라
+ * 600 이상은 Bold 로 보인다. 브라우저는 화면에 실제로 쓰인 굵기만 내려받는다.
+ * 편집기 미리보기 · 출력(핸드아웃 캔버스 · 로그 미리보기 · 롤꾸 복사 · 내보내기)은 이 글꼴을 쓰지 않는다.
+ */
+@font-face {
+  font-family: 'KoPubWorld Dotum';
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+  src:
+    local('KoPubWorldDotum Light'),
+    local('KoPubWorldDotumLight'),
+    url('https://cdn.jsdelivr.net/npm/font-kopubworld@1.0.3/fonts/KoPubWorld-Dotum-Light.woff2') format('woff2'),
+    url('https://cdn.jsdelivr.net/npm/font-kopubworld@1.0.3/fonts/KoPubWorld-Dotum-Light.woff') format('woff');
+}
+
+@font-face {
+  font-family: 'KoPubWorld Dotum';
+  font-style: normal;
+  font-weight: 400 500;
+  font-display: swap;
+  src:
+    local('KoPubWorldDotum Medium'),
+    local('KoPubWorldDotumMedium'),
+    url('https://cdn.jsdelivr.net/npm/font-kopubworld@1.0.3/fonts/KoPubWorld-Dotum-Medium.woff2') format('woff2'),
+    url('https://cdn.jsdelivr.net/npm/font-kopubworld@1.0.3/fonts/KoPubWorld-Dotum-Medium.woff') format('woff');
+}
+
+@font-face {
+  font-family: 'KoPubWorld Dotum';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src:
+    local('KoPubWorldDotum Bold'),
+    local('KoPubWorldDotumBold'),
+    url('https://cdn.jsdelivr.net/npm/font-kopubworld@1.0.3/fonts/KoPubWorld-Dotum-Bold.woff2') format('woff2'),
+    url('https://cdn.jsdelivr.net/npm/font-kopubworld@1.0.3/fonts/KoPubWorld-Dotum-Bold.woff') format('woff');
+}
+
+@font-face {
+  font-family: 'KoPubWorld Batang';
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+  src:
+    local('KoPubWorldBatang Light'),
+    local('KoPubWorldBatangLight'),
+    url('https://cdn.jsdelivr.net/npm/font-kopubworld@1.0.3/fonts/KoPubWorld-Batang-Light.woff2') format('woff2'),
+    url('https://cdn.jsdelivr.net/npm/font-kopubworld@1.0.3/fonts/KoPubWorld-Batang-Light.woff') format('woff');
+}
+
+@font-face {
+  font-family: 'KoPubWorld Batang';
+  font-style: normal;
+  font-weight: 400 500;
+  font-display: swap;
+  src:
+    local('KoPubWorldBatang Medium'),
+    local('KoPubWorldBatangMedium'),
+    url('https://cdn.jsdelivr.net/npm/font-kopubworld@1.0.3/fonts/KoPubWorld-Batang-Medium.woff2') format('woff2'),
+    url('https://cdn.jsdelivr.net/npm/font-kopubworld@1.0.3/fonts/KoPubWorld-Batang-Medium.woff') format('woff');
+}
+
+@font-face {
+  font-family: 'KoPubWorld Batang';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src:
+    local('KoPubWorldBatang Bold'),
+    local('KoPubWorldBatangBold'),
+    url('https://cdn.jsdelivr.net/npm/font-kopubworld@1.0.3/fonts/KoPubWorld-Batang-Bold.woff2') format('woff2'),
+    url('https://cdn.jsdelivr.net/npm/font-kopubworld@1.0.3/fonts/KoPubWorld-Batang-Bold.woff') format('woff');
+}
