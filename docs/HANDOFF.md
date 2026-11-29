@@ -161,6 +161,7 @@
 - **iPad 템플릿 목록:** 카드 버튼(`.handout-card-open`)을 `display:block` 으로 — WebKit 이 inline-block 버튼 속 잘린 롤꾸 미리보기 높이까지 줄 높이에 넣던 문제. 확인용으로 이 작업 환경에 Playwright WebKit 을 설치함.
 - **템플릿 초기화:** 핸드아웃 · 롤꾸코드 모두 마지막으로 저장한 상태로(새 문서는 처음 연 양식). `SavingProps` 에 `reset` · `baseline` · `canReset` — 저장된 문서는 `discardChanges()` 뒤 지금 제목을 다시 `edit`, 새 문서는 처음 draft(`useState`)로. 초기화 전 `useEditHistory.record(baseline)` 로 되돌리기 기록에 남김. 예전 `resetToTemplate`(템플릿 기본 모양으로)은 없앰.
 - **목록 아이콘 색:** `DocumentList` 에 `kindColumn` 이 있으면 이름 옆 `.item-square` 에 칩과 같은 `tone-green`/`tone-brown` 을 붙임(색은 `--chip-blue-*`/`--chip-green-*`). 칩이 없는 목록은 예전 무채색.
+- **목록 쪽 나누기:** `lib/pagination.ts`(`PAGE_SIZE` 12 · `pageItems` 번호 규칙) · `lib/usePage.ts`(주소 `?page=` 읽고 범위 밖이면 가까운 쪽, replace 로 바꿈) · `components/Pagination.tsx`. 로그 목록 · 템플릿 목록에서 검색 · 선택을 바꿀 때 `setPage(1)`.
 - **코드 정렬 설정:** `.prettierrc`(작은따옴표 · 세미콜론 없음 · 150자 · 끝 쉼표). 기존 파일을 한꺼번에 다시 정렬하지는 않았다 — 고친 부분만 맞춘다.
 
 **다음 할 일 보고 때 함께 알릴 것 (사용자 요청)**
