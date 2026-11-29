@@ -446,6 +446,34 @@ export function togglePalette(profile: CharacterProfile, color: string): Charact
   return { ...profile, palette: has ? profile.palette.filter((c) => c !== color) : [...profile.palette, color] }
 }
 
+// ---------- 룰 칩 색 ----------
+
+/** 룰 칩 색 수 (tokens.css 의 --chip-r1~8) */
+export const RULE_TONES = 8
+
+/** 레퍼런스 룰은 서로 다른 색으로 고정 (이름이 이것으로 시작하면) */
+const RULE_TONE_PRESETS: [string, number][] = [
+  ['인세인', 1],
+  ['스트라토샤우트', 2],
+  ['시노비가미', 4],
+  ['크툴루', 6],
+  ['더블크로스', 7],
+  ['마기카로기아', 8],
+]
+
+/**
+ * 룰 이름 → 색 번호 1~8 (대소문자 · 띄어쓰기를 무시하고 같은 이름이면 늘 같은 색, 2026-11-29).
+ * 레퍼런스 룰 6종은 고정 색, 그 밖은 이름으로 정한다
+ */
+export function ruleTone(rule: string): number {
+  const key = rule.toLowerCase().replace(/\s+/g, '')
+  const preset = RULE_TONE_PRESETS.find(([name]) => key.startsWith(name))
+  if (preset) return preset[1]
+  let h = 0
+  for (const ch of key) h = (h * 31 + ch.codePointAt(0)!) >>> 0
+  return (h % RULE_TONES) + 1
+}
+
 // ---------- 시나리오 기록 ----------
 
 export function emptyScenario(): ScenarioRecord {

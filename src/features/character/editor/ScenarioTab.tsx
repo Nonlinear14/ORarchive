@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import { Icon } from '../../../components/Icon'
-import { emptyScenario, isWebUrl, sortScenarios, type ScenarioRecord } from '../model'
+import { emptyScenario, isWebUrl, ruleTone, sortScenarios, type ScenarioRecord } from '../model'
 
 const COLUMNS = ['시나리오', '룰', '시작일', '완료일', '성장', '링크'] as const
 
@@ -11,7 +11,9 @@ function ViewRow({ s, onEdit, onRemove }: { s: ScenarioRecord; onEdit?(): void; 
       <td className="is-title" data-label="시나리오">
         {title}
       </td>
-      <td data-label="룰">{s.rule ? <span className="kind-chip tone-neutral">{s.rule}</span> : <span className="char-muted">—</span>}</td>
+      <td data-label="룰">
+        {s.rule ? <span className={`kind-chip rule-tone-${ruleTone(s.rule)}`}>{s.rule}</span> : <span className="char-muted">—</span>}
+      </td>
       <td data-label="시작일">{s.start || <span className="char-muted">—</span>}</td>
       <td data-label="완료일">{s.end || <span className="char-muted">{s.start ? '진행 중' : '—'}</span>}</td>
       <td data-label="성장">{s.growth || <span className="char-muted">—</span>}</td>

@@ -2,7 +2,7 @@ import { Link } from 'react-router'
 import { Icon } from '../../components/Icon'
 import { documentPath, type DocumentSummary } from '../../lib/documents'
 import { formatRelativeTime } from '../../lib/format'
-import { characterSummaryOf, type CharacterSummary } from './model'
+import { characterSummaryOf, ruleTone, type CharacterSummary } from './model'
 import './character.css'
 
 /** 저널 그림 (없으면 테마색 바탕에 이름 첫 글자) */
@@ -21,7 +21,7 @@ export function RuleChips({ rules }: { rules: string[] }) {
   return (
     <span className="rule-chips">
       {rules.slice(0, 2).map((rule) => (
-        <span key={rule} className="kind-chip tone-neutral">
+        <span key={rule} className={`kind-chip rule-tone-${ruleTone(rule)}`}>
           {rule}
         </span>
       ))}

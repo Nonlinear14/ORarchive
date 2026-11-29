@@ -32,6 +32,32 @@
   --chip-green-bg: #1e2c24;
   --chip-green-line: #30493a;
 
+  /* 룰 칩 8색 (2026-11-29): 룰 이름마다 하나로 정해짐 — 캐릭터 목록 · 시나리오 기록 */
+  --chip-r1-text: #e8a9a9;
+  --chip-r1-bg: #3a2424;
+  --chip-r1-line: #5a3636;
+  --chip-r2-text: #e6c08f;
+  --chip-r2-bg: #3a2d1d;
+  --chip-r2-line: #574330;
+  --chip-r3-text: #d8d08a;
+  --chip-r3-bg: #33321c;
+  --chip-r3-line: #4d4b2c;
+  --chip-r4-text: #93cfa8;
+  --chip-r4-bg: #1e2c24;
+  --chip-r4-line: #30493a;
+  --chip-r5-text: #8fd3d3;
+  --chip-r5-bg: #1c3030;
+  --chip-r5-line: #2e4a4a;
+  --chip-r6-text: #a9b9e8;
+  --chip-r6-bg: #222a3c;
+  --chip-r6-line: #36415f;
+  --chip-r7-text: #c9a9e8;
+  --chip-r7-bg: #2e2440;
+  --chip-r7-line: #45375e;
+  --chip-r8-text: #e8a9c9;
+  --chip-r8-bg: #3a2430;
+  --chip-r8-line: #573648;
+
   --line: #333333;
   --line-strong: #444444;
 

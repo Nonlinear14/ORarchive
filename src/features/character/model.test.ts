@@ -9,6 +9,7 @@ import {
   readSummary,
   removeField,
   resolveCharacter,
+  ruleTone,
   safeImage,
   setFieldLabel,
   setFieldValue,
@@ -124,6 +125,15 @@ describe('캐릭터 문서', () => {
       ['personality'],
       ['color'],
     ])
+  })
+
+  it('룰 칩 색: 같은 룰 이름(대소문자 · 띄어쓰기 무시)은 늘 같은 색, 1~8', () => {
+    expect(ruleTone('크툴루의 부름 7판')).toBe(ruleTone('크툴루의부름7판'))
+    expect(ruleTone('Insane')).toBe(ruleTone('insane'))
+    const tones = ['인세인', '크툴루의 부름 7판', '더블크로스 3rd', '마기카로기아', '시노비가미', '스트라토 샤우트'].map(ruleTone)
+    expect(new Set(tones).size).toBe(6)
+    expect(ruleTone('알 수 없는 룰')).toBeGreaterThanOrEqual(1)
+    expect(ruleTone('알 수 없는 룰')).toBeLessThanOrEqual(8)
   })
 
   it('저널 그림은 data:image 또는 https 주소만', () => {

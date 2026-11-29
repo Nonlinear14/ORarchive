@@ -143,6 +143,54 @@
   gap: 4px;
 }
 
+.kind-chip.rule-tone-1 {
+  color: var(--chip-r1-text);
+  background: var(--chip-r1-bg);
+  border-color: var(--chip-r1-line);
+}
+
+.kind-chip.rule-tone-2 {
+  color: var(--chip-r2-text);
+  background: var(--chip-r2-bg);
+  border-color: var(--chip-r2-line);
+}
+
+.kind-chip.rule-tone-3 {
+  color: var(--chip-r3-text);
+  background: var(--chip-r3-bg);
+  border-color: var(--chip-r3-line);
+}
+
+.kind-chip.rule-tone-4 {
+  color: var(--chip-r4-text);
+  background: var(--chip-r4-bg);
+  border-color: var(--chip-r4-line);
+}
+
+.kind-chip.rule-tone-5 {
+  color: var(--chip-r5-text);
+  background: var(--chip-r5-bg);
+  border-color: var(--chip-r5-line);
+}
+
+.kind-chip.rule-tone-6 {
+  color: var(--chip-r6-text);
+  background: var(--chip-r6-bg);
+  border-color: var(--chip-r6-line);
+}
+
+.kind-chip.rule-tone-7 {
+  color: var(--chip-r7-text);
+  background: var(--chip-r7-bg);
+  border-color: var(--chip-r7-line);
+}
+
+.kind-chip.rule-tone-8 {
+  color: var(--chip-r8-text);
+  background: var(--chip-r8-bg);
+  border-color: var(--chip-r8-line);
+}
+
 .kind-chip.tone-neutral {
   color: var(--text-muted);
   background: var(--surface-2);
