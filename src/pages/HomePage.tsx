@@ -50,7 +50,13 @@ function useRecentItems(docs: DocumentSummary[], ready: boolean) {
       return doc && kindDocType[view.kind] === doc.type ? [{ view, doc }] : []
     })
     const pick = (kinds: RecentView['kind'][]): RecentItem[] => {
-      const wanted = new Set(recentOf(alive.map((item) => item.view), kinds, RECENT_LIMIT).map((view) => view.id))
+      const wanted = new Set(
+        recentOf(
+          alive.map((item) => item.view),
+          kinds,
+          RECENT_LIMIT,
+        ).map((view) => view.id),
+      )
       return alive.filter((item) => wanted.has(item.view.id))
     }
     return { templates: pick(templateKinds) }
@@ -152,7 +158,7 @@ function RecentSection({
 }
 
 /** 섹션 아래 편집 메뉴 바로가기 (설명 없이 이름만). 예전 홈 바로가기 카드처럼 2칸 폭의 큰 버튼. 준비 중인 메뉴는 누를 수 없게 */
-function HomeActions({ tone, items }: { tone: 'template' | 'log' | 'character'; items: { to: string; label: string; ready?: boolean }[] }) {
+function HomeActions({ tone, items }: { tone: 'template' | 'log'; items: { to: string; label: string; ready?: boolean }[] }) {
   const navigate = useNavigate()
   const { pressed, press } = usePressAccent()
   return (
@@ -201,6 +207,9 @@ function CharacterSection({ docs, loading }: { docs: DocumentSummary[]; loading:
           <h2 id="home-characters">캐릭터 아카이브</h2>
           <p>최근 수정한 캐릭터</p>
         </div>
+        <Link to="/characters" className="text-link">
+          캐릭터 보기 <Icon name="arrow" />
+        </Link>
       </div>
       {loading ? (
         <div className="recent-empty" aria-busy="true">
@@ -215,7 +224,6 @@ function CharacterSection({ docs, loading }: { docs: DocumentSummary[]; loading:
       ) : (
         <div className="recent-empty">아직 캐릭터가 없어요.</div>
       )}
-      <HomeActions tone="character" items={[{ to: '/characters', label: '캐릭터 보기' }]} />
     </section>
   )
 }
@@ -278,7 +286,7 @@ export function HomePage() {
           </span>
         </div>
       )}
-<CharacterSection docs={docs} loading={loading} />
+      <CharacterSection docs={docs} loading={loading} />
       <LogSection docs={docs} loading={loading} />
       <RecentSection
         id="home-templates"

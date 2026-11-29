@@ -71,7 +71,7 @@ describe('캐릭터 아카이브 (4-1)', () => {
     expect(screen.queryByRole('link', { name: '도윤재 열기' })).not.toBeInTheDocument()
   })
 
-  it('홈: 최근 수정한 캐릭터 4명 카드와 "캐릭터 보기" 버튼 (새 캐릭터 버튼 없음)', async () => {
+  it('홈: 최근 수정한 캐릭터 4명 카드와 "캐릭터 보기" 글자 링크 (새 캐릭터 버튼 없음)', async () => {
     const fake = createFakeSupabase()
     for (let i = 1; i <= 5; i++)
       fake.control.insertDocument({
@@ -84,7 +84,9 @@ describe('캐릭터 아카이브 (4-1)', () => {
     const section = await screen.findByRole('region', { name: '캐릭터 아카이브' })
     await waitFor(() => expect(within(section).getAllByRole('link', { name: / 열기$/ })).toHaveLength(4))
     expect(within(section).getAllByRole('link', { name: / 열기$/ })[0]).toHaveAccessibleName('캐릭터 5 열기')
-    expect(within(section).getByRole('link', { name: /캐릭터 보기/ })).toHaveAttribute('href', '/characters')
+    const more = within(section).getByRole('link', { name: /캐릭터 보기/ })
+    expect(more).toHaveAttribute('href', '/characters')
+    expect(more).toHaveClass('text-link')
     expect(within(section).queryByRole('link', { name: /새 캐릭터/ })).not.toBeInTheDocument()
   })
 })
@@ -139,16 +141,46 @@ describe('캐릭터 화면 (4-1)', () => {
     fireEvent.click(screen.getByRole('button', { name: /여러 줄 칸 추가/ }))
     const label = screen.getAllByLabelText('칸 이름').at(-1)!
     fireEvent.change(label, { target: { value: '신장' } })
-    fireEvent.change(screen.getByLabelText('신장'), { target: { value: '170' } })
-    fireEvent.click(screen.getByRole('button', { name: '신장 지우기' }))
-    expect(screen.queryByLabelText('신장')).not.toBeInTheDocument()
+    const value = screen.getByRole('textbox', { name: '신장' })
+    fireEvent.change(value, { target: { value: '170' } })
+    // 항목명 · 항목 내용 모두 고칠 수 있다
+    fireEvent.change(label, { target: { value: '키' } })
+    expect(screen.getByRole('textbox', { name: '키' })).toHaveValue('170')
+    fireEvent.click(screen.getByRole('button', { name: /^저장$/ }))
+    await waitFor(() =>
+      expect(rows(fake)[0].content).toMatchObject({
+        profile: { fields: expect.arrayContaining([expect.objectContaining({ label: '키', value: '170', kind: 'text' })]) },
+      }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: '키 지우기' }))
+    expect(screen.queryByRole('textbox', { name: '키' })).not.toBeInTheDocument()
 
     const palette = screen.getByRole('group', { name: '시트 색 고르기' })
-    const swatches = within(palette).getAllByRole('button')
-    expect(swatches).toHaveLength(9)
-    swatches.slice(0, 5).forEach((b) => fireEvent.click(b))
-    expect(swatches[5]).toBeDisabled()
-    expect(swatches[2]).toHaveAttribute('aria-pressed', 'true')
+    const shades = () =>
+      within(palette)
+        .getAllByRole('button', { pressed: undefined })
+        .filter((b) => b.hasAttribute('aria-pressed'))
+    expect(shades()).toHaveLength(9)
+    // 직접 추가 (최대 6개, + 버튼은 6개가 되면 사라짐)
+    const picker = palette.querySelector<HTMLInputElement>('input[type=color]')!
+    for (const hex of ['#112233', '#445566', '#778899', '#aabbcc', '#ddeeff', '#123456']) {
+      fireEvent.click(within(palette).getByRole('button', { name: '색 직접 추가' }))
+      fireEvent.change(picker, { target: { value: hex } })
+    }
+    expect(shades()).toHaveLength(15)
+    expect(within(palette).queryByRole('button', { name: '색 직접 추가' })).not.toBeInTheDocument()
+    // 직접 추가한 색도 시트 색으로 고를 수 있고, 5개까지
+    fireEvent.click(within(palette).getByRole('button', { name: '직접 추가한 색 #112233' }))
+    shades()
+      .slice(0, 4)
+      .forEach((b) => fireEvent.click(b))
+    expect(within(palette).getByRole('button', { name: '직접 추가한 색 #112233 (시트 색 1)' })).toHaveAttribute('aria-pressed', 'true')
+    expect(shades()[5]).toBeDisabled()
+    // 지우면 시트 색에서도 빠지고 + 버튼이 다시 나온다
+    fireEvent.click(within(palette).getByRole('button', { name: '직접 추가한 색 #112233 지우기' }))
+    expect(shades()).toHaveLength(14)
+    expect(shades()[4]).toBeEnabled()
+    expect(within(palette).getByRole('button', { name: '색 직접 추가' })).toBeInTheDocument()
   })
 
   it('캐릭터 시트 탭: 룰이 없으면 안내', async () => {
@@ -201,6 +233,6 @@ describe('캐릭터 화면 (4-1)', () => {
     renderApp(`/documents/${row.id}`, { client: fake.client })
     await waitFor(() => expect(screen.getByTestId('location').textContent).toBe(`/characters/${row.id}`))
     expect(await screen.findByLabelText('이름')).toHaveValue('예전 캐릭터')
-    expect(screen.getByRole('note')).toHaveTextContent('메모')
+    expect(screen.getAllByRole('note').find((n) => n.classList.contains('legacy-note'))).toHaveTextContent('메모')
   })
 })

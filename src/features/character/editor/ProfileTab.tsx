@@ -1,17 +1,20 @@
-import { useRef, useState, type DragEvent } from 'react'
+import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { Icon } from '../../../components/Icon'
 import { ColorField } from '../../handout/studio/DesignPanel'
 import '../../handout/studio/HandoutStudio.css'
 import { imageFileToSquares } from '../../log/roll20/editor/avatarImage'
 import { CharacterAvatar } from '../CharacterCard'
 import {
+  addCustomColor,
   addField,
   fieldValue,
   isWebUrl,
   LOCKED_FIELDS,
   MAX_COLUMNS,
+  MAX_CUSTOM_COLORS,
   MAX_PALETTE,
   moveField,
+  removeCustomColor,
   removeField,
   setFieldLabel,
   setFieldValue,
@@ -130,32 +133,74 @@ function JournalBox({ profile, onChange }: { profile: CharacterProfile; onChange
   )
 }
 
+/** 밝은 색 위에는 진한 글자, 어두운 색 위에는 흰 글자 */
+function inkOn(hex: string): string {
+  const n = Number.parseInt(hex.slice(1), 16)
+  const lum = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255
+  return lum > 0.6 ? '#1a1a1a' : '#ffffff'
+}
+
 function ThemeField({ profile, onChange }: { profile: CharacterProfile; onChange(next: CharacterProfile): void }) {
   const color = themeColor(profile)
   const shades = themeShades(color)
+  const pickRef = useRef<HTMLInputElement>(null)
+  const latest = useRef(profile)
+  useEffect(() => {
+    latest.current = profile
+  })
+  // 색 고르기 창에서 고른 색이 정해질 때(change) 한 번만 더한다 — 끄는 동안(input)은 더하지 않는다
+  useEffect(() => {
+    const el = pickRef.current
+    if (!el) return
+    const onPick = () => onChange(addCustomColor(latest.current, el.value))
+    el.addEventListener('change', onPick)
+    return () => el.removeEventListener('change', onPick)
+  }, [onChange])
+  const chip = (c: string, custom: boolean) => {
+    const at = profile.palette.indexOf(c)
+    return (
+      <span key={`${custom ? 'c' : 's'}${c}`} className={custom ? 'cp-chip is-custom' : 'cp-chip'}>
+        <button
+          type="button"
+          style={{ background: c, color: inkOn(c) }}
+          aria-pressed={at >= 0}
+          aria-label={`${custom ? '직접 추가한 색 ' : ''}${c}${at >= 0 ? ` (시트 색 ${at + 1})` : ''}`}
+          title={c}
+          disabled={at < 0 && profile.palette.length >= MAX_PALETTE}
+          onClick={() => onChange(togglePalette(profile, c))}
+        >
+          {at >= 0 ? at + 1 : ''}
+        </button>
+        {custom && (
+          <button
+            type="button"
+            className="cp-chip-remove"
+            aria-label={`직접 추가한 색 ${c} 지우기`}
+            title="이 색 지우기"
+            onClick={() => onChange(removeCustomColor(profile, c))}
+          >
+            ×
+          </button>
+        )}
+      </span>
+    )
+  }
   return (
     <div className="cp-theme">
       <ColorField label="테마색" value={color} onChange={(hex) => onChange(setFieldValue(profile, 'color', hex.toLowerCase()))} />
       <div>
-        <div className="field-label">시트 색 (테마색에서 최대 {MAX_PALETTE}개)</div>
+        <div className="field-label">
+          시트 색 (테마색 9단계 · 직접 추가 {profile.customColors.length}/{MAX_CUSTOM_COLORS}에서 최대 {MAX_PALETTE}개)
+        </div>
         <div className="cp-palette" role="group" aria-label="시트 색 고르기">
-          {shades.map((shade) => {
-            const at = profile.palette.indexOf(shade)
-            return (
-              <button
-                key={shade}
-                type="button"
-                style={{ background: shade, color: shades.indexOf(shade) < 4 ? '#1a1a1a' : '#ffffff' }}
-                aria-pressed={at >= 0}
-                aria-label={`${shade}${at >= 0 ? ` (시트 색 ${at + 1})` : ''}`}
-                title={shade}
-                disabled={at < 0 && profile.palette.length >= MAX_PALETTE}
-                onClick={() => onChange(togglePalette(profile, shade))}
-              >
-                {at >= 0 ? at + 1 : ''}
-              </button>
-            )
-          })}
+          {shades.map((c) => chip(c, false))}
+          {profile.customColors.map((c) => chip(c, true))}
+          {profile.customColors.length < MAX_CUSTOM_COLORS && (
+            <button type="button" className="cp-chip-add" aria-label="색 직접 추가" title="색 직접 추가" onClick={() => pickRef.current?.click()}>
+              <Icon name="plus" />
+            </button>
+          )}
+          <input ref={pickRef} type="color" className="cp-chip-picker" defaultValue={color} tabIndex={-1} aria-hidden="true" />
         </div>
         <div className="cp-palette-picked">
           {profile.palette.length ? (

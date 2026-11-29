@@ -34,8 +34,10 @@ export const LOCKED_FIELDS: ReadonlySet<string> = new Set<BuiltinKey>(['name', '
 
 /** 한 줄에 놓을 수 있는 칸 수 */
 export const MAX_COLUMNS = 3
-/** 테마 팔레트에서 고를 수 있는 색 수 */
+/** 시트 색으로 고를 수 있는 색 수 */
 export const MAX_PALETTE = 5
+/** 테마색 9단계 옆에 직접 추가할 수 있는 색 수 (2026-11-29) */
+export const MAX_CUSTOM_COLORS = 6
 export const DEFAULT_THEME = '#6b7fa8'
 
 const BUILTINS: { key: BuiltinKey; label: string; kind: FieldKind }[] = [
@@ -61,8 +63,10 @@ export interface CharacterProfile {
   journal: string
   /** 목록 카드 · 목록 아이콘용 작은 그림 (data URL, 주소로 넣었으면 같은 주소) */
   thumb: string
-  /** 테마색에서 고른 시트 색 (최대 5개, 고른 순서) */
+  /** 시트 색: 테마색 9단계 · 직접 추가한 색에서 고른 색 (최대 5개, 고른 순서) */
   palette: string[]
+  /** 직접 추가한 색 (최대 6개) */
+  customColors: string[]
 }
 
 export interface ScenarioRecord {
@@ -127,6 +131,7 @@ function defaultProfile(name: string): CharacterProfile {
     journal: '',
     thumb: '',
     palette: [],
+    customColors: [],
   }
 }
 
@@ -174,13 +179,19 @@ function resolveProfile(raw: unknown, title: string): CharacterProfile {
     if (ids.length) rows.push(ids)
   }
   for (const f of fields) if (!placed.has(f.id)) rows.push([f.id])
-  const palette = (Array.isArray(p.palette) ? p.palette : []).filter((c): c is string => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c))
+  const hexes = (v: unknown) => [
+    ...new Set(
+      (Array.isArray(v) ? v : []).filter((c): c is string => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)).map((c) => c.toLowerCase()),
+    ),
+  ]
+  const palette = hexes(p.palette)
   return {
     fields,
     rows,
     journal: safeImage(str(p.journal)),
     thumb: safeImage(str(p.thumb)),
     palette: palette.slice(0, MAX_PALETTE),
+    customColors: hexes(p.customColors).slice(0, MAX_CUSTOM_COLORS),
   }
 }
 
@@ -383,6 +394,18 @@ export function themeShades(color: string): string[] {
       rgbToHex(base),
       [0.2, 0.4, 0.6, 0.8].map((t) => rgbToHex(mix(base, black, t))),
     )
+}
+
+/** 색 직접 추가 (최대 6개, 같은 색은 한 번만) */
+export function addCustomColor(profile: CharacterProfile, hex: string): CharacterProfile {
+  const color = hex.toLowerCase()
+  if (!/^#[0-9a-f]{6}$/.test(color) || profile.customColors.includes(color) || profile.customColors.length >= MAX_CUSTOM_COLORS) return profile
+  return { ...profile, customColors: [...profile.customColors, color] }
+}
+
+/** 직접 추가한 색 지우기 (시트 색으로 골랐으면 거기서도 뺀다) */
+export function removeCustomColor(profile: CharacterProfile, hex: string): CharacterProfile {
+  return { ...profile, customColors: profile.customColors.filter((c) => c !== hex), palette: profile.palette.filter((c) => c !== hex) }
 }
 
 /** 팔레트에서 색 고르기 / 빼기 (최대 5개, 고른 순서) */

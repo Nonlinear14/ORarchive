@@ -453,26 +453,89 @@
 }
 
 .cp-palette {
+  position: relative;
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
   align-items: center;
 }
 
-.cp-palette button {
+.cp-chip {
+  position: relative;
+  display: inline-flex;
+}
+
+.cp-chip > button:first-child {
   width: 30px;
   height: 30px;
   border-radius: var(--radius);
   border: 1px solid rgb(0 0 0 / 12%);
-  position: relative;
   padding: 0;
   font-size: 11px;
   font-weight: 800;
 }
 
-.cp-palette button[aria-pressed='true'] {
+.cp-chip > button[aria-pressed='true'] {
   outline: 2px solid var(--text);
   outline-offset: 2px;
+}
+
+/* 직접 추가한 색: 마우스를 올리거나 포커스하면 오른쪽 위에 × */
+.cp-chip-remove {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1;
+  padding: 0;
+  display: none;
+  place-items: center;
+}
+
+.cp-chip:hover .cp-chip-remove,
+.cp-chip:focus-within .cp-chip-remove {
+  display: grid;
+}
+
+.cp-chip-remove:hover {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.cp-chip-add {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius);
+  border: 1px dashed var(--line-strong);
+  background: var(--surface);
+  color: var(--text-muted);
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+
+.cp-chip-add:hover {
+  border-color: var(--text-muted);
+  color: var(--text);
+}
+
+.cp-chip-add .ico {
+  width: 14px;
+  height: 14px;
+}
+
+.cp-chip-picker {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .cp-palette-picked {
@@ -637,7 +700,24 @@
   color: var(--text-muted);
 }
 
+/* 휴대폰: 칸 끌어 옮기기 없음 (PC 편집 권장 안내) */
+.cp-mobile-note {
+  display: none;
+}
+
 @media (max-width: 750px) {
+  .cp-mobile-note {
+    display: flex;
+  }
+
+  .cp-grip {
+    display: none;
+  }
+
+  .cp-help {
+    display: none;
+  }
+
   .cp-layout {
     grid-template-columns: 1fr;
   }

@@ -86,6 +86,11 @@ function CharacterEditor({ doc, draft, status, isNew, dirty, edit, save, childre
         </div>
       </div>
       {children}
+      {/* 휴대폰(750px 이하)에서만 보인다 — 칸 끌어 옮기기는 PC 에서만 (2026-11-29) */}
+      <div className="callout cp-mobile-note" role="note">
+        <Icon name="alert" />
+        <span>PC 편집을 권장합니다.</span>
+      </div>
       {view.legacy && view.legacyText && (
         <div className="callout legacy-note" role="note">
           <Icon name="alert" />
