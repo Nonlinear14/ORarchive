@@ -6,6 +6,7 @@ import { useManualSave, usePendingDraft } from '../../../components/document/use
 import '../../../components/document/DocumentEditor.css'
 import { SyncNotices } from '../../../components/document/SyncNotices'
 import { Icon } from '../../../components/Icon'
+import { Modal } from '../../../components/Modal'
 import { LoadingState } from '../../../components/LoadingState'
 import { SaveStatusChip } from '../../../components/SaveStatusChip'
 import { Toast } from '../../../components/Toast'
@@ -170,7 +171,8 @@ function CodeEditor({ doc, draft, content, status, offlineCopy, edit, flush, chi
     // 저장된 문서의 저장 실패 · 충돌은 머리 아래 안내(SyncNotices)가 알린다
     else if (copy || saving.isNew) show(copy ? '사본을 만들지 못했어요. 고친 내용은 그대로 있어요.' : '저장하지 못했어요. 고친 내용은 이 화면에 그대로 있어요.', 'error')
   }
-  const { apply, undo, redo, canUndo, canRedo } = useEditHistory(draft.content, edit)
+  const { apply, undo, redo, record, canUndo, canRedo } = useEditHistory(draft.content, edit)
+  const [confirmReset, setConfirmReset] = useState(false)
   const code = content.code
   // 질문 예시 답: 미리보기 · 롤꾸 복사에만 쓰고 저장하지 않는다
   // 코드 직접 고치기: 넓은 화면에서는 처음부터 펼침, 휴대폰은 접어 둠
@@ -526,6 +528,16 @@ function CodeEditor({ doc, draft, content, status, offlineCopy, edit, flush, chi
             <button type="button" className="btn small" disabled={!canRedo} onClick={redo} title="다시 실행 (Ctrl+Shift+Z · Ctrl+Y)">
               <Icon name="redo" /> 다시 실행
             </button>
+            {/* 초기화 (2026-11-29): 저장하지 않은 변경을 버리고 마지막으로 저장한 상태로 (핸드아웃 편집과 같음) */}
+            <button
+              type="button"
+              className="btn small reset-btn"
+              disabled={!saving.canReset}
+              onClick={() => setConfirmReset(true)}
+              title="저장하지 않은 변경을 버리고 마지막으로 저장한 상태로"
+            >
+              초기화
+            </button>
           </div>
 
           <div className="panel-section r20-options">
@@ -562,6 +574,32 @@ function CodeEditor({ doc, draft, content, status, offlineCopy, edit, flush, chi
           </details>
         </aside>
       </div>
+      {confirmReset && (
+        <Modal title={isNew ? '처음 연 상태로 초기화할까요?' : '저장한 상태로 초기화할까요?'} eyebrow="초기화" onClose={() => setConfirmReset(false)}>
+          <p>
+            저장하지 않은 변경(코드 · 글자 · 색)을 모두 지우고 {isNew ? '이 편집기를 처음 연 상태' : '마지막으로 저장한 상태'}로 돌아가요. 이름은 그대로예요. 이
+            화면을 닫기 전까지는 되돌리기로 다시 살릴 수 있어요.
+          </p>
+          <div className="modal-actions">
+            <button type="button" className="btn" onClick={() => setConfirmReset(false)}>
+              취소
+            </button>
+            <button
+              type="button"
+              className="btn primary danger"
+              onClick={() => {
+                record(saving.baseline)
+                saving.reset()
+                setSelected(null)
+                setConfirmReset(false)
+                show(`${isNew ? '처음 연 상태' : '마지막으로 저장한 상태'}로 초기화했어요. 되돌리기로 다시 살릴 수 있어요.`)
+              }}
+            >
+              초기화
+            </button>
+          </div>
+        </Modal>
+      )}
       <Toast toast={toast} />
     </article>
   )
@@ -648,7 +686,20 @@ function Roll20CodeStudio({ docId }: { docId: string }) {
       offlineCopy={offlineCopy}
       edit={edit}
       flush={flush}
-      saving={{ isNew: false, dirty, save: saveNow, saveCopy }}
+      saving={{
+        isNew: false,
+        dirty,
+        save: saveNow,
+        saveCopy,
+        // 초기화 = 변경 버리기(마지막으로 저장한 서버 내용), 이름만 지금 것으로 다시 (2026-11-29)
+        reset: () => {
+          const title = draft.title
+          discardChanges()
+          if (title !== doc.title) edit({ title })
+        },
+        baseline: doc.content,
+        canReset: JSON.stringify(draft.content) !== JSON.stringify(doc.content),
+      }}
     >
       <SyncNotices conflict={conflict} status={status} errorMessage={errorMessage} offlineCopy={offlineCopy} onResolve={(c) => void resolveConflict(c)} manual />
       {restored && dirty && (
@@ -676,6 +727,8 @@ function NewRoll20Code() {
   const [draft, setDraft] = useState<DocumentDraft>(() => ({ title: NEW_ROLL20_CODE_TITLE, content: roll20CodeContent('') }))
   const [touched, setTouched] = useState(false)
   const latest = useRef(draft)
+  // 초기화하면 돌아갈 처음 상태 (빈 롤꾸)
+  const [initial] = useState(draft)
   const content = useMemo(() => resolveRoll20Code(draft.content), [draft.content])
   const now = useMemo(() => new Date().toISOString(), [])
   const doc: DocumentRecord = useMemo(
@@ -725,7 +778,19 @@ function NewRoll20Code() {
       offlineCopy={false}
       edit={edit}
       flush={() => Promise.resolve()}
-      saving={{ isNew: true, dirty: touched, save: () => create(true), saveCopy: () => Promise.resolve(false) }}
+      saving={{
+        isNew: true,
+        dirty: touched,
+        save: () => create(true),
+        saveCopy: () => Promise.resolve(false),
+        reset: () => {
+          latest.current = { ...latest.current, content: initial.content }
+          setDraft(latest.current)
+          setTouched(latest.current.title !== initial.title)
+        },
+        baseline: initial.content,
+        canReset: JSON.stringify(draft.content) !== JSON.stringify(initial.content),
+      }}
     >
       {manualSave.dialog}
     </CodeEditor>

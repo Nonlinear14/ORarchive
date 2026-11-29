@@ -58,9 +58,22 @@ export function useEditHistory(stored: DocumentContent, edit: (patch: Partial<Do
     edit({ content: next })
     sync()
   }, [edit])
+  /**
+   * 바깥에서 내용을 바꾼 일(예: 초기화 — 동기화 계층의 '변경 버리기')을 기록만 한다 (edit 는 부르지 않는다).
+   * 되돌리기로 바꾸기 전 내용으로 돌아갈 수 있다
+   */
+  const record = useCallback((after: DocumentContent) => {
+    const before = current.current
+    if (JSON.stringify(before) === JSON.stringify(after)) return
+    past.current = [...past.current.slice(-(LIMIT - 1)), before]
+    future.current = []
+    last.current = null
+    current.current = after
+    sync()
+  }, [])
   /** 다른 블록으로 옮기는 등 묶음을 끊는다 */
   const breakGroup = useCallback(() => {
     last.current = null
   }, [])
-  return { apply, undo, redo, breakGroup, canUndo: depth.undo > 0, canRedo: depth.redo > 0 }
+  return { apply, undo, redo, record, breakGroup, canUndo: depth.undo > 0, canRedo: depth.redo > 0 }
 }

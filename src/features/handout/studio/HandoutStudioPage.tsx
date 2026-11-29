@@ -23,7 +23,7 @@ import { NotFoundPage } from '../../../pages/NotFoundPage'
 import { blockRoll20Text } from '../blockRoll20'
 import { BlockCanvas } from '../canvas/BlockCanvas'
 import { blockKind, DEFAULT_SPACE, findBlock, resolveLayout, type HandoutLayout, type ImageBlock, type LayoutBlock, type TextBlock } from '../layout'
-import { addBlock, moveBlock, newBlockId, resetToTemplate, upgradeLegacy, setBlockContent, setBlockStyle, setRowSplit, type TextStylePatch } from '../layoutEdits'
+import { addBlock, moveBlock, newBlockId, upgradeLegacy, setBlockContent, setBlockStyle, setRowSplit, type TextStylePatch } from '../layoutEdits'
 import { applyToRange, baseValue, normalizeRuns, rangeAllOn, rangeValue, TOGGLE_KEYS, type ToggleKey } from '../richText'
 import { caretOffsets, rangeAt } from '../canvas/richDom'
 import { isStructuredHandout, RECOMMENDED_FIELD_LENGTH, type HandoutContent } from '../model'
@@ -89,7 +89,7 @@ function StudioEditor({ doc, draft, content, layout, status, offlineCopy, edit, 
   // 보기(content)는 정규화한 값이라 저장하지 않는다 — 고치지 않은 저장 값은 한 글자도 바뀌지 않는다.
   // 모든 변경은 useDocument 의 edit 로 — 자동 저장 · 오프라인 보관 · 충돌 처리는 동기화 계층이 맡는다
   // 되돌리기 · 다시 실행: 모든 편집이 이 기록을 거친다 (이 화면을 연 동안만)
-  const { apply, undo, redo, breakGroup, canUndo, canRedo } = useEditHistory(draft.content, edit)
+  const { apply, undo, redo, record, breakGroup, canUndo, canRedo } = useEditHistory(draft.content, edit)
   // Ctrl+Z 되돌리기 · Ctrl+Shift+Z / Ctrl+Y 다시 실행 (Mac 은 Cmd). 글상자에서 입력 중에도 에디터 기록을 쓴다.
   // 제목 · HEX 같은 입력칸은 그 칸의 되돌리기를 쓴다
   useEffect(() => {
@@ -353,6 +353,7 @@ function StudioEditor({ doc, draft, content, layout, status, offlineCopy, edit, 
             onUndo={undo}
             onRedo={redo}
             onReset={() => setConfirmReset(true)}
+            canReset={saving.canReset}
             selection={selection}
             textOps={textOps}
             onEdit={apply}
@@ -365,10 +366,10 @@ function StudioEditor({ doc, draft, content, layout, status, offlineCopy, edit, 
         </aside>
       </div>
       {confirmReset && (
-        <Modal title="템플릿 처음 모양으로 초기화할까요?" eyebrow="초기화" onClose={() => setConfirmReset(false)}>
+        <Modal title={saving.isNew ? '처음 연 상태로 초기화할까요?' : '저장한 상태로 초기화할까요?'} eyebrow="초기화" onClose={() => setConfirmReset(false)}>
           <p>
-            지금까지 고친 글 · 블록 · 색 · 테두리를 모두 지우고 「{look.template.name}」 템플릿의 처음 모양으로 돌아가요. 문서 제목은 그대로예요. 이 화면을 닫기
-            전까지는 되돌리기로 다시 살릴 수 있어요.
+            저장하지 않은 변경(글 · 블록 · 색)을 모두 지우고 {saving.isNew ? '이 편집기를 처음 연 상태' : '마지막으로 저장한 상태'}로 돌아가요. 문서 제목은
+            그대로예요. 이 화면을 닫기 전까지는 되돌리기로 다시 살릴 수 있어요.
           </p>
           <div className="modal-actions">
             <button type="button" className="btn" onClick={() => setConfirmReset(false)}>
@@ -378,10 +379,11 @@ function StudioEditor({ doc, draft, content, layout, status, offlineCopy, edit, 
               type="button"
               className="btn primary danger"
               onClick={() => {
-                apply(resetToTemplate)
+                record(saving.baseline)
+                saving.reset()
                 setSelectedId(null)
                 setConfirmReset(false)
-                show('템플릿 처음 모양으로 초기화했어요. 되돌리기로 다시 살릴 수 있어요.')
+                show(`${saving.isNew ? '처음 연 상태' : '마지막으로 저장한 상태'}로 초기화했어요. 되돌리기로 다시 살릴 수 있어요.`)
               }}
             >
               초기화
@@ -495,7 +497,20 @@ function HandoutStudio({ docId }: { docId: string }) {
       offlineCopy={offlineCopy}
       edit={edit}
       flush={flush}
-      saving={{ isNew: false, dirty, save: saveNow, saveCopy }}
+      saving={{
+        isNew: false,
+        dirty,
+        save: saveNow,
+        saveCopy,
+        // 초기화 = 변경 버리기(마지막으로 저장한 서버 내용), 제목만 지금 것으로 다시 (2026-11-29)
+        reset: () => {
+          const title = draft.title
+          discardChanges()
+          if (title !== doc.title) edit({ title })
+        },
+        baseline: doc.content,
+        canReset: JSON.stringify(draft.content) !== JSON.stringify(doc.content),
+      }}
       legacy={!isStructuredHandout(doc.content)}
     >
       <SyncNotices
@@ -531,6 +546,8 @@ function NewHandout() {
   const [draft, setDraft] = useState<DocumentDraft>(newHandoutTemplate)
   const [touched, setTouched] = useState(false)
   const latest = useRef(draft)
+  // 초기화하면 돌아갈 처음 양식
+  const [initial] = useState(draft)
   const content = useMemo(() => resolveHandout(draft.content), [draft.content])
   const layout = useMemo(() => resolveLayout(draft.content), [draft.content])
   const now = useMemo(() => new Date().toISOString(), [])
@@ -582,7 +599,19 @@ function NewHandout() {
       offlineCopy={false}
       edit={edit}
       flush={() => Promise.resolve()}
-      saving={{ isNew: true, dirty: touched, save: () => create(true), saveCopy: () => Promise.resolve(false) }}
+      saving={{
+        isNew: true,
+        dirty: touched,
+        save: () => create(true),
+        saveCopy: () => Promise.resolve(false),
+        reset: () => {
+          latest.current = { ...latest.current, content: initial.content }
+          setDraft(latest.current)
+          setTouched(latest.current.title !== initial.title)
+        },
+        baseline: initial.content,
+        canReset: JSON.stringify(draft.content) !== JSON.stringify(initial.content),
+      }}
     >
       {manualSave.dialog}
     </StudioEditor>

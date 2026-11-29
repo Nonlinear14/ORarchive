@@ -1,4 +1,5 @@
 import { Icon } from "../Icon";
+import type { DocumentContent } from "../../lib/documents";
 
 /**
  * 수동 저장 편집기(핸드아웃 · 롤꾸코드, 2026-11-28)의 공통 부품.
@@ -14,6 +15,15 @@ export interface SavingProps {
   dirty: boolean;
   save(): Promise<boolean>;
   saveCopy(): Promise<boolean>;
+  /**
+   * 초기화 (2026-11-29): 저장하지 않은 변경을 버리고 마지막으로 저장한 상태로 (새 문서는 처음 연 양식으로).
+   * 문서 제목은 그대로 둔다
+   */
+  reset(): void;
+  /** 초기화로 돌아갈 내용 (되돌리기 기록에 남긴다) */
+  baseline: DocumentContent;
+  /** 저장한 상태와 내용이 다른지 (아니면 초기화 버튼을 흐리게) */
+  canReset: boolean;
 }
 
 export interface SaveActionsProps {

@@ -587,20 +587,34 @@ describe('핸드아웃 스튜디오 — 블록 편집 · 디자인 설정', () =
     expect(screen.queryByText(/테두리/)).not.toBeInTheDocument()
   })
 
-  it('초기화: 확인 뒤 템플릿 처음 모양으로 (제목은 그대로) · 되돌리기로 다시 살린다', async () => {
-    const { saved } = await openStudio()
-    select('f-title')
+  it('초기화: 템플릿 기본 모양이 아니라 마지막으로 저장한 상태로 (문서 제목은 그대로) · 바뀐 게 없으면 누를 수 없음 · 되돌리기로 다시 살린다', async () => {
+    const { control } = await openStudio({ templateId: 'moonlit', fields: { title: '우리 집 초대장' } })
+    const updates = () => control.calls.filter((c) => c.op === 'update').length
+    const reset = screen.getByRole('button', { name: /초기화/ })
+    expect(reset).toBeDisabled()
+    expect(field('title').textContent).toBe('우리 집 초대장')
+
+    const textBlocks = document.querySelectorAll('.hb-canvas.editable [data-block-type=text]').length
     vi.useFakeTimers()
+    fireEvent.pointerDown(block('f-title'))
+    fireEvent.doubleClick(field('title'))
     typeInto(field('title'), '고친 제목')
     fireEvent.click(screen.getByRole('button', { name: /글상자 추가/ }))
-    fireEvent.click(screen.getByRole('button', { name: /초기화/ }))
-    const dialog = screen.getByRole('dialog', { name: '템플릿 처음 모양으로 초기화할까요?' })
+    fireEvent.change(screen.getByLabelText('문서 제목'), { target: { value: '새 문서 제목' } })
+    expect(reset).toBeEnabled()
+    fireEvent.click(reset)
+    const dialog = screen.getByRole('dialog', { name: '저장한 상태로 초기화할까요?' })
     fireEvent.click(within(dialog).getByRole('button', { name: '초기화' }))
-    expect(field('title').textContent).toBe('달빛 아래의 초대장')
-    await saveNow()
-    expect(rowsOf(saved().content)).toBeNull()
-    expect(saved().content).toMatchObject({ templateId: 'moonlit', fields: { title: '달빛 아래의 초대장' } })
-    expect(screen.getByLabelText('문서 제목')).toHaveValue('달빛 초대장')
+    // 템플릿 기본 문구(달빛 아래의 초대장)가 아니라 저장된 글로, 더한 글상자도 없어진다
+    expect(field('title').textContent).toBe('우리 집 초대장')
+    expect(document.querySelectorAll('.hb-canvas.editable [data-block-type=text]').length).toBe(textBlocks)
+    expect(screen.getByLabelText('문서 제목')).toHaveValue('새 문서 제목')
+    expect(screen.getByRole('button', { name: /초기화/ })).toBeDisabled()
+    // 수동 저장: 초기화는 서버에 보내지 않는다 (제목은 바뀐 채라 저장 버튼은 살아 있음)
+    await act(() => vi.advanceTimersByTimeAsync(3000))
+    expect(updates()).toBe(0)
+    expect(screen.getByRole('button', { name: /^저장$/ })).toBeEnabled()
+    // 되돌리기로 초기화 전으로
     fireEvent.click(screen.getByRole('button', { name: /되돌리기/ }))
     expect(field('title').textContent).toBe('고친 제목')
   })

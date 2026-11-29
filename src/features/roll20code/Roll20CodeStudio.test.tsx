@@ -161,6 +161,45 @@ describe('롤꾸코드 편집', () => {
     vi.useRealTimers()
   })
 
+  it('초기화: 되돌리기 · 다시 실행 아래 · 마지막으로 저장한 상태로 (이름은 그대로) · 바뀐 게 없으면 누를 수 없음 · 되돌리기로 다시 살린다', async () => {
+    const fake = createFakeSupabase()
+    const row = fake.control.insertDocument({ type: 'roll20code', title: '챕터', content: roll20CodeContent(chapter.code) })
+    renderApp(`/studio/roll20code/${row.id}`, { client: fake.client })
+    const side = await screen.findByRole('complementary', { name: '롤꾸 편집' })
+    const history = within(side).getByRole('group', { name: '되돌리기 · 다시 실행' })
+    const reset = within(history).getByRole('button', { name: '초기화' })
+    expect(reset).toBeDisabled()
+    const code = () => (within(side).getByLabelText('롤꾸 코드') as HTMLTextAreaElement).value
+
+    vi.useFakeTimers()
+    fireEvent.change(within(screen.getByRole('region', { name: '꾸미기' })).getByLabelText('글자 2'), { target: { value: '깊은 밤' } })
+    fireEvent.change(screen.getByRole('textbox', { name: '롤꾸코드 이름' }), { target: { value: '고친 이름' } })
+    expect(reset).toBeEnabled()
+    fireEvent.click(reset)
+    fireEvent.click(within(screen.getByRole('dialog', { name: '저장한 상태로 초기화할까요?' })).getByRole('button', { name: '초기화' }))
+    expect(code()).toBe(chapter.code)
+    expect(screen.getByRole('textbox', { name: '롤꾸코드 이름' })).toHaveValue('고친 이름')
+    expect(within(history).getByRole('button', { name: '초기화' })).toBeDisabled()
+    await act(() => vi.advanceTimersByTimeAsync(3000))
+    expect(docsOf(fake).find((d) => d.id === row.id)).toMatchObject({ title: '챕터', content: { code: chapter.code } })
+    fireEvent.click(within(history).getByRole('button', { name: /되돌리기/ }))
+    expect(code()).toBe(chapter.code.replace('?{챕터명|}', '깊은 밤'))
+    vi.useRealTimers()
+  })
+
+  it('새 롤꾸코드: 초기화하면 처음 연 빈 상태로', async () => {
+    const fake = createFakeSupabase()
+    renderApp('/studio/roll20code/new', { client: fake.client })
+    const side = await screen.findByRole('complementary', { name: '롤꾸 편집' })
+    const reset = within(side).getByRole('button', { name: '초기화' })
+    expect(reset).toBeDisabled()
+    fireEvent.change(within(side).getByLabelText('롤꾸 코드'), { target: { value: chapter.code } })
+    fireEvent.click(reset)
+    fireEvent.click(within(screen.getByRole('dialog', { name: '처음 연 상태로 초기화할까요?' })).getByRole('button', { name: '초기화' }))
+    expect(within(side).getByLabelText('롤꾸 코드')).toHaveValue('')
+    expect(docsOf(fake)).toHaveLength(0)
+  })
+
   it('템플릿 목록: 롤꾸코드는 갈색 칩 · 누르면 편집기로 · 새 롤꾸코드 버튼', async () => {
     const fake = createFakeSupabase()
     fake.control.insertDocument({ type: 'handout', title: '봉인된 편지' })

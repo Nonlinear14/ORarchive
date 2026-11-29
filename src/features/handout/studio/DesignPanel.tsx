@@ -49,6 +49,8 @@ interface PanelProps {
   onRedo(): void
   /** 템플릿 처음 모양으로 (확인 창을 거친다) */
   onReset(): void
+  /** 저장한 상태와 다를 때만 초기화할 수 있다 */
+  canReset: boolean
   onAddText(): void
   onAddImage(): void
   onAddRule(): void
@@ -687,7 +689,7 @@ export function DesignPanel(props: PanelProps) {
         <button type="button" className="btn small" disabled={!props.canRedo} onClick={props.onRedo} title="다시 실행 (Ctrl+Shift+Z · Ctrl+Y)">
           <Icon name="redo" /> 다시 실행
         </button>
-        <button type="button" className="btn small reset-btn" onClick={props.onReset} title="모든 편집 전의 템플릿 처음 모양으로">
+        <button type="button" className="btn small reset-btn" disabled={!props.canReset} onClick={props.onReset} title="저장하지 않은 변경을 버리고 마지막으로 저장한 상태로">
           초기화
         </button>
       </div>

@@ -7,10 +7,10 @@
  */
 import type { Json } from '../../lib/database.types'
 import type { DocumentContent } from '../../lib/documents'
-import { HANDOUT_CONTENT_VERSION, isStructuredHandout, serializeHandout } from './model'
+import { HANDOUT_CONTENT_VERSION, isStructuredHandout } from './model'
 import { MAX_SPLIT, MIN_SPLIT, resolveLayout, storedRows, type LayoutBlock, type RuleSpec, type VAlign, type TextBlockStyle } from './layout'
 import { clearKeys, RUN_KEYS, type Run, type RunKey, type RunStyle } from './richText'
-import { createHandoutContent, resolveHandout } from './templates'
+import { resolveHandout } from './templates'
 
 export type LayoutEdit = (stored: DocumentContent) => DocumentContent
 
@@ -147,11 +147,6 @@ function patchRow(rowId: string, patch: (row: JsonObject) => JsonObject): Layout
 /** 2열 줄의 왼쪽 블록 너비 % (MIN_SPLIT–MAX_SPLIT 정수) */
 export const setRowSplit = (rowId: string, split: number): LayoutEdit =>
   patchRow(rowId, (row) => ({ ...row, split: Math.round(Math.min(MAX_SPLIT, Math.max(MIN_SPLIT, split))) }))
-
-/** 초기화: 템플릿 처음 모양(기본 문구 · 기본 블록)으로. 문서 제목은 그대로 */
-export function resetToTemplate(stored: DocumentContent): DocumentContent {
-  return serializeHandout(createHandoutContent(resolveHandout(stored).templateId))
-}
 
 /** 배경색 (style.background). undefined 면 템플릿 기본 색으로 (그 키를 뺀다) */
 export function setBackground(stored: DocumentContent, color: string | undefined): DocumentContent {
