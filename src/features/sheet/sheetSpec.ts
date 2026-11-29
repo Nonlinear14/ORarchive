@@ -10,6 +10,7 @@
  * - data-repeat="목록"      줄을 늘리는 목록. 안에 data-row 요소 하나가 줄의 틀 (data-min="n" 최소 줄 수)
  *                          줄 안의 칸은 그 줄의 키, 식에서는 @키 · 바깥에서는 목록.키 / COUNT(목록)
  * - data-add-row="목록" · data-remove-row  줄 추가 · 지우기 버튼 (편집 화면에서만 보임)
+ * - data-label="이름"      숫자 칸의 보이는 이름 — 시나리오 기록의 "시트에 반영"에서 고를 수 있는 칸 (목록 밖 칸만, 4-3)
  * - data-hide-empty        보기 화면에서 안의 입력 칸이 모두 비면 숨긴다 (배경 · 메모 칸 등)
  *   (목록에서 칸이 모두 빈 줄도 보기 화면에서는 숨는다)
  *
@@ -24,6 +25,8 @@ export interface FieldSpec {
   kind: FieldKind
   /** 틀에 적힌 시작값 */
   initial: string | boolean
+  /** data-label — 성장 반영에서 고를 수 있는 칸의 보이는 이름 (4-3) */
+  label?: string
 }
 
 export interface CalcSpec {
@@ -105,7 +108,8 @@ export function analyzeTemplate(html: string): SheetSpec {
       if (inRow && rep !== scope.closest('[data-repeat]')) continue
       const field = el.getAttribute('data-field')
       const calc = el.getAttribute('data-calc')
-      if (field !== null && calc === null) outFields.push({ key: field, kind: fieldKind(el), initial: initialOf(el) })
+      const label = el.getAttribute('data-label')?.trim()
+      if (field !== null && calc === null) outFields.push({ key: field, kind: fieldKind(el), initial: initialOf(el), ...(label ? { label } : {}) })
       if (calc !== null) {
         const cid = `${prefix}${inRow ? n++ : gid++}`
         el.setAttribute('data-cid', cid)
@@ -131,6 +135,13 @@ export function analyzeTemplate(html: string): SheetSpec {
     repeats.push(spec)
   }
   return { fields, calcs, repeats, html: root.innerHTML }
+}
+
+/** 성장 반영에서 고를 수 있는 칸: data-label 을 붙인 목록 밖 숫자 칸 */
+export function growthTargets(spec: SheetSpec): { key: string; label: string; initial: string }[] {
+  return spec.fields
+    .filter((f) => f.label && f.kind === 'number')
+    .map((f) => ({ key: f.key, label: f.label!, initial: typeof f.initial === 'string' ? f.initial : '' }))
 }
 
 /** 틀 검사: 문제 목록 (비면 통과) */

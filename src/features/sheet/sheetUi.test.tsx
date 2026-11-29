@@ -321,3 +321,60 @@ describe('버전 · 시트 지우기 · 코코포리아 복사 (4-3)', () => {
     expect(json.data).not.toHaveProperty('iconUrl')
   })
 })
+
+describe('성장 자동 반영 (4-3)', () => {
+  it('시나리오 기록에서 칸 · 증감을 골라 새 버전으로 반영 (고치지 않은 칸은 틀 시작값에서), 기록에 남는다', async () => {
+    const fake = createFakeSupabase()
+    withRule(fake)
+    const sheet = { id: 'sh-1', ruleKey: 'test-rule', rule: '테스트 룰', versions: [{ id: 'v1', name: '기본', values: { str: '8' } }], current: 'v1' }
+    const row = fake.control.insertDocument({ type: 'character', title: '한서윤', content: character('한서윤', { sheets: [sheet] }) })
+    renderApp(`/characters/${row.id}`, { client: fake.client })
+    fireEvent.click(await screen.findByRole('button', { name: /편집/ }))
+    fireEvent.click(screen.getByRole('tab', { name: '시나리오 기록' }))
+    fireEvent.click(screen.getByRole('button', { name: /기록 추가/ }))
+    fireEvent.change(screen.getByLabelText('시나리오 이름'), { target: { value: '안개 낀 도서관' } })
+    const panel = await screen.findByRole('group', { name: '시트에 반영' })
+    expect(within(panel).getByRole('combobox', { name: '반영할 시트' })).toHaveDisplayValue('테스트 룰')
+    const apply = within(panel).queryByRole('button', { name: '새 버전으로 반영' })
+    if (apply) expect(apply).toBeDisabled()
+    fireEvent.click(await within(panel).findByRole('button', { name: /칸 추가/ }))
+    fireEvent.click(within(panel).getByRole('button', { name: /칸 추가/ }))
+    const fields = within(panel).getAllByRole('combobox', { name: '반영할 칸' })
+    expect([...(fields[0] as HTMLSelectElement).options].map((o) => o.text)).toEqual(['칸 고르기', '힘', '재주', '마음'])
+    fireEvent.change(fields[0], { target: { value: 'str' } })
+    fireEvent.change(within(panel).getAllByLabelText('증감')[0], { target: { value: '2' } })
+    fireEvent.change(fields[1], { target: { value: 'dex' } })
+    fireEvent.change(within(panel).getAllByLabelText('증감')[1], { target: { value: '-1' } })
+    fireEvent.click(within(panel).getByRole('button', { name: '새 버전으로 반영' }))
+    expect(await screen.findByText('‘안개 낀 도서관’ 버전을 만들었어요. 저장하면 남아요.')).toBeInTheDocument()
+    expect(screen.getByText(/시트 반영 → 버전 ‘안개 낀 도서관’ · 힘 \+2, 재주 -1/)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /^저장/ }))
+    await waitFor(() => {
+      const content = (fake.control.tables.documents as DocRow[]).find((d) => d.id === row.id)!.content
+      const s = (content.sheets as { versions: { name: string; values: Record<string, unknown> }[]; current: string }[])[0]
+      expect(s.versions.map((v) => [v.name, v.values.str, v.values.dex])).toEqual([
+        ['기본', '8', undefined],
+        ['안개 낀 도서관', '10', '4'],
+      ])
+      const rec = (content.scenarios as Record<string, unknown>[])[0]
+      expect(rec.sheetGrowth).toEqual({
+        sheetId: 'sh-1',
+        items: [
+          { key: 'str', label: '힘', delta: 2 },
+          { key: 'dex', label: '재주', delta: -1 },
+        ],
+      })
+      expect(rec.applied).toMatchObject([
+        {
+          sheetId: 'sh-1',
+          name: '안개 낀 도서관',
+          items: [
+            { key: 'str', delta: 2 },
+            { key: 'dex', delta: -1 },
+          ],
+        },
+      ])
+    })
+  })
+})

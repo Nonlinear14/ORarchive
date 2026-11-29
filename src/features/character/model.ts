@@ -99,6 +99,33 @@ export interface ScenarioRecord {
   growth: string
   /** 관련 링크 (http · https 만) */
   link: string
+  /** 시트에 반영할 성장 (4-3): 어느 시트의 어느 칸을 얼마나 */
+  sheetGrowth?: SheetGrowth
+  /** 반영해 만든 버전 기록 (반영할 때마다 하나씩 — 다시 반영하면 또 새 버전) */
+  applied?: AppliedGrowth[]
+}
+
+export interface GrowthItem {
+  /** 시트 칸 키 */
+  key: string
+  /** 반영할 때의 칸 이름 (룰 파일의 data-label) */
+  label: string
+  delta: number
+}
+
+export interface SheetGrowth {
+  sheetId: string
+  items: GrowthItem[]
+}
+
+export interface AppliedGrowth {
+  sheetId: string
+  versionId: string
+  /** 만든 버전 이름 */
+  name: string
+  items: GrowthItem[]
+  /** ISO 시각 */
+  at: string
 }
 
 export interface CharacterSummary {
@@ -248,11 +275,27 @@ function resolveProfile(raw: unknown, title: string): CharacterProfile {
   }
 }
 
+function resolveGrowthItems(v: unknown): GrowthItem[] {
+  return (Array.isArray(v) ? v : [])
+    .map((x) => obj(x))
+    .filter((x) => str(x.key) && typeof x.delta === 'number' && Number.isFinite(x.delta))
+    .map((x) => ({ key: str(x.key), label: str(x.label) || str(x.key), delta: x.delta as number }))
+}
+
 function resolveScenario(raw: unknown): ScenarioRecord | null {
   const s = obj(raw)
   const id = str(s.id)
   if (!id) return null
+  const g = obj(s.sheetGrowth)
+  const applied = (Array.isArray(s.applied) ? s.applied : [])
+    .map((x) => obj(x))
+    .filter((x) => str(x.versionId))
+    .map((x) => ({ sheetId: str(x.sheetId), versionId: str(x.versionId), name: str(x.name), items: resolveGrowthItems(x.items), at: str(x.at) }))
   return {
+    // 모르는 키는 그대로 둔다 (저장할 때 함께 나간다)
+    ...s,
+    ...(str(g.sheetId) ? { sheetGrowth: { sheetId: str(g.sheetId), items: resolveGrowthItems(g.items) } } : {}),
+    ...(applied.length ? { applied } : {}),
     id,
     title: str(s.title),
     rule: str(s.rule),
@@ -326,6 +369,35 @@ export function removeVersion(sheets: CharacterSheet[], sheetId: string, version
 
 export function setCurrentVersion(sheets: CharacterSheet[], sheetId: string, versionId: string): CharacterSheet[] {
   return sheets.map((s) => (s.id === sheetId && s.versions.some((v) => v.id === versionId) ? { ...s, current: versionId } : s))
+}
+
+/**
+ * 성장 반영 (4-3): 지금 버전을 복사해 칸마다 증감을 더한 새 버전을 만들고 연다.
+ * initial 은 사용자가 아직 고치지 않은 칸의 틀 시작값. 숫자가 아닌 값은 0 으로 보고 더한다.
+ */
+export function applyGrowth(
+  sheets: CharacterSheet[],
+  sheetId: string,
+  name: string,
+  changes: { key: string; delta: number; initial: string }[],
+): { sheets: CharacterSheet[]; versionId: string } | null {
+  const sheet = sheets.find((s) => s.id === sheetId)
+  if (!sheet) return null
+  const src = currentVersion(sheet)
+  const values = structuredClone(src.values)
+  for (const c of changes) {
+    const raw = values[c.key]
+    const base = Number(typeof raw === 'string' && raw.trim() !== '' ? raw : c.initial || 0)
+    values[c.key] = String((Number.isFinite(base) ? base : 0) + c.delta)
+  }
+  const version: SheetVersion = { id: newId('v'), name, values }
+  const i = sheet.versions.findIndex((v) => v.id === src.id)
+  return {
+    versionId: version.id,
+    sheets: sheets.map((s) =>
+      s.id === sheetId ? { ...s, versions: [...s.versions.slice(0, i + 1), version, ...s.versions.slice(i + 1)], current: version.id } : s,
+    ),
+  }
 }
 
 /** 시트(그 룰의 모든 버전) 지우기 — 확인 문구 */

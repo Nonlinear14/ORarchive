@@ -26,13 +26,17 @@ import {
   resolveCharacter,
   setFieldValue,
   themeColor,
+  applyGrowth,
   type CharacterView,
+  type GrowthItem,
+  type ScenarioRecord,
 } from '../model'
 import '../character.css'
 import { ProfileTab } from './ProfileTab'
 import { ProfileView } from './ProfileView'
 import { ScenarioTab } from './ScenarioTab'
 import { SheetTab } from './SheetTab'
+import { useGrowthTargets } from './useGrowthTargets'
 import { useRuleFiles } from '../../sheet/ruleStore'
 
 type Tab = 'profile' | 'sheet' | 'scenario'
@@ -72,6 +76,26 @@ function CharacterEditor({ doc, draft, status, isNew, dirty, editing, edit, save
   const update = (next: Partial<Pick<CharacterView, 'profile' | 'scenarios' | 'sheets'>>) => {
     const merged = { ...view, ...next }
     edit({ content: characterContent(draft.content, { ...merged, sheets: next.sheets }), title: characterTitle(merged.profile) })
+  }
+  const growthSheets = useGrowthTargets(view.sheets)
+  // 성장 반영 (4-3): 지금 버전을 복사해 값을 더한 새 버전 + 기록에 무엇을 얼마나 반영했는지
+  const applyScenarioGrowth = (record: ScenarioRecord, sheetId: string, items: GrowthItem[]) => {
+    const targets = growthSheets.find((g) => g.sheetId === sheetId)?.targets ?? []
+    const name = record.title || '시나리오 반영'
+    const res = applyGrowth(
+      view.sheets,
+      sheetId,
+      name,
+      items.map((i) => ({ key: i.key, delta: i.delta, initial: targets.find((t) => t.key === i.key)?.initial ?? '' })),
+    )
+    if (!res) return
+    const next: ScenarioRecord = {
+      ...record,
+      applied: [...(record.applied ?? []), { sheetId, versionId: res.versionId, name, items, at: new Date().toISOString() }],
+    }
+    const exists = view.scenarios.some((x) => x.id === record.id)
+    update({ sheets: res.sheets, scenarios: exists ? view.scenarios.map((x) => (x.id === record.id ? next : x)) : [next, ...view.scenarios] })
+    show(`‘${name}’ 버전을 만들었어요. 저장하면 남아요.`)
   }
   // 시나리오 기록의 룰 고르기: 이 캐릭터의 룰 + 등록한 룰
   const scenarioRules = [...new Set([...view.rules, ...ruleFiles.rules.map((r) => r.name)])]
@@ -182,7 +206,14 @@ function CharacterEditor({ doc, draft, status, isNew, dirty, editing, edit, save
           <SheetTab sheets={view.sheets} profile={view.profile} editing={editing} onChange={(sheets) => update({ sheets })} onToast={show} />
         )}
         {tab === 'scenario' && (
-          <ScenarioTab scenarios={view.scenarios} rules={scenarioRules} readOnly={!editing} onChange={(scenarios) => update({ scenarios })} />
+          <ScenarioTab
+            scenarios={view.scenarios}
+            rules={scenarioRules}
+            readOnly={!editing}
+            onChange={(scenarios) => update({ scenarios })}
+            sheets={growthSheets}
+            onApply={applyScenarioGrowth}
+          />
         )}
       </div>
       {confirmCancel && (
