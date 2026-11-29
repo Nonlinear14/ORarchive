@@ -26,7 +26,7 @@
   },
   "copy": [
     {
-      "label": "코코포리아 말 복사",
+      "label": "코코포 API 복사",
       "initiative": "dex",
       "status": [
         {

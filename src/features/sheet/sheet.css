@@ -252,7 +252,8 @@
 .sheet-bar-actions {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 8px 12px;
+  flex-wrap: wrap;
 }
 
 .add-rule {
@@ -339,38 +340,27 @@
   background: var(--surface);
 }
 
-/* 버전 · 코코포리아 복사 줄 (4-3) */
+/* 버전 (4-3, 2026-11-30): 룰 탭 바로 오른쪽 */
 .sheet-versions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   flex-wrap: wrap;
-  margin-bottom: 10px;
+  margin-right: auto;
 }
 
 .sheet-version-pick {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--text-muted);
-}
-
-.sheet-version-pick select {
   width: auto;
-  min-width: 150px;
-  max-width: 260px;
+  min-width: 130px;
+  max-width: 220px;
   padding-top: 5px;
   padding-bottom: 5px;
+  font-size: 12px;
 }
 
 .sheet-version-name {
-  width: 180px;
+  width: 150px;
   padding-top: 5px;
   padding-bottom: 5px;
-}
-
-.sheet-versions-gap {
-  flex: 1;
+  font-size: 12px;
 }

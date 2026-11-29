@@ -2,7 +2,7 @@
  * 코코포리아 복사 (4-3, 2026-11-30): 룰 파일(rule.json)의 "copy" 가 버튼을 정한다 (룰마다 여러 개).
  *
  *   "copy": [{
- *     "label": "코코포리아 말 복사",
+ *     "label": "코코포 API 복사",
  *     "name": "{식}" (없으면 캐릭터 이름),  "memo": "글",  "initiative": "식",
  *     "status": [{ "label": "HP", "value": "식", "max": "식" }],
  *     "params": [{ "label": "DB", "value": "식" }],

@@ -312,7 +312,7 @@ describe('버전 · 시트 지우기 · 코코포리아 복사 (4-3)', () => {
         }
       },
     )
-    fireEvent.click(await screen.findByRole('button', { name: /코코포리아 말 복사/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /코코포 API 복사/ }))
     expect(await screen.findByText(/코코포리아 방에서/)).toBeInTheDocument()
     const json = JSON.parse(await written[0]['text/plain'].text())
     expect(json.kind).toBe('character')
