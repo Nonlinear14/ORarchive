@@ -9,7 +9,7 @@
 | 1 | Google 로그인, 문서 자동 저장, 기기 간 동기화(오프라인·충돌·삭제 복구) | ✅ 완료, 사용자 테스트 통과 |
 | 2 | 핸드아웃 스튜디오(블록 편집, 디자인 패널, 롤꾸 복사, JPG 저장) | ✅ 완료, 배포됨. 사용자 확인은 아래 참고 |
 | 3 | 로그 에디터 (사이드바: 로그 아카이브 › 로그 목록 / Roll20 로그 편집 / 코코포리아 로그 편집) | ✅ Roll20 배포(2026-11-26), 코코포리아 배포(2026-11-29) |
-| 4 | 캐릭터 시트 | 진행 중 (4-1 배포, 다음 4-2) |
+| 4 | 캐릭터 시트 | 진행 중 (4-1 · 4-2 배포, 다음 4-3) |
 | 5 | 공개 베타(보안 점검, 약관·개인정보 처리방침, 신고) | 대기. 이 단계가 끝나야 공개. **보안 점검 할 일은 아래 목록** |
 | 6 | 확장(EPUB, 룰 팩, 이미지 업로드 등) | 대기 |
 
@@ -151,13 +151,21 @@
 - 실제 샘플(HTML 3개 · JSON 1개)은 다른 사람의 대화라 저장소에 넣지 않는다. 확인용 `*.local.test.ts`(저장소 제외)로 읽어 봄: JSON 과 같은 세션의 HTML 이 1840개 메시지 모두 같게 읽힌다.
 - 목업: Claude 아티팩트 "코코포리아 로그 편집 — 실제 화면 목업"(지어낸 데이터).
 
+## 5-6. 4단계 캐릭터 시트 — 4-2 시트 엔진 · 룰 파일 (2026-11-30 배포)
+- DB: `supabase/migrations/0003_rule_files.sql`(사용자가 SQL Editor 에서 실행함, 2026-11-30). 타입은 `database.types.ts` 의 `rule_files`.
+- 코드: `src/features/sheet/` — `formula.ts`(계산식), `sheetSpec.ts`(틀 약속 · 분석 analyzeTemplate · 검사 validateSpec · 계산 computeSheet), `sanitize.ts`(틀 · CSS 정리), `ruleFile.ts`(ZIP 읽기 readRulePackage · buildRulePackage, zip.js 는 등록할 때만 불러옴), `ruleStore.ts`(rule_files 접근 + 화면 사이 공유 목록 `useRuleFiles`, 사용자마다 따로, `toneFor`), `SheetFrame.tsx`(Shadow DOM 그리기 · 칸 채우기 fillSheet · 입력), `RuleRegisterDialog.tsx`, `ToneSwatches.tsx`, `pages/RulesPage.tsx`, `sheet.css`. 캐릭터 쪽은 `character/editor/SheetTab.tsx`, `model.ts` 의 sheets(addSheet · setSheetValues · currentVersion · sheetColors, 저장은 mergeSheets — 예전 항목 · 모르는 키 보존).
+- 운영자 도구 `scripts/rule-pack.mjs`(Vite ssrLoadModule + jsdom 으로 사이트와 같은 검사). 크툴루 7판 원본은 저장소 밖(사용자에게 ZIP 으로 전달).
+- 테스트: `formula.test.ts`, `sheetSpec.test.ts`, `ruleFile.test.ts`(암호 ZIP), `sheetUi.test.tsx`(시트 탭 · 내 룰 · 등록). jsdom 은 `.css?raw` 를 비워 주므로 테스트 CSS 는 직접 적는다.
+- 알아 둘 점: DOMPurify 의 `ALLOWED_URI_REGEXP` 를 좁히면 모든 속성 값(type 등)에 적용돼 지워진다 — 그림 주소는 `uponSanitizeAttribute` 훅에서 data URI 로 바꾸는 방식으로만 막는다.
+- 다음 4-3: 버전(새 버전 = 복사, "버전 이름 (사본)") · 시트 지우기(`delete sheet`) · 코코포리아 복사(룰 파일 `copy` 설정, 여러 버튼) · 성장 자동 반영.
+
 ## 5-5. 4단계 캐릭터 시트 — 4-1 (2026-11-29 배포)
 - 코드: `src/features/character/` — `model.ts`(형식 · 보기 resolveCharacter · 저장 characterContent(모르는 키 · 예전 text 보존) · 칸 옮기기 moveField · 팔레트 · 시나리오 정렬 · summary), `CharacterCard.tsx`(카드 · 저널 · 룰 칩), `pages/CharacterArchivePage.tsx`, `editor/`(CharacterEditorPage · ProfileTab · ScenarioTab), `character.css`(클래스는 `cp-` · `char-` 접두 — 설정 화면 `.profile-row`, 로그 `.char-list` 와 겹치지 않게).
 - 목록 조회에 `summary:content->summary` 추가(`documents.ts`), 테스트용 가짜 Supabase 도 `->` 를 읽는다. `documentPath('character')` = `/characters/:id`, 문서 주소 · 대기 목록도 캐릭터 편집기로(수동 저장이라 기본 편집기로 열지 않음).
 - `useManualSave` 에 `noun`(나가기 창 문구), `avatarImage.ts` 에 `imageFileToSquares`(여러 크기 정사각형).
 - 보기 / 편집(2026-11-29): `CharacterEditorPage` 의 `editing` 상태(새 캐릭터는 늘 편집), 보기는 `editor/ProfileView.tsx`, 시나리오는 `ScenarioTab` 의 `readOnly`. 이름은 칸 배치 밖(`OUTSIDE_ROWS`), 한마디는 `SOLO_FIELDS`(한 줄 혼자). 룰 칩 색은 `ruleTone`(model.ts) + `--chip-r1~8` 토큰.
 - 인적사항 `항목명 | 내용`(2026-11-29): `editor/profileLayout.ts` — `useLabelWidth`(칸마다 data-group="칸 수" — 칸 수가 같은 줄의 모든 칸이 한 무리, 무리별 최대 항목명 폭을 --label-w 로, 숨은 `.cp-lab-measure` 는 CSS `content: attr(data-label)` 로 잰다), `accentStyle`(model.ts `profileAccent` · `readableOn` 대비 보정, 라이트 · 다크 값을 CSS 가 고름).
-- 4-2 준비 메모: 룰 파일 저장(계정별)과 공유 링크는 마이그레이션이 필요. 레퍼런스 분석(엑셀 · 마기카로기아 코코포리아 출력)은 이 대화의 검토 보고에 있음 — 마기카로기아는 캐릭터 말 · 장서 말 두 출력, 채팅 팔레트는 시트의 체크 칸으로 고름.
+- 4-2 준비 메모(4-2 에서 룰 파일 저장은 끝남, 공유 링크는 4-4 에서 마이그레이션): 레퍼런스 분석(엑셀 · 마기카로기아 코코포리아 출력)은 이 대화의 검토 보고에 있음 — 마기카로기아는 캐릭터 말 · 장서 말 두 출력, 채팅 팔레트는 시트의 체크 칸으로 고름.
 
 ## 5-4. 2026-11-29 변경 (모두 배포)
 - **로그 메시지 선택 · 옮기기 (Roll20 · 코코포리아 공통, PC):** `log/roll20/editor/messageSelect.ts` — `useMessageDrag`(고른 메시지 끌기, 놓을 자리 가로선, 상자 끝 자동 스크롤, 끈 뒤 click 버림), `useSelectionKeys`(↑↓ · Enter · Delete/Backspace · Esc, 로그 안이나 body 에서만), `useClearOnOutside`, `revealSelected`(옮긴 뒤 DOM 이 옮겨져 빠진 포커스를 되돌림). 선택은 편집기 페이지의 `selectedId`(메시지 id). 휴대폰(`touchMenu`)은 예전 메뉴.
