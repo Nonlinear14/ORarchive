@@ -1082,9 +1082,9 @@
   font-size: 13px;
 }
 
-.sg-head select {
+.scenario-table .sg-head .field-input {
   width: auto;
-  min-width: 160px;
+  min-width: 180px;
 }
 
 .sg-hint {
@@ -1099,12 +1099,12 @@
   gap: 8px;
 }
 
-.sg-item select {
+.scenario-table .sg-item select.field-input {
   width: auto;
-  min-width: 200px;
+  min-width: 220px;
 }
 
-.sg-delta {
+.scenario-table .sg-item .sg-delta {
   width: 90px;
 }
 
