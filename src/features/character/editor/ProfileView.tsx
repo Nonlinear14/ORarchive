@@ -45,13 +45,13 @@ export function ProfileView({ profile }: { profile: CharacterProfile }) {
         {rows.length === 0 && <p className="char-muted">아직 적은 인적사항이 없어요. 편집을 눌러 채워 보세요.</p>}
         {rows.map((row) => (
           <div key={row.map((f) => f.id).join('|')} className="cp-row" style={{ gridTemplateColumns: `repeat(${row.length}, minmax(0, 1fr))` }}>
-            {row.map((field, i) =>
+            {row.map((field) =>
               field.builtin === 'saying' ? (
                 <blockquote key={field.id} className="cp-saying">
                   {field.value}
                 </blockquote>
               ) : (
-                <div key={field.id} className="cp-cell" data-group={cellGroup(row, i)}>
+                <div key={field.id} className="cp-cell" data-group={cellGroup(row)}>
                   <div className="cp-lab">
                     <span className="cp-lab-measure" aria-hidden="true" data-label={field.label} />
                     <span className="cp-lab-text">{field.label}</span>

@@ -296,7 +296,7 @@ export function ProfileTab({ profile, onChange }: { profile: CharacterProfile; o
                 className={`cp-row${rowHint === 'before' ? ' drop-before' : rowHint === 'after' ? ' drop-after' : ''}`}
                 style={{ gridTemplateColumns: `repeat(${row.length}, minmax(0, 1fr))` }}
               >
-                {row.map((fid, i) => {
+                {row.map((fid) => {
                   const field = byId.get(fid)
                   if (!field) return null
                   const cellHint = hint && hint.target.kind === 'cell' && hint.target.id === fid ? hint.target.side : null
@@ -344,7 +344,7 @@ export function ProfileTab({ profile, onChange }: { profile: CharacterProfile; o
                           />
                         </div>
                       ) : (
-                        <div className="cp-cell is-edit" data-group={cellGroup(row, i)}>
+                        <div className="cp-cell is-edit" data-group={cellGroup(row)}>
                           <span
                             className="cp-grip"
                             draggable

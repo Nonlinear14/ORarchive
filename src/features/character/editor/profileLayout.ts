@@ -2,9 +2,9 @@ import { useEffect, useLayoutEffect, useState, type CSSProperties, type RefObjec
 import { profileAccent, type CharacterProfile } from '../model'
 
 /**
- * 인적사항 `항목명 | 내용` 줄 (2026-11-29): 칸 수가 같은 줄끼리 같은 열의 `|` 위치를 맞춘다
- * (예: 3칸 · 3칸 · 2칸 · 3칸이면 1 · 2 · 4번째 줄이 열마다 같은 위치, 2칸 줄은 2칸 줄끼리).
- * 칸마다 data-group="칸 수-열 번호" 를 두고, 무리별로 가장 긴 항목명(숨은 .cp-lab-measure) 폭을 그 칸들의 --label-w 로 넣는다.
+ * 인적사항 `항목명 | 내용` 줄 (2026-11-29): 칸 수가 같은 줄끼리 모든 칸의 항목명 폭을 같게 해 `|` 위치를 맞춘다
+ * (예: 3칸 · 3칸 · 2칸 · 3칸이면 1 · 2 · 4번째 줄의 모든 칸이 같은 폭, 2칸 줄은 2칸 줄끼리).
+ * 칸마다 data-group="칸 수" 를 두고, 무리별로 가장 긴 항목명(숨은 .cp-lab-measure) 폭을 그 칸들의 --label-w 로 넣는다.
  * extra: 편집 화면의 칸 이름 입력란 안쪽 여백 · 테두리
  */
 export function useLabelWidth(ref: RefObject<HTMLElement | null>, key: string, extra = 0) {
@@ -42,9 +42,9 @@ function useNarrow(): boolean {
   return narrow
 }
 
-/** 칸 무리: 같은 칸 수 · 같은 열 번호 (줄 구성이 바뀌면 다시 잰다) */
-export function cellGroup(row: unknown[], index: number): string {
-  return `${row.length}-${index}`
+/** 칸 무리: 칸 수가 같은 줄의 모든 칸 (2026-11-29 — 열 번호와 상관없이 그 줄들의 모든 칸이 같은 항목명 폭) */
+export function cellGroup(row: unknown[]): string {
+  return `${row.length}`
 }
 
 /** 테마색 꾸밈 (항목명 · 구분선 · 한마디 선 · 한마디 바탕) — 라이트 · 다크 값을 함께 넣고 CSS 가 고른다 */
