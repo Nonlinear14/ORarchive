@@ -173,6 +173,16 @@
   }
 }
 
+.char-empty {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+}
+
+.char-empty p {
+  margin: 0;
+}
+
 /* 홈: 최근 수정한 캐릭터 4명 */
 .home-char-grid {
   display: grid;

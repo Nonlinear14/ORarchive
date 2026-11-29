@@ -9,7 +9,7 @@
 | 1 | Google 로그인, 문서 자동 저장, 기기 간 동기화(오프라인·충돌·삭제 복구) | ✅ 완료, 사용자 테스트 통과 |
 | 2 | 핸드아웃 스튜디오(블록 편집, 디자인 패널, 롤꾸 복사, JPG 저장) | ✅ 완료, 배포됨. 사용자 확인은 아래 참고 |
 | 3 | 로그 에디터 (사이드바: 로그 아카이브 › 로그 목록 / Roll20 로그 편집 / 코코포리아 로그 편집) | ✅ Roll20 배포(2026-11-26), 코코포리아 배포(2026-11-29) |
-| 4 | 캐릭터 시트 | 대기 |
+| 4 | 캐릭터 시트 | 진행 중 (4-1 배포, 다음 4-2) |
 | 5 | 공개 베타(보안 점검, 약관·개인정보 처리방침, 신고) | 대기. 이 단계가 끝나야 공개. **보안 점검 할 일은 아래 목록** |
 | 6 | 확장(EPUB, 룰 팩, 이미지 업로드 등) | 대기 |
 
@@ -150,6 +150,12 @@
 - 경로: `documentPath(type, id, format)` — 목록은 `format` 으로 바로, `/documents/:id` 와 Roll20 로그 주소는 내용을 보고 넘긴다.
 - 실제 샘플(HTML 3개 · JSON 1개)은 다른 사람의 대화라 저장소에 넣지 않는다. 확인용 `*.local.test.ts`(저장소 제외)로 읽어 봄: JSON 과 같은 세션의 HTML 이 1840개 메시지 모두 같게 읽힌다.
 - 목업: Claude 아티팩트 "코코포리아 로그 편집 — 실제 화면 목업"(지어낸 데이터).
+
+## 5-5. 4단계 캐릭터 시트 — 4-1 (2026-11-29 배포)
+- 코드: `src/features/character/` — `model.ts`(형식 · 보기 resolveCharacter · 저장 characterContent(모르는 키 · 예전 text 보존) · 칸 옮기기 moveField · 팔레트 · 시나리오 정렬 · summary), `CharacterCard.tsx`(카드 · 저널 · 룰 칩), `pages/CharacterArchivePage.tsx`, `editor/`(CharacterEditorPage · ProfileTab · ScenarioTab), `character.css`(클래스는 `cp-` · `char-` 접두 — 설정 화면 `.profile-row`, 로그 `.char-list` 와 겹치지 않게).
+- 목록 조회에 `summary:content->summary` 추가(`documents.ts`), 테스트용 가짜 Supabase 도 `->` 를 읽는다. `documentPath('character')` = `/characters/:id`, 문서 주소 · 대기 목록도 캐릭터 편집기로(수동 저장이라 기본 편집기로 열지 않음).
+- `useManualSave` 에 `noun`(나가기 창 문구), `avatarImage.ts` 에 `imageFileToSquares`(여러 크기 정사각형).
+- 4-2 준비 메모: 룰 파일 저장(계정별)과 공유 링크는 마이그레이션이 필요. 레퍼런스 분석(엑셀 · 마기카로기아 코코포리아 출력)은 이 대화의 검토 보고에 있음 — 마기카로기아는 캐릭터 말 · 장서 말 두 출력, 채팅 팔레트는 시트의 체크 칸으로 고름.
 
 ## 5-4. 2026-11-29 변경 (모두 배포)
 - **로그 메시지 선택 · 옮기기 (Roll20 · 코코포리아 공통, PC):** `log/roll20/editor/messageSelect.ts` — `useMessageDrag`(고른 메시지 끌기, 놓을 자리 가로선, 상자 끝 자동 스크롤, 끈 뒤 click 버림), `useSelectionKeys`(↑↓ · Enter · Delete/Backspace · Esc, 로그 안이나 body 에서만), `useClearOnOutside`, `revealSelected`(옮긴 뒤 DOM 이 옮겨져 빠진 포커스를 되돌림). 선택은 편집기 페이지의 `selectedId`(메시지 id). 휴대폰(`touchMenu`)은 예전 메뉴.

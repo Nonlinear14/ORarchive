@@ -169,11 +169,10 @@ export default function CharacterArchivePage() {
         )}
         {status === 'ready' &&
           (characters.length === 0 ? (
-            <div className="library-list empty">
-              아직 캐릭터가 없어요.
-              <br />
-              <Link to={NEW_CHARACTER_PATH} className="text-link">
-                새 캐릭터 만들기 <Icon name="arrow" />
+            <div className="library-list empty char-empty">
+              <p>아직 캐릭터가 없어요. 새로 만들어주세요.</p>
+              <Link to={NEW_CHARACTER_PATH} className="btn primary">
+                <Icon name="plus" /> 새 캐릭터 만들기
               </Link>
             </div>
           ) : (

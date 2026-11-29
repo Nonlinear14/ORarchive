@@ -33,6 +33,13 @@ function character(name: string, saying = '', scenarios = 0, extra: Record<strin
 }
 
 describe('캐릭터 아카이브 (4-1)', () => {
+  it('캐릭터가 없으면 안내와 "새 캐릭터 만들기" 버튼 (준비 중 화면이 아님)', async () => {
+    renderApp('/characters', { client: createFakeSupabase().client })
+    expect(await screen.findByText('아직 캐릭터가 없어요. 새로 만들어주세요.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /새 캐릭터 만들기/ })).toHaveAttribute('href', '/characters/new')
+    expect(screen.queryByRole('heading', { name: '준비 중' })).not.toBeInTheDocument()
+  })
+
   it('미리보기: 저널 · 이름 · 한마디 카드 / 목록: 기록 수 · 룰 칩(2개 + n) · 새 캐릭터 버튼', async () => {
     const fake = createFakeSupabase()
     fake.control.insertDocument({
