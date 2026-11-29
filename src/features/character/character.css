@@ -258,6 +258,135 @@
   border-bottom-color: var(--text);
 }
 
+/* 이름: 경로 표시 아래의 큰 이름 = 이름 칸 (편집 화면에서 그 자리에서 고친다) */
+.char-head-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.char-name-input {
+  flex: 1;
+  min-width: 0;
+  max-width: 560px;
+  font: inherit;
+  font-weight: 800;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  padding: 2px 10px;
+}
+
+.char-name-input:focus {
+  outline: none;
+  border-color: var(--point);
+}
+
+/* 한마디: 칸 이름 없이 한 줄 인용 (세리프 — 사이트에서 이곳만 예외, 기기에 있는 명조를 쓴다) */
+.cp-saying,
+.cp-saying-input {
+  font-family: 'AppleMyungjo', 'Apple Myungjo', 'Batang', '바탕', 'Noto Serif KR', 'Nanum Myeongjo', serif;
+  font-size: 17px;
+  line-height: 1.6;
+  color: var(--text);
+}
+
+.cp-saying {
+  margin: 0;
+  padding: 12px 18px;
+  border-left: 4px solid var(--text-muted);
+  background: var(--surface-2);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  white-space: pre-wrap;
+}
+
+.cp-saying::before {
+  content: '“';
+}
+
+.cp-saying::after {
+  content: '”';
+}
+
+.cp-saying-edit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cp-saying-input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 16px;
+  border: 1px solid var(--line-strong);
+  border-left: 4px solid var(--text-muted);
+  background: var(--surface-2);
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+
+.cp-saying-input:focus {
+  outline: none;
+  border-color: var(--point);
+}
+
+/* 보기 화면 */
+.cv-panel .cp-row {
+  padding: 6px 0;
+}
+
+.cv-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.cv-value {
+  font-size: 14px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.cv-value.is-text {
+  white-space: pre-wrap;
+  line-height: 1.7;
+}
+
+.cv-theme {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.cv-swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 15%);
+}
+
+.cv-swatch.small {
+  width: 18px;
+  height: 18px;
+  border-radius: 3px;
+}
+
+.cv-hex {
+  font-family: monospace;
+  color: var(--text-muted);
+}
+
+.cv-sheet-colors {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 10px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
 /* 인적사항 */
 .cp-layout {
   display: grid;

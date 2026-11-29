@@ -19,6 +19,7 @@ import {
   removeField,
   setFieldLabel,
   setFieldValue,
+  SOLO_FIELDS,
   themeColor,
   themeShades,
   togglePalette,
@@ -236,7 +237,9 @@ function dropTargetAt(e: DragEvent<HTMLElement>, profile: CharacterProfile, over
   if (y < 0.25) return { kind: 'row', row, side: 'before' }
   if (y > 0.75) return { kind: 'row', row, side: 'after' }
   if (overId === dragId) return null
-  if (!sameRow && profile.rows[row].length >= MAX_COLUMNS) return { kind: 'row', row, side: y < 0.5 ? 'before' : 'after' }
+  // 한마디는 한 줄을 혼자 쓴다 (옆에 놓거나 옆으로 가지 않음)
+  const solo = SOLO_FIELDS.has(dragId) || profile.rows[row].some((id) => SOLO_FIELDS.has(id))
+  if (solo || (!sameRow && profile.rows[row].length >= MAX_COLUMNS)) return { kind: 'row', row, side: y < 0.5 ? 'before' : 'after' }
   return { kind: 'cell', id: overId, side: x < 0.5 ? 'before' : 'after' }
 }
 
@@ -310,57 +313,87 @@ export function ProfileTab({ profile, onChange }: { profile: CharacterProfile; o
                         drop()
                       }}
                     >
-                      <div className="cp-field-head">
-                        <span
-                          className="cp-grip"
-                          draggable
-                          role="button"
-                          tabIndex={-1}
-                          aria-label={`${field.label || '칸'} 옮기기 (끌기)`}
-                          title="끌어서 옮기기 (한 줄에 3칸까지)"
-                          onDragStart={(e) => {
-                            e.dataTransfer.effectAllowed = 'move'
-                            e.dataTransfer.setData('text/plain', fid)
-                            setDragId(fid)
-                          }}
-                        >
-                          ⠿
-                        </span>
-                        {!labelEditable(field) ? (
-                          <label className="field-label" htmlFor={`pf-${fid}`}>
-                            {field.label}
-                          </label>
-                        ) : (
-                          <input
-                            className="cp-name-input"
-                            value={field.label}
-                            autoFocus={focusId === fid}
-                            onFocus={(e) => {
-                              if (focusId !== fid) return
-                              e.target.select()
-                              setFocusId(null)
+                      {field.builtin === 'saying' ? (
+                        <div className="cp-saying-edit">
+                          <span
+                            className="cp-grip"
+                            draggable
+                            role="button"
+                            tabIndex={-1}
+                            aria-label="한마디 옮기기 (끌기)"
+                            title="끌어서 옮기기"
+                            onDragStart={(e) => {
+                              e.dataTransfer.effectAllowed = 'move'
+                              e.dataTransfer.setData('text/plain', fid)
+                              setDragId(fid)
                             }}
-                            placeholder="칸 이름"
-                            aria-label="칸 이름"
-                            onChange={(e) => onChange(setFieldLabel(profile, fid, e.target.value))}
-                          />
-                        )}
-                        {!locked && (
-                          <button
-                            type="button"
-                            className="cp-remove"
-                            aria-label={`${field.label || '칸'} 지우기`}
-                            title="칸 지우기"
-                            onClick={() => onChange(removeField(profile, fid))}
                           >
-                            <Icon name="trash" />
-                          </button>
-                        )}
-                      </div>
-                      {field.kind === 'color' ? (
-                        <ThemeField profile={profile} onChange={onChange} />
+                            ⠿
+                          </span>
+                          <input
+                            id={`pf-${fid}`}
+                            className="cp-saying-input"
+                            value={field.value}
+                            placeholder="한마디를 입력하세요"
+                            aria-label="한마디"
+                            onChange={(e) => onChange(setFieldValue(profile, fid, e.target.value))}
+                          />
+                        </div>
                       ) : (
-                        <FieldInput field={field} onValue={(v) => onChange(setFieldValue(profile, fid, v))} />
+                        <>
+                          <div className="cp-field-head">
+                            <span
+                              className="cp-grip"
+                              draggable
+                              role="button"
+                              tabIndex={-1}
+                              aria-label={`${field.label || '칸'} 옮기기 (끌기)`}
+                              title="끌어서 옮기기 (한 줄에 3칸까지)"
+                              onDragStart={(e) => {
+                                e.dataTransfer.effectAllowed = 'move'
+                                e.dataTransfer.setData('text/plain', fid)
+                                setDragId(fid)
+                              }}
+                            >
+                              ⠿
+                            </span>
+                            {!labelEditable(field) ? (
+                              <label className="field-label" htmlFor={`pf-${fid}`}>
+                                {field.label}
+                              </label>
+                            ) : (
+                              <input
+                                className="cp-name-input"
+                                value={field.label}
+                                autoFocus={focusId === fid}
+                                onFocus={(e) => {
+                                  if (focusId !== fid) return
+                                  e.target.select()
+                                  setFocusId(null)
+                                }}
+                                placeholder="칸 이름"
+                                aria-label="칸 이름"
+                                onChange={(e) => onChange(setFieldLabel(profile, fid, e.target.value))}
+                              />
+                            )}
+                            {!locked && (
+                              <button
+                                type="button"
+                                className="cp-remove"
+                                aria-label={`${field.label || '칸'} 지우기`}
+                                title="칸 지우기"
+                                onClick={() => onChange(removeField(profile, fid))}
+                              >
+                                <Icon name="trash" />
+                              </button>
+                            )}
+                          </div>
+                          {field.kind === 'color' ? (
+                            <ThemeField profile={profile} onChange={onChange} />
+                          ) : (
+                            <FieldInput field={field} onValue={(v) => onChange(setFieldValue(profile, fid, v))} />
+                          )}
+                        </>
                       )}
                     </div>
                   )

@@ -25,7 +25,8 @@ describe('캐릭터 문서', () => {
   it('새 캐릭터: 기본 칸 · 줄 배치 · 테마색, 이름이 비면 문서 제목은 "이름 없는 캐릭터"', () => {
     const v = base()
     expect(v.profile.fields.map((f) => f.label)).toEqual(['이름', '국적', '나이', '성별', '젠더', '직업', '한마디', '외관', '성격', '테마색'])
-    expect(v.profile.rows).toEqual([['name'], ['nationality', 'age', 'sex'], ['gender', 'job'], ['saying'], ['look'], ['personality'], ['color']])
+    // 한마디가 맨 위, 이름은 칸 배치에 없다 (머리의 큰 이름)
+    expect(v.profile.rows).toEqual([['saying'], ['nationality', 'age', 'sex'], ['gender', 'job'], ['look'], ['personality'], ['color']])
     expect(characterTitle(v.profile)).toBe(UNNAMED_CHARACTER)
     expect(v.legacy).toBe(false)
   })
@@ -54,20 +55,19 @@ describe('캐릭터 문서', () => {
 
   it('칸 옮기기: 같은 줄 왼쪽 · 오른쪽(최대 3칸), 위 · 아래 새 줄, 다른 줄이 3칸이면 그대로', () => {
     const p = base().profile
-    // 직업을 이름 오른쪽에
-    expect(moveField(p, 'job', { kind: 'cell', id: 'name', side: 'after' }).rows.slice(0, 3)).toEqual([
-      ['name', 'job'],
-      ['nationality', 'age', 'sex'],
-      ['gender'],
-    ])
+    // 직업을 젠더 왼쪽에
+    expect(moveField(p, 'job', { kind: 'cell', id: 'gender', side: 'before' }).rows[2]).toEqual(['job', 'gender'])
+    // 한마디 옆에는 못 놓고, 한마디도 다른 칸 옆으로 못 간다
+    expect(moveField(p, 'job', { kind: 'cell', id: 'saying', side: 'after' })).toBe(p)
+    expect(moveField(p, 'saying', { kind: 'cell', id: 'job', side: 'after' })).toBe(p)
     // 3칸 줄(국적 · 나이 · 성별)에는 더 못 넣는다
     expect(moveField(p, 'job', { kind: 'cell', id: 'age', side: 'before' })).toBe(p)
     // 같은 줄 안에서 순서 바꾸기는 된다
     expect(moveField(p, 'sex', { kind: 'cell', id: 'nationality', side: 'before' }).rows[1]).toEqual(['sex', 'nationality', 'age'])
     // 새 줄로 빼면 원래 줄은 줄고, 빈 줄은 없어진다
-    const moved = moveField(p, 'name', { kind: 'row', row: 6, side: 'after' })
+    const moved = moveField(p, 'saying', { kind: 'row', row: 5, side: 'after' })
     expect(moved.rows[0]).toEqual(['nationality', 'age', 'sex'])
-    expect(moved.rows.at(-1)).toEqual(['name'])
+    expect(moved.rows.at(-1)).toEqual(['saying'])
   })
 
   it('추가 칸은 맨 아래 한 줄, 이름 · 한마디 · 테마색은 지울 수 없다', () => {
@@ -101,6 +101,29 @@ describe('캐릭터 문서', () => {
   it('시나리오는 시작일 최신순, 시작일 없는 기록은 맨 위', () => {
     const s = (title: string, start: string): ScenarioRecord => ({ id: title, title, rule: '', start, end: '', growth: '', link: '' })
     expect(sortScenarios([s('a', '2026-01-02'), s('b', ''), s('c', '2026-03-01')]).map((x) => x.title)).toEqual(['b', 'c', 'a'])
+  })
+
+  it('이미 저장된 순서는 그대로(이름만 칸 배치에서 빠짐), 한마디가 다른 칸과 같은 줄이면 나눈다', () => {
+    const saved = characterContent(
+      {},
+      {
+        profile: {
+          ...base().profile,
+          rows: [['name', 'job'], ['saying', 'age'], ['nationality', 'sex', 'gender'], ['look'], ['personality'], ['color']],
+        },
+        scenarios: [],
+        rules: [],
+      },
+    )
+    expect(resolveCharacter(saved, '').profile.rows).toEqual([
+      ['job'],
+      ['saying'],
+      ['age'],
+      ['nationality', 'sex', 'gender'],
+      ['look'],
+      ['personality'],
+      ['color'],
+    ])
   })
 
   it('저널 그림은 data:image 또는 https 주소만', () => {

@@ -4,7 +4,7 @@ import { emptyScenario, isWebUrl, sortScenarios, type ScenarioRecord } from '../
 
 const COLUMNS = ['시나리오', '룰', '시작일', '완료일', '성장', '링크'] as const
 
-function ViewRow({ s, onEdit, onRemove }: { s: ScenarioRecord; onEdit(): void; onRemove(): void }) {
+function ViewRow({ s, onEdit, onRemove }: { s: ScenarioRecord; onEdit?(): void; onRemove?(): void }) {
   const title = s.title.trim() || '이름 없는 시나리오'
   return (
     <tr>
@@ -23,14 +23,16 @@ function ViewRow({ s, onEdit, onRemove }: { s: ScenarioRecord; onEdit(): void; o
         ) : null}
       </td>
       <td className="col-tools">
-        <span className="row-tools">
-          <button type="button" className="row-icon" aria-label={`${title} 수정`} title="수정" onClick={onEdit}>
-            <Icon name="edit" />
-          </button>
-          <button type="button" className="row-icon is-delete" aria-label={`${title} 삭제`} title="삭제" onClick={onRemove}>
-            <Icon name="trash" />
-          </button>
-        </span>
+        {onEdit && onRemove && (
+          <span className="row-tools">
+            <button type="button" className="row-icon" aria-label={`${title} 수정`} title="수정" onClick={onEdit}>
+              <Icon name="edit" />
+            </button>
+            <button type="button" className="row-icon is-delete" aria-label={`${title} 삭제`} title="삭제" onClick={onRemove}>
+              <Icon name="trash" />
+            </button>
+          </span>
+        )}
       </td>
     </tr>
   )
@@ -139,10 +141,13 @@ export function ScenarioTab({
   scenarios,
   rules,
   onChange,
+  readOnly = false,
 }: {
   scenarios: ScenarioRecord[]
   rules: string[]
   onChange(next: ScenarioRecord[]): void
+  /** 보기 화면: 추가 · 수정 · 삭제 없음 (2026-11-29) */
+  readOnly?: boolean
 }) {
   // 수정 중인 기록 (새로 추가한 기록은 아직 목록에 없다)
   const [editing, setEditing] = useState<{ record: ScenarioRecord; isNew: boolean } | null>(null)
@@ -153,17 +158,21 @@ export function ScenarioTab({
         <div className="scenario-count">
           <b>{scenarios.length}</b>개 시나리오를 다녀왔어요
         </div>
-        <button
-          type="button"
-          className="btn primary"
-          disabled={!!editing?.isNew}
-          onClick={() => setEditing({ record: emptyScenario(), isNew: true })}
-        >
-          <Icon name="plus" /> 기록 추가
-        </button>
+        {!readOnly && (
+          <button
+            type="button"
+            className="btn primary"
+            disabled={!!editing?.isNew}
+            onClick={() => setEditing({ record: emptyScenario(), isNew: true })}
+          >
+            <Icon name="plus" /> 기록 추가
+          </button>
+        )}
       </div>
       {rows.length === 0 && !editing ? (
-        <div className="scenario-empty">아직 기록이 없어요. 다녀온 시나리오를 추가해 보세요.</div>
+        <div className="scenario-empty">
+          아직 기록이 없어요. {readOnly ? '편집을 눌러 다녀온 시나리오를 추가해 보세요.' : '다녀온 시나리오를 추가해 보세요.'}
+        </div>
       ) : (
         <table className="scenario-table">
           <thead>
@@ -207,8 +216,8 @@ export function ScenarioTab({
                 <ViewRow
                   key={s.id}
                   s={s}
-                  onEdit={() => setEditing({ record: s, isNew: false })}
-                  onRemove={() => onChange(scenarios.filter((x) => x.id !== s.id))}
+                  onEdit={readOnly ? undefined : () => setEditing({ record: s, isNew: false })}
+                  onRemove={readOnly ? undefined : () => onChange(scenarios.filter((x) => x.id !== s.id))}
                 />
               ),
             )}

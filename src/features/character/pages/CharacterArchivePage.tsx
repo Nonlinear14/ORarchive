@@ -15,7 +15,7 @@ import { useMyDocuments } from '../../../lib/useMyDocuments'
 import { usePage } from '../../../lib/usePage'
 import { useRepository } from '../../../lib/useRepository'
 import { CharacterAvatar, CharacterCard, RuleChips } from '../CharacterCard'
-import { characterSummaryOf, NEW_CHARACTER_PATH } from '../model'
+import { characterSummaryOf, DELETE_CHARACTER_TEXT, NEW_CHARACTER_PATH } from '../model'
 import '../character.css'
 
 type ArchiveView = 'grid' | 'list'
@@ -28,9 +28,6 @@ function readView(): ArchiveView {
     return 'grid'
   }
 }
-
-/** 삭제 확인 문구 (2026-11-29: 룰 전체 삭제처럼 입력해야 지워진다) */
-export const DELETE_CHARACTER_TEXT = 'delete character'
 
 function CharacterTable({ docs, onDelete }: { docs: DocumentSummary[]; onDelete(doc: DocumentSummary): void }) {
   const navigate = useNavigate()

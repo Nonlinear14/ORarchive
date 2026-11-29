@@ -1,11 +1,12 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router'
+import { useLocation, useNavigate, useParams } from 'react-router'
+import { ConfirmDialog } from '../../../components/ConfirmDialog'
 import { DeletedRecovery } from '../../../components/document/DeletedRecovery'
-import { RestoredNotice } from '../../../components/document/ManualSave'
 import { SyncNotices } from '../../../components/document/SyncNotices'
 import { useManualSave, usePendingDraft } from '../../../components/document/useManualSave'
 import { Icon } from '../../../components/Icon'
 import { LoadingState } from '../../../components/LoadingState'
+import { Modal } from '../../../components/Modal'
 import { SaveStatusChip } from '../../../components/SaveStatusChip'
 import { Toast } from '../../../components/Toast'
 import { useAuth } from '../../../lib/auth/context'
@@ -16,9 +17,20 @@ import { useDocument } from '../../../lib/useDocument'
 import { useRepository } from '../../../lib/useRepository'
 import { useToast } from '../../../lib/useToast'
 import { NotFoundPage } from '../../../pages/NotFoundPage'
-import { characterContent, characterTitle, fieldValue, newCharacterContent, resolveCharacter, themeColor, type CharacterView } from '../model'
+import {
+  characterContent,
+  characterTitle,
+  DELETE_CHARACTER_TEXT,
+  fieldValue,
+  newCharacterContent,
+  resolveCharacter,
+  setFieldValue,
+  themeColor,
+  type CharacterView,
+} from '../model'
 import '../character.css'
 import { ProfileTab } from './ProfileTab'
+import { ProfileView } from './ProfileView'
 import { ScenarioTab } from './ScenarioTab'
 
 type Tab = 'profile' | 'sheet' | 'scenario'
@@ -34,17 +46,25 @@ interface EditorProps {
   status: SaveStatus
   isNew: boolean
   dirty: boolean
+  /** 편집 화면 (아니면 저장된 내용을 보여 주는 보기 화면, 2026-11-29) */
+  editing: boolean
   edit(patch: Partial<DocumentDraft>): void
   save(): Promise<boolean>
+  onStartEdit(): void
+  /** 편집 취소: 고친 내용을 버리고 보기 화면으로 (새 캐릭터는 목록으로) */
+  onCancel(): void
+  onDelete?(): Promise<void>
   children?: ReactNode
 }
 
-/** 캐릭터 화면 (4-1): 인적사항 · 캐릭터 시트(룰 등록 전 안내) · 시나리오 기록. 수동 저장 */
-function CharacterEditor({ doc, draft, status, isNew, dirty, edit, save, children }: EditorProps) {
+/** 캐릭터 화면: 보기(캐릭터 삭제 · 편집) ↔ 편집(취소 · 저장). 인적사항 · 캐릭터 시트(룰 등록 전 안내) · 시나리오 기록 */
+function CharacterEditor({ doc, draft, status, isNew, dirty, editing, edit, save, onStartEdit, onCancel, onDelete, children }: EditorProps) {
   const view = useMemo(() => resolveCharacter(draft.content, draft.title), [draft.content, draft.title])
   const [tab, setTab] = useState<Tab>('profile')
   const { toast, show } = useToast()
   const [busy, setBusy] = useState(false)
+  const [confirmCancel, setConfirmCancel] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const update = (next: Partial<Pick<CharacterView, 'profile' | 'scenarios'>>) => {
     const merged = { ...view, ...next }
     edit({ content: characterContent(draft.content, merged), title: characterTitle(merged.profile) })
@@ -58,16 +78,27 @@ function CharacterEditor({ doc, draft, status, isNew, dirty, edit, save, childre
     // 저장된 문서의 저장 실패 · 충돌은 머리 아래 안내(SyncNotices)가 알린다
     else if (isNew) show('저장하지 못했어요. 고친 내용은 이 화면에 그대로 있어요.', 'error')
   }
-  const name = fieldValue(view.profile, 'name').trim()
+  const name = fieldValue(view.profile, 'name')
 
   return (
-    <article className="char-editor">
+    <article className={`char-editor${editing ? ' is-editing' : ''}`}>
       <div className="char-head">
-        <div>
+        <div className="char-head-main">
           <div className="eyebrow">CHARACTER ARCHIVE / {isNew ? 'NEW' : 'CHARACTER'}</div>
           <h1>
             <span className="char-dot" style={{ background: themeColor(view.profile) }} aria-hidden="true" />
-            {name || <span className="char-muted">이름 없는 캐릭터</span>}
+            {/* 이름 칸 = 경로 표시 아래의 큰 이름 (편집 화면에서 그 자리에서 고친다, 2026-11-29) */}
+            {editing ? (
+              <input
+                className="char-name-input"
+                value={name}
+                placeholder="이름"
+                aria-label="이름"
+                onChange={(e) => update({ profile: setFieldValue(view.profile, 'name', e.target.value) })}
+              />
+            ) : (
+              name.trim() || <span className="char-muted">이름 없는 캐릭터</span>
+            )}
           </h1>
           <div className="char-head-meta">
             {isNew
@@ -76,21 +107,44 @@ function CharacterEditor({ doc, draft, status, isNew, dirty, edit, save, childre
           </div>
         </div>
         <div className="char-head-actions">
-          {isNew ? dirty && <SaveStatusChip status="unsaved" /> : <SaveStatusChip status={status} />}
-          <Link to="/characters" className="btn">
-            캐릭터 목록
-          </Link>
-          <button type="button" className="btn primary" disabled={busy || (!dirty && !isNew)} onClick={() => void runSave()} title="저장 (Ctrl+S)">
-            <Icon name="cloud" /> {busy ? '저장 중…' : '저장'}
-          </button>
+          {editing ? (
+            <>
+              {isNew ? dirty && <SaveStatusChip status="unsaved" /> : <SaveStatusChip status={status} />}
+              <button type="button" className="btn" disabled={busy} onClick={() => (dirty ? setConfirmCancel(true) : onCancel())}>
+                취소
+              </button>
+              <button
+                type="button"
+                className="btn primary"
+                disabled={busy || (!dirty && !isNew)}
+                onClick={() => void runSave()}
+                title="저장 (Ctrl+S)"
+              >
+                <Icon name="cloud" /> {busy ? '저장 중…' : '저장'}
+              </button>
+            </>
+          ) : (
+            <>
+              {onDelete && (
+                <button type="button" className="btn danger" onClick={() => setDeleting(true)}>
+                  <Icon name="trash" /> 캐릭터 삭제
+                </button>
+              )}
+              <button type="button" className="btn primary" onClick={onStartEdit}>
+                <Icon name="edit" /> 편집
+              </button>
+            </>
+          )}
         </div>
       </div>
       {children}
-      {/* 휴대폰(750px 이하)에서만 보인다 — 칸 끌어 옮기기는 PC 에서만 (2026-11-29) */}
-      <div className="callout cp-mobile-note" role="note">
-        <Icon name="alert" />
-        <span>PC 편집을 권장합니다.</span>
-      </div>
+      {editing && (
+        // 휴대폰(750px 이하)에서만 보인다 — 칸 끌어 옮기기는 PC 에서만 (2026-11-29)
+        <div className="callout cp-mobile-note" role="note">
+          <Icon name="alert" />
+          <span>PC 편집을 권장합니다.</span>
+        </div>
+      )}
       {view.legacy && view.legacyText && (
         <div className="callout legacy-note" role="note">
           <Icon name="alert" />
@@ -116,7 +170,8 @@ function CharacterEditor({ doc, draft, status, isNew, dirty, edit, save, childre
         ))}
       </div>
       <div role="tabpanel" id={`char-panel-${tab}`} aria-labelledby={`char-tab-${tab}`}>
-        {tab === 'profile' && <ProfileTab profile={view.profile} onChange={(profile) => update({ profile })} />}
+        {tab === 'profile' &&
+          (editing ? <ProfileTab profile={view.profile} onChange={(profile) => update({ profile })} /> : <ProfileView profile={view.profile} />)}
         {tab === 'sheet' && (
           <div className="cp-sheet-empty">
             <strong>아직 보유한 룰이 없어요. 룰을 등록해 주세요.</strong>
@@ -126,8 +181,45 @@ function CharacterEditor({ doc, draft, status, isNew, dirty, edit, save, childre
             </button>
           </div>
         )}
-        {tab === 'scenario' && <ScenarioTab scenarios={view.scenarios} rules={view.rules} onChange={(scenarios) => update({ scenarios })} />}
+        {tab === 'scenario' && (
+          <ScenarioTab scenarios={view.scenarios} rules={view.rules} readOnly={!editing} onChange={(scenarios) => update({ scenarios })} />
+        )}
       </div>
+      {confirmCancel && (
+        <Modal title="고친 내용을 버릴까요?" eyebrow="편집 취소" onClose={() => setConfirmCancel(false)}>
+          <p>{isNew ? '아직 저장하지 않은 새 캐릭터예요. 버리면 남지 않아요.' : '저장하지 않은 변경을 버리고 마지막으로 저장한 상태로 돌아가요.'}</p>
+          <div className="modal-actions">
+            <button type="button" className="btn" onClick={() => setConfirmCancel(false)}>
+              계속 편집
+            </button>
+            <button
+              type="button"
+              className="btn danger"
+              onClick={() => {
+                setConfirmCancel(false)
+                onCancel()
+              }}
+            >
+              버리기
+            </button>
+          </div>
+        </Modal>
+      )}
+      {deleting && onDelete && (
+        <ConfirmDialog
+          title="캐릭터를 삭제할까요?"
+          message={
+            <>
+              <b>{name.trim() || '이름 없는 캐릭터'}</b>의 인적사항 · 캐릭터 시트 · 시나리오 기록이 모두 지워져요. 모든 기기에서 사라져요.
+            </>
+          }
+          confirmLabel="삭제"
+          requireText={DELETE_CHARACTER_TEXT}
+          danger
+          onClose={() => setDeleting(false)}
+          onConfirm={onDelete}
+        />
+      )}
       <Toast toast={toast} />
     </article>
   )
@@ -152,10 +244,25 @@ function CharacterStudio({ docId }: { docId: string }) {
     discardDeleted,
   } = useDocument(docId, { manual: true })
   const location = useLocation()
+  const navigate = useNavigate()
+  const repo = useRepository()
+  const handedOver = !!(location.state as { pendingDraft?: unknown } | null)?.pendingDraft
   usePendingDraft(phase === 'ready' ? draft : null, edit)
-  const [restored, setRestored] = useState<boolean | null>(null)
-  if (restored === null && phase === 'ready') setRestored((location.state as { pendingDraft?: unknown } | null)?.pendingDraft ? false : dirty)
+  const [editing, setEditing] = useState(false)
+  // 열 때 저장하지 않은 변경이 이 기기에 남아 있으면 "계속 편집할까요?" 를 묻는다 (null = 아직 모름)
+  const [askRestore, setAskRestore] = useState<boolean | null>(null)
+  if (askRestore === null && phase === 'ready') {
+    // 새 캐릭터를 저장하는 동안 더 고친 내용을 넘겨받았으면 묻지 않고 편집을 이어 간다
+    setAskRestore(handedOver ? false : dirty)
+    if (handedOver) setEditing(true)
+  }
   const manualSave = useManualSave({ dirty, isNew: false, save: saveNow, discard: discardChanges, noun: '캐릭터' })
+  // 저장하면 보기 화면으로 (2026-11-29)
+  const save = async () => {
+    const ok = await saveNow()
+    if (ok) setEditing(false)
+    return ok
+  }
 
   if (phase === 'loading') return <LoadingState label="캐릭터를 불러오는 중…" />
   if (phase === 'notfound') return <NotFoundPage />
@@ -188,7 +295,27 @@ function CharacterStudio({ docId }: { docId: string }) {
       </div>
     )
   return (
-    <CharacterEditor doc={doc} draft={draft} status={status} isNew={false} dirty={dirty} edit={edit} save={saveNow}>
+    <CharacterEditor
+      doc={doc}
+      draft={draft}
+      status={status}
+      isNew={false}
+      dirty={dirty}
+      editing={editing}
+      edit={edit}
+      save={save}
+      onStartEdit={() => setEditing(true)}
+      onCancel={() => {
+        discardChanges()
+        setEditing(false)
+      }}
+      onDelete={async () => {
+        await repo.softDelete(doc.id)
+        if (dirty) discardChanges()
+        manualSave.allowNext()
+        navigate('/characters', { replace: true })
+      }}
+    >
       <SyncNotices
         conflict={conflict}
         status={status}
@@ -197,14 +324,33 @@ function CharacterStudio({ docId }: { docId: string }) {
         onResolve={(c) => void resolveConflict(c)}
         manual
       />
-      {restored && dirty && (
-        <RestoredNotice
-          onSave={() => void saveNow()}
-          onDiscard={() => {
-            discardChanges()
-            setRestored(false)
-          }}
-        />
+      {askRestore && dirty && (
+        <Modal title="저장하지 않은 변경이 남아있어요. 계속 편집할까요?" eyebrow="저장하지 않은 변경" onClose={() => setAskRestore(false)}>
+          <p>지난번에 이 기기에서 고치고 저장하지 않은 내용이 있어요. 편집을 버리면 마지막으로 저장한 인적사항으로 돌아가요.</p>
+          <div className="modal-actions">
+            <button
+              type="button"
+              className="btn danger"
+              onClick={() => {
+                discardChanges()
+                setAskRestore(false)
+                setEditing(false)
+              }}
+            >
+              편집 버리기
+            </button>
+            <button
+              type="button"
+              className="btn primary"
+              onClick={() => {
+                setAskRestore(false)
+                setEditing(true)
+              }}
+            >
+              계속 편집
+            </button>
+          </div>
+        </Modal>
       )}
       {manualSave.dialog}
     </CharacterEditor>
@@ -212,8 +358,8 @@ function CharacterStudio({ docId }: { docId: string }) {
 }
 
 /**
- * /characters/new — 빈 캐릭터. 저장을 누를 때 문서를 만든다 (아무것도 하지 않고 나가면 남지 않는다).
- * 만들어지면 그 캐릭터 화면으로 넘어가며, 만드는 동안 더 고친 내용은 넘겨받아 '저장하지 않음' 으로 이어 간다.
+ * /characters/new — 빈 캐릭터(바로 편집 화면). 저장을 누를 때 문서를 만든다 (아무것도 하지 않고 나가면 남지 않는다).
+ * 만들어지면 그 캐릭터의 보기 화면으로 넘어가며, 만드는 동안 더 고친 내용은 넘겨받아 편집을 이어 간다.
  */
 function NewCharacter() {
   const repo = useRepository()
@@ -267,7 +413,22 @@ function NewCharacter() {
   })
 
   return (
-    <CharacterEditor doc={doc} draft={draft} status="saved" isNew dirty={touched} edit={edit} save={() => create(true)}>
+    <CharacterEditor
+      doc={doc}
+      draft={draft}
+      status="saved"
+      isNew
+      dirty={touched}
+      editing
+      edit={edit}
+      save={() => create(true)}
+      onStartEdit={() => {}}
+      onCancel={() => {
+        setTouched(false)
+        manualSave.allowNext()
+        navigate('/characters')
+      }}
+    >
       {manualSave.dialog}
     </CharacterEditor>
   )

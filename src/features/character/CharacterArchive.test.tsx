@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createFakeSupabase } from '../../test/fakeSupabase'
-import { renderApp } from '../../test/renderApp'
+import { createTestServices, renderApp } from '../../test/renderApp'
 import { characterContent, newCharacterContent, resolveCharacter, setFieldValue } from './model'
 
 afterEach(() => {
@@ -113,14 +113,76 @@ describe('캐릭터 화면 (4-1)', () => {
       content: { format: 'character', summary: { name: '릴리안', saying: '마법서는 읽으라고 있는 거야' } },
     })
     await waitFor(() => expect(screen.getByTestId('location').textContent).toBe(`/characters/${rows(fake)[0].id}`))
-    expect(await screen.findByLabelText('이름')).toHaveValue('릴리안')
+    // 저장하면 보기 화면 (입력 칸 없음, 큰 이름 · 한마디 인용)
+    expect(await screen.findByRole('heading', { level: 1, name: /릴리안/ })).toBeInTheDocument()
+    expect(screen.queryByLabelText('이름')).not.toBeInTheDocument()
+    expect(document.querySelector('blockquote.cp-saying')).toHaveTextContent('마법서는 읽으라고 있는 거야')
+  })
+
+  it('보기 화면: 캐릭터 삭제 · 편집 버튼만, 빈 칸 · 빈 한마디는 숨김, 편집 → 취소는 고친 내용을 버리고 보기로', async () => {
+    const fake = createFakeSupabase()
+    const row = fake.control.insertDocument({ type: 'character', title: '도윤재', content: character('도윤재') })
+    renderApp(`/characters/${row.id}`, { client: fake.client })
+    await screen.findByRole('heading', { level: 1, name: /도윤재/ })
+    expect(screen.getByRole('button', { name: /캐릭터 삭제/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^저장$/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: '캐릭터 목록' })).not.toBeInTheDocument()
+    expect(screen.queryByText('국적')).not.toBeInTheDocument()
+    expect(document.querySelector('blockquote.cp-saying')).toBeNull()
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /편집/ }))
+    fireEvent.change(screen.getByLabelText('이름'), { target: { value: '도윤재 2' } })
+    fireEvent.change(screen.getByLabelText('직업'), { target: { value: '사서' } })
+    fireEvent.click(screen.getByRole('button', { name: '취소' }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: '고친 내용을 버릴까요?' })).getByRole('button', { name: '버리기' }))
+    expect(screen.getByRole('heading', { level: 1, name: /도윤재$/ })).toBeInTheDocument()
+    expect(screen.queryByText('사서')).not.toBeInTheDocument()
+  })
+
+  it('저장하지 않은 변경이 남아 있으면 "계속 편집할까요?" — 편집 버리기는 저장한 내용으로, 계속 편집은 편집 화면', async () => {
+    const fake = createFakeSupabase()
+    const services = createTestServices()
+    const row = fake.control.insertDocument({ type: 'character', title: '도윤재', content: character('도윤재') })
+    const first = renderApp(`/characters/${row.id}`, { client: fake.client, services })
+    fireEvent.click(await screen.findByRole('button', { name: /편집/ }))
+    fireEvent.change(screen.getByLabelText('직업'), { target: { value: '사서' } })
+    await act(() => new Promise((r) => setTimeout(r, 50)))
+    first.unmount()
+
+    const again = renderApp(`/characters/${row.id}`, { client: fake.client, services })
+    const ask = await screen.findByRole('dialog', { name: '저장하지 않은 변경이 남아있어요. 계속 편집할까요?' })
+    fireEvent.click(within(ask).getByRole('button', { name: '계속 편집' }))
+    expect(screen.getByLabelText('직업')).toHaveValue('사서')
+    again.unmount()
+
+    renderApp(`/characters/${row.id}`, { client: fake.client, services })
+    fireEvent.click(within(await screen.findByRole('dialog', { name: /계속 편집할까요/ })).getByRole('button', { name: '편집 버리기' }))
+    expect(screen.queryByText('사서')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /편집/ })).toBeInTheDocument()
+    expect(rows(fake)[0].content).not.toMatchObject({
+      profile: { fields: expect.arrayContaining([expect.objectContaining({ id: 'job', value: '사서' })]) },
+    })
+  })
+
+  it('보기 화면에서 캐릭터 삭제 ("delete character" 입력) → 목록으로', async () => {
+    const fake = createFakeSupabase()
+    const row = fake.control.insertDocument({ type: 'character', title: '도윤재', content: character('도윤재') })
+    renderApp(`/characters/${row.id}`, { client: fake.client })
+    fireEvent.click(await screen.findByRole('button', { name: /캐릭터 삭제/ }))
+    const dialog = screen.getByRole('dialog', { name: '캐릭터를 삭제할까요?' })
+    fireEvent.change(within(dialog).getByLabelText(/delete character/), { target: { value: 'delete character' } })
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: '삭제' })))
+    await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/characters'))
+    expect(rows(fake)[0].deleted_at).not.toBeNull()
   })
 
   it('수동 저장: 고친 채 나가려 하면 묻고, 저장하면 서버에 간다', async () => {
     const fake = createFakeSupabase()
     const row = fake.control.insertDocument({ type: 'character', title: '한서윤', content: character('한서윤') })
     const { router } = renderApp(`/characters/${row.id}`, { client: fake.client })
-    fireEvent.change(await screen.findByLabelText('직업'), { target: { value: '편집자' } })
+    fireEvent.click(await screen.findByRole('button', { name: /편집/ }))
+    fireEvent.change(screen.getByLabelText('직업'), { target: { value: '편집자' } })
     await act(() => router.navigate('/characters'))
     const dialog = await screen.findByRole('dialog', { name: '아직 저장하지 않았어요. 이대로 나갈까요?' })
     fireEvent.click(within(dialog).getByRole('button', { name: '취소' }))
@@ -139,7 +201,10 @@ describe('캐릭터 화면 (4-1)', () => {
     const fake = createFakeSupabase()
     const row = fake.control.insertDocument({ type: 'character', title: '한서윤', content: character('한서윤') })
     renderApp(`/characters/${row.id}`, { client: fake.client })
-    await screen.findByLabelText('이름')
+    fireEvent.click(await screen.findByRole('button', { name: /편집/ }))
+    // 이름은 머리의 큰 이름 칸, 한마디는 칸 이름 없는 한 줄
+    expect(screen.getByLabelText('이름')).toHaveClass('char-name-input')
+    expect(screen.getByLabelText('한마디')).toHaveClass('cp-saying-input')
     expect(screen.queryByRole('button', { name: '이름 지우기' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '한마디 지우기' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '테마색 지우기' })).not.toBeInTheDocument()
@@ -164,6 +229,10 @@ describe('캐릭터 화면 (4-1)', () => {
         profile: { fields: expect.arrayContaining([expect.objectContaining({ label: '키', value: '170', kind: 'text' })]) },
       }),
     )
+    // 저장하면 보기 화면 — 칸 이름 · 내용이 글로 보인다
+    expect(await screen.findByText('키')).toBeInTheDocument()
+    expect(screen.getByText('170')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /편집/ }))
     fireEvent.click(screen.getByRole('button', { name: '키 지우기' }))
     expect(screen.queryByRole('textbox', { name: '키' })).not.toBeInTheDocument()
 
@@ -208,6 +277,9 @@ describe('캐릭터 화면 (4-1)', () => {
     const row = fake.control.insertDocument({ type: 'character', title: '한서윤', content: character('한서윤') })
     renderApp(`/characters/${row.id}`, { client: fake.client })
     fireEvent.click(await screen.findByRole('tab', { name: '시나리오 기록' }))
+    // 보기 화면에서는 추가 버튼 없음
+    expect(screen.queryByRole('button', { name: /기록 추가/ })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /편집/ }))
     expect(screen.getByText(/개 시나리오를 다녀왔어요/)).toHaveTextContent('0개')
     fireEvent.click(screen.getByRole('button', { name: /기록 추가/ }))
     fireEvent.change(screen.getByLabelText('시나리오 이름'), { target: { value: '안개 낀 도서관' } })
@@ -235,6 +307,9 @@ describe('캐릭터 화면 (4-1)', () => {
       }),
     )
 
+    // 저장하면 보기 화면 — 수정 · 삭제 버튼 없음
+    await waitFor(() => expect(screen.queryByRole('button', { name: '안개 낀 도서관 삭제' })).not.toBeInTheDocument())
+    fireEvent.click(screen.getByRole('button', { name: /편집/ }))
     fireEvent.click(screen.getByRole('button', { name: '안개 낀 도서관 삭제' }))
     expect(screen.getByText(/개 시나리오를 다녀왔어요/)).toHaveTextContent('0개')
   })
@@ -244,7 +319,7 @@ describe('캐릭터 화면 (4-1)', () => {
     const row = fake.control.insertDocument({ type: 'character', title: '예전 캐릭터', content: { text: '메모' } })
     renderApp(`/documents/${row.id}`, { client: fake.client })
     await waitFor(() => expect(screen.getByTestId('location').textContent).toBe(`/characters/${row.id}`))
-    expect(await screen.findByLabelText('이름')).toHaveValue('예전 캐릭터')
+    expect(await screen.findByRole('heading', { level: 1, name: /예전 캐릭터/ })).toBeInTheDocument()
     expect(screen.getAllByRole('note').find((n) => n.classList.contains('legacy-note'))).toHaveTextContent('메모')
   })
 })

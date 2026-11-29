@@ -14,6 +14,8 @@ export const CHARACTER_VERSION = 1
 /** 새 캐릭터 · 이름이 빈 캐릭터의 문서 제목 */
 export const UNNAMED_CHARACTER = '이름 없는 캐릭터'
 export const NEW_CHARACTER_PATH = '/characters/new'
+/** 캐릭터 삭제 확인 문구 (2026-11-29: 룰 전체 삭제처럼 입력해야 지워진다) */
+export const DELETE_CHARACTER_TEXT = 'delete character'
 
 export type FieldKind = 'line' | 'text' | 'color'
 
@@ -59,7 +61,16 @@ const BUILTINS: { key: BuiltinKey; label: string; kind: FieldKind }[] = [
   { key: 'color', label: '테마색', kind: 'color' },
 ]
 
-const DEFAULT_ROWS: BuiltinKey[][] = [['name'], ['nationality', 'age', 'sex'], ['gender', 'job'], ['saying'], ['look'], ['personality'], ['color']]
+/**
+ * 새 캐릭터의 칸 순서 (2026-11-29): 한마디 → 국적 · 나이 · 성별 → 젠더 · 직업 → 외관 → 성격 → 테마색.
+ * 이름은 칸 배치에 없다 — 화면 위 경로 표시 아래의 큰 이름이 이름 칸이다.
+ */
+const DEFAULT_ROWS: BuiltinKey[][] = [['saying'], ['nationality', 'age', 'sex'], ['gender', 'job'], ['look'], ['personality'], ['color']]
+
+/** 칸 배치에 넣지 않는 칸 (이름은 머리에서 고친다) */
+const OUTSIDE_ROWS: ReadonlySet<string> = new Set(['name'])
+/** 늘 한 줄을 혼자 쓰는 칸 (옆에 다른 칸을 놓지 못함) */
+export const SOLO_FIELDS: ReadonlySet<string> = new Set(['saying'])
 
 export interface CharacterProfile {
   fields: ProfileField[]
@@ -181,11 +192,22 @@ function resolveProfile(raw: unknown, title: string): CharacterProfile {
   const rows: string[][] = []
   for (const row of Array.isArray(p.rows) ? p.rows : []) {
     if (!Array.isArray(row)) continue
-    const ids = row.filter((id): id is string => typeof id === 'string' && seen.has(id) && !placed.has(id)).slice(0, MAX_COLUMNS)
+    const ids = row
+      .filter((id): id is string => typeof id === 'string' && seen.has(id) && !placed.has(id) && !OUTSIDE_ROWS.has(id))
+      .slice(0, MAX_COLUMNS)
     ids.forEach((id) => placed.add(id))
-    if (ids.length) rows.push(ids)
+    // 한마디는 한 줄을 혼자 쓴다 — 같은 줄에 다른 칸이 있었으면 앞 · 뒤로 나눈다
+    let cur: string[] = []
+    for (const id of ids) {
+      if (SOLO_FIELDS.has(id)) {
+        if (cur.length) rows.push(cur)
+        rows.push([id])
+        cur = []
+      } else cur.push(id)
+    }
+    if (cur.length) rows.push(cur)
   }
-  for (const f of fields) if (!placed.has(f.id)) rows.push([f.id])
+  for (const f of fields) if (!placed.has(f.id) && !OUTSIDE_ROWS.has(f.id)) rows.push([f.id])
   const hexes = (v: unknown) => [
     ...new Set(
       (Array.isArray(v) ? v : []).filter((c): c is string => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)).map((c) => c.toLowerCase()),
@@ -355,6 +377,8 @@ export function moveField(profile: CharacterProfile, id: string, target: DropTar
   if (from < 0) return profile
   if (target.kind === 'cell') {
     if (target.id === id) return profile
+    // 한마디 옆에는 놓지 못하고, 한마디는 다른 칸 옆에 가지 않는다
+    if (SOLO_FIELDS.has(id) || SOLO_FIELDS.has(target.id)) return profile
     const to = profile.rows.findIndex((row) => row.includes(target.id))
     if (to < 0) return profile
     if (to !== from && profile.rows[to].length >= MAX_COLUMNS) return profile
