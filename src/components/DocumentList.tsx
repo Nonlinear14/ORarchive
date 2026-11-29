@@ -44,68 +44,71 @@ export function DocumentList({ docs, onDelete, onOpen, kindColumn, showVisibilit
           <span className="sr-only">작업</span>
         </div>
       </div>
-      {docs.map((doc) => (
-        <div className="list-row" role="row" key={doc.id}>
-          <div role="cell">
-            {onOpen ? (
-              <button type="button" className="item-title item-title-button" onClick={() => onOpen(doc)}>
-                <span className={`item-square ${squareTone[doc.type]}`} aria-hidden="true">
-                  <Icon name={typeIcon[doc.type]} />
-                </span>
-                <span className="item-name">{doc.title.trim() || '제목 없음'}</span>
-              </button>
-            ) : (
-              <Link to={documentPath(doc.type, doc.id, doc.format)} className="item-title">
-                <span className={`item-square ${squareTone[doc.type]}`} aria-hidden="true">
-                  <Icon name={typeIcon[doc.type]} />
-                </span>
-                <span className="item-name">{doc.title.trim() || '제목 없음'}</span>
-              </Link>
-            )}
-          </div>
-          <div role="cell" className="cell-kind">
-            {kindColumn ? <KindChip {...kindColumn.chip(doc)} /> : documentTypeLabels[doc.type]}
-          </div>
-          {showVisibility && (
-            <div role="cell" className="cell-visibility">
-              <span className={doc.visibility === 'private' ? 'tag' : 'tag gold'}>{visibilityLabels[doc.visibility]}</span>
+      {docs.map((doc) => {
+        // 이름 옆 아이콘은 칩과 같은 색 (2026-11-29) — 칩이 없는 목록은 종류별 무채색
+        const square = `item-square ${kindColumn ? `tone-${kindColumn.chip(doc).tone}` : squareTone[doc.type]}`
+        return (
+          <div className="list-row" role="row" key={doc.id}>
+            <div role="cell">
+              {onOpen ? (
+                <button type="button" className="item-title item-title-button" onClick={() => onOpen(doc)}>
+                  <span className={square} aria-hidden="true">
+                    <Icon name={typeIcon[doc.type]} />
+                  </span>
+                  <span className="item-name">{doc.title.trim() || '제목 없음'}</span>
+                </button>
+              ) : (
+                <Link to={documentPath(doc.type, doc.id, doc.format)} className="item-title">
+                  <span className={square} aria-hidden="true">
+                    <Icon name={typeIcon[doc.type]} />
+                  </span>
+                  <span className="item-name">{doc.title.trim() || '제목 없음'}</span>
+                </Link>
+              )}
             </div>
-          )}
-          <div role="cell" className="cell-date">
-            <time dateTime={doc.updated_at} title={new Date(doc.updated_at).toLocaleString('ko-KR')}>
-              {formatRelativeTime(doc.updated_at)}
-            </time>
-          </div>
-          <div role="cell" className="list-actions">
-            {onDelete && (
-              <button
-                type="button"
-                className="row-icon is-delete"
-                aria-label={`${doc.title || '제목 없음'} 삭제`}
-                title="삭제"
-                onClick={() => onDelete(doc)}
-              >
-                <Icon name="trash" />
-              </button>
+            <div role="cell" className="cell-kind">
+              {kindColumn ? <KindChip {...kindColumn.chip(doc)} /> : documentTypeLabels[doc.type]}
+            </div>
+            {showVisibility && (
+              <div role="cell" className="cell-visibility">
+                <span className={doc.visibility === 'private' ? 'tag' : 'tag gold'}>{visibilityLabels[doc.visibility]}</span>
+              </div>
             )}
-            {onOpen ? (
-              <button
-                type="button"
-                className="row-icon"
-                aria-label={`${doc.title || '제목 없음'} 열기`}
-                title="열기"
-                onClick={() => onOpen(doc)}
-              >
-                <Icon name="chev" />
-              </button>
-            ) : (
-              <Link to={documentPath(doc.type, doc.id, doc.format)} className="row-icon" aria-label={`${doc.title || '제목 없음'} 열기`} title="열기">
-                <Icon name="chev" />
-              </Link>
-            )}
+            <div role="cell" className="cell-date">
+              <time dateTime={doc.updated_at} title={new Date(doc.updated_at).toLocaleString('ko-KR')}>
+                {formatRelativeTime(doc.updated_at)}
+              </time>
+            </div>
+            <div role="cell" className="list-actions">
+              {onDelete && (
+                <button
+                  type="button"
+                  className="row-icon is-delete"
+                  aria-label={`${doc.title || '제목 없음'} 삭제`}
+                  title="삭제"
+                  onClick={() => onDelete(doc)}
+                >
+                  <Icon name="trash" />
+                </button>
+              )}
+              {onOpen ? (
+                <button type="button" className="row-icon" aria-label={`${doc.title || '제목 없음'} 열기`} title="열기" onClick={() => onOpen(doc)}>
+                  <Icon name="chev" />
+                </button>
+              ) : (
+                <Link
+                  to={documentPath(doc.type, doc.id, doc.format)}
+                  className="row-icon"
+                  aria-label={`${doc.title || '제목 없음'} 열기`}
+                  title="열기"
+                >
+                  <Icon name="chev" />
+                </Link>
+              )}
+            </div>
           </div>
-        </div>
-      ))}
+        )
+      })}
     </div>
   )
 }

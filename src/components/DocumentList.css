@@ -102,6 +102,19 @@
   color: var(--text-muted);
 }
 
+/* 칩과 같은 색 (2026-11-29): 바탕 · 아이콘 · 테두리 */
+.item-square.tone-green {
+  color: var(--chip-blue-text);
+  background: var(--chip-blue-bg);
+  box-shadow: inset 0 0 0 1px var(--chip-blue-line);
+}
+
+.item-square.tone-brown {
+  color: var(--chip-green-text);
+  background: var(--chip-green-bg);
+  box-shadow: inset 0 0 0 1px var(--chip-green-line);
+}
+
 .list-actions {
   display: flex;
   justify-content: flex-end;

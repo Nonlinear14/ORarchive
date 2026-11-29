@@ -413,6 +413,7 @@ describe('Roll20 로그 편집 — 편집 화면', () => {
     expect(within(table).queryByRole('columnheader', { name: '룰' })).not.toBeInTheDocument()
     expect(within(table).queryByRole('columnheader', { name: '공개 범위' })).not.toBeInTheDocument()
     expect(within(table).getByText('Roll20')).toHaveClass('kind-chip', 'tone-green')
+    expect(within(table).getAllByRole('row')[1].querySelector('.item-square')).toHaveClass('tone-green')
     expect(table).not.toHaveTextContent('크툴루의 부름 7판')
   })
 

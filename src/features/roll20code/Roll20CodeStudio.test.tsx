@@ -208,6 +208,11 @@ describe('롤꾸코드 편집', () => {
     const mine = await screen.findByRole('region', { name: '내 템플릿' })
     await waitFor(() => expect(within(mine).getByText(/핸드아웃 1개 · 롤꾸코드 1개/)).toBeInTheDocument())
     expect(within(mine).getByText('롤꾸코드', { selector: '.kind-chip' })).toHaveClass('kind-chip', 'tone-brown')
+    // 이름 옆 아이콘도 칩과 같은 색
+    fireEvent.click(screen.getByRole('radio', { name: /목록/ }))
+    const iconOf = (name: string) => within(within(mine).getByRole('table', { name: '문서 목록' })).getByText(name).parentElement!.querySelector('.item-square')
+    expect(iconOf('판정 버튼 (빨강)')).toHaveClass('tone-brown')
+    expect(iconOf('봉인된 편지')).toHaveClass('tone-green')
     expect(screen.getByRole('link', { name: /새 롤꾸코드/ })).toHaveAttribute('href', '/studio/roll20code/new')
     fireEvent.click(within(mine).getByRole('button', { name: '판정 버튼 (빨강) 열기' }))
     expect(await screen.findByRole('complementary', { name: '롤꾸 편집' })).toBeInTheDocument()
