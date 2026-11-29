@@ -1,4 +1,4 @@
-/* 목록 쪽 번호 (2026-11-29) — 지금 쪽은 다른 선택 표시처럼 강조 상자 + 굵게 */
+/* 목록 쪽 번호 (2026-11-29) — 지금 쪽은 굵게만 (상자 · 테두리 없음) */
 .pagination {
   display: flex;
   justify-content: center;
@@ -27,10 +27,9 @@
 }
 
 .pagination .page-num.active {
-  background: var(--select-bg);
   color: var(--text);
   font-weight: 700;
-  box-shadow: 0 0 0 1px var(--line);
+  cursor: default;
 }
 
 .pagination .page-step:disabled {
