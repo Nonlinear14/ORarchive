@@ -3,9 +3,7 @@ import { Link } from 'react-router'
 import { ConfirmDialog } from '../../../components/ConfirmDialog'
 import { Icon } from '../../../components/Icon'
 import { LoadingState } from '../../../components/LoadingState'
-import { Toast } from '../../../components/Toast'
 import { copyText } from '../../../lib/clipboard'
-import { useToast } from '../../../lib/useToast'
 import { buildCcfolia, readCopyDefs } from '../../sheet/ccfolia'
 import type { RuleTable } from '../../sheet/formula'
 import { RuleRegisterDialog } from '../../sheet/RuleRegisterDialog'
@@ -43,11 +41,14 @@ export function SheetTab({
   profile,
   editing,
   onChange,
+  onToast,
 }: {
   sheets: CharacterSheet[]
   profile: CharacterProfile
   editing: boolean
   onChange(sheets: CharacterSheet[]): void
+  /** 캐릭터 화면의 알림 (알림이 겹치지 않게 하나만 쓴다) */
+  onToast(message: string, tone?: 'good' | 'error'): void
 }) {
   const ruleFiles = useRuleFiles()
   const [picked, setPicked] = useState<string | null>(null)
@@ -55,7 +56,6 @@ export function SheetTab({
   const [removing, setRemoving] = useState(false)
   // 보기 화면에서 열어 본 버전 (저장하지 않음)
   const [viewing, setViewing] = useState<Record<string, string>>({})
-  const { toast, show } = useToast()
   const selected = sheets.find((s) => s.id === picked) ?? sheets[0]
 
   const add = (rule: RuleFileMeta) => {
@@ -142,11 +142,11 @@ export function SheetTab({
         onPickVersion={(id) => (editing ? onChange(setCurrentVersion(sheets, selected.id, id)) : setViewing((v) => ({ ...v, [selected.id]: id })))}
         onCopyVersion={(id) => {
           onChange(copyVersion(sheets, selected.id, id))
-          show('버전을 복사했어요. 저장하면 남아요.')
+          onToast('버전을 복사했어요. 저장하면 남아요.')
         }}
         onRenameVersion={(id, name) => onChange(renameVersion(sheets, selected.id, id, name))}
         onRemoveVersion={(id) => onChange(removeVersion(sheets, selected.id, id))}
-        onToast={show}
+        onToast={onToast}
       />
       {registering && <RuleRegisterDialog onClose={() => setRegistering(false)} onDone={(rule) => editing && add(rule)} />}
       {removing && (
@@ -168,7 +168,6 @@ export function SheetTab({
           }}
         />
       )}
-      <Toast toast={toast} />
     </div>
   )
 }
@@ -282,7 +281,7 @@ function SheetBody({
   onCopyVersion(id: string): void
   onRenameVersion(id: string, name: string): void
   onRemoveVersion(id: string): void
-  onToast(message: string, tone?: 'error'): void
+  onToast(message: string, tone?: 'good' | 'error'): void
 }) {
   const [loaded, setLoaded] = useState<{ stamp: string; value: Loaded } | null>(null)
   const [removingVersion, setRemovingVersion] = useState(false)

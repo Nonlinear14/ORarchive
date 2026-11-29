@@ -178,7 +178,9 @@ function CharacterEditor({ doc, draft, status, isNew, dirty, editing, edit, save
       <div role="tabpanel" id={`char-panel-${tab}`} aria-labelledby={`char-tab-${tab}`}>
         {tab === 'profile' &&
           (editing ? <ProfileTab profile={view.profile} onChange={(profile) => update({ profile })} /> : <ProfileView profile={view.profile} />)}
-        {tab === 'sheet' && <SheetTab sheets={view.sheets} profile={view.profile} editing={editing} onChange={(sheets) => update({ sheets })} />}
+        {tab === 'sheet' && (
+          <SheetTab sheets={view.sheets} profile={view.profile} editing={editing} onChange={(sheets) => update({ sheets })} onToast={show} />
+        )}
         {tab === 'scenario' && (
           <ScenarioTab scenarios={view.scenarios} rules={scenarioRules} readOnly={!editing} onChange={(scenarios) => update({ scenarios })} />
         )}
