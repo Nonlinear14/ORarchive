@@ -43,7 +43,7 @@ const pgError = (message: string, code = ''): PgError => ({ message, code, detai
 
 export function createFakeSupabase(options: FakeSupabaseOptions = {}) {
   let currentUser: User | null = options.user === undefined ? makeUser() : options.user
-  const tables: Record<string, Row[]> = { profiles: [], projects: [], documents: [] }
+  const tables: Record<string, Row[]> = { profiles: [], projects: [], documents: [], rule_files: [] }
   const authListeners = new Set<(event: string, session: Session | null) => void>()
   let idSeq = 0
   // 인스턴스마다 다른 id — 앱 전역 PendingStore(메모리) 기록이 테스트 사이에 섞이지 않게
@@ -125,7 +125,7 @@ export function createFakeSupabase(options: FakeSupabaseOptions = {}) {
   }
 
   function from(table: string) {
-    let op: 'select' | 'insert' | 'update' = 'select'
+    let op: 'select' | 'insert' | 'update' | 'delete' = 'select'
     let payload: Row = {}
     let columns = '*'
     let returning = false
@@ -160,10 +160,18 @@ export function createFakeSupabase(options: FakeSupabaseOptions = {}) {
                 version: 1,
                 deleted_at: null,
               }
-            : { id: `row-${++idSeq}` }
-        const row = { ...base, created_at: now(), updated_at: now(), ...payload }
+            : table === 'rule_files'
+              ? { id: `rule-${idPrefix}-${++idSeq}`, owner_id: currentUser.id }
+              : { id: `row-${++idSeq}` }
+        const row: Row = { ...base, created_at: now(), updated_at: now(), ...payload }
+        if (table === 'rule_files' && tables.rule_files.some((r) => r.owner_id === row.owner_id && r.rule_key === row.rule_key)) {
+          return { data: null, error: pgError('duplicate key value violates unique constraint "rule_files_owner_key"', '23505') }
+        }
         tables[table].push(row)
         rows = [row]
+      } else if (op === 'delete') {
+        rows = visible(table).filter(matches)
+        tables[table] = tables[table].filter((row) => !rows.includes(row))
       } else if (op === 'update') {
         rows = visible(table).filter(matches)
         rows.forEach((row) => {
@@ -208,6 +216,10 @@ export function createFakeSupabase(options: FakeSupabaseOptions = {}) {
       update(patch: Row) {
         op = 'update'
         payload = patch
+        return builder
+      },
+      delete() {
+        op = 'delete'
         return builder
       },
       eq(column: string, value: unknown) {

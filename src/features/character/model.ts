@@ -4,7 +4,8 @@ import type { DocumentContent, DocumentSummary } from '../../lib/documents'
  * 캐릭터 문서 (type: 'character', 4단계 · 2026-11-29).
  * - profile: 인적사항 — 칸(fields) + 줄 배치(rows, 한 줄에 최대 3칸) + 저널 이미지 + 테마색 팔레트
  * - scenarios: 다녀온 시나리오 기록
- * - sheets: 룰별 캐릭터 시트 (4-2 에서 채운다 — 여기서는 읽기만 하고 그대로 둔다)
+ * - sheets: 룰별 캐릭터 시트 (4-2): { id, ruleKey, rule(이름), versions: [{ id, name, values }], current }
+ *   ruleKey 가 없는 예전 항목은 보이지 않고 그대로 둔다. 값(values)은 시트 칸 키 → 값 (sheet/sheetSpec.ts)
  * - summary: 목록 · 홈 카드용 요약 (저장할 때마다 다시 만든다. 목록은 본문 대신 이것만 가져온다)
  * 저장 값에 모르는 키가 있으면 그대로 둔다 (예전 1단계 문서의 text 등).
  */
@@ -110,10 +111,33 @@ export interface CharacterSummary {
   rules: string[]
 }
 
+export interface SheetVersion {
+  id: string
+  name: string
+  /** 시트 칸 값 (사용자가 고친 칸만) — 모양은 sheetSpec.ts 의 SheetValues */
+  values: Record<string, unknown>
+}
+
+export interface CharacterSheet {
+  id: string
+  /** 룰 파일 키 (rule_files.rule_key) */
+  ruleKey: string
+  /** 룰 이름 (추가할 때의 룰 파일 이름 — 룰 파일이 없어져도 보이게) */
+  rule: string
+  versions: SheetVersion[]
+  /** 보고 있는 버전 id */
+  current: string
+}
+
+/** 4-2 에서는 버전이 하나 ("기본") — 4-3 에서 늘린다 */
+export const BASE_VERSION_NAME = '기본'
+
 export interface CharacterView {
   profile: CharacterProfile
   scenarios: ScenarioRecord[]
-  /** 4-2 전까지는 읽기만 — 룰 이름 목록만 쓴다 */
+  /** 룰 시트 (ruleKey 가 있는 것만) */
+  sheets: CharacterSheet[]
+  /** 룰 이름 목록 (예전 항목 포함, 시트 순서) */
   rules: string[]
   /** 예전(1단계) 문서의 본문 글 — 지우지 않고 보여 주기만 */
   legacyText: string
@@ -239,6 +263,43 @@ function resolveScenario(raw: unknown): ScenarioRecord | null {
   }
 }
 
+function resolveSheet(raw: unknown): CharacterSheet | null {
+  const s = obj(raw)
+  const id = str(s.id)
+  const ruleKey = str(s.ruleKey)
+  if (!id || !ruleKey) return null
+  const versions = (Array.isArray(s.versions) ? s.versions : [])
+    .map((v) => {
+      const o = obj(v)
+      return str(o.id) ? { id: str(o.id), name: str(o.name) || BASE_VERSION_NAME, values: obj(o.values) } : null
+    })
+    .filter((v): v is SheetVersion => !!v)
+  if (versions.length === 0) versions.push({ id: `${id}-v`, name: BASE_VERSION_NAME, values: {} })
+  const current = versions.some((v) => v.id === str(s.current)) ? str(s.current) : versions[0].id
+  return { id, ruleKey, rule: str(s.rule) || ruleKey, versions, current }
+}
+
+function ruleNames(rawSheets: unknown[]): string[] {
+  return [...new Set(rawSheets.map((s) => str(obj(s).rule)).filter(Boolean))]
+}
+
+/** 시트 추가 (같은 룰이 이미 있으면 그대로) */
+export function addSheet(sheets: CharacterSheet[], ruleKey: string, rule: string): CharacterSheet[] {
+  if (sheets.some((s) => s.ruleKey === ruleKey)) return sheets
+  const id = newId('sh')
+  const vid = newId('v')
+  return [...sheets, { id, ruleKey, rule, versions: [{ id: vid, name: BASE_VERSION_NAME, values: {} }], current: vid }]
+}
+
+/** 보고 있는 버전의 값 바꾸기 */
+export function setSheetValues(sheets: CharacterSheet[], sheetId: string, values: Record<string, unknown>): CharacterSheet[] {
+  return sheets.map((s) => (s.id === sheetId ? { ...s, versions: s.versions.map((v) => (v.id === s.current ? { ...v, values } : v)) } : s))
+}
+
+export function currentVersion(sheet: CharacterSheet): SheetVersion {
+  return sheet.versions.find((v) => v.id === sheet.current) ?? sheet.versions[0]
+}
+
 const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v)
 
 /** 저장 값 → 화면용 보기 (저장 값은 바꾸지 않는다) */
@@ -246,11 +307,12 @@ export function resolveCharacter(raw: unknown, title: string): CharacterView {
   const c = obj(raw)
   const legacy = !isCharacter(raw)
   const scenarios = (Array.isArray(c.scenarios) ? c.scenarios : []).map(resolveScenario).filter((s): s is ScenarioRecord => !!s)
-  const rules = (Array.isArray(c.sheets) ? c.sheets : []).map((s) => str(obj(s).rule)).filter(Boolean)
+  const rawSheets = Array.isArray(c.sheets) ? c.sheets : []
   return {
     profile: resolveProfile(c.profile, title),
     scenarios,
-    rules: [...new Set(rules)],
+    sheets: rawSheets.map(resolveSheet).filter((s): s is CharacterSheet => !!s),
+    rules: ruleNames(rawSheets),
     legacyText: legacy ? str(c.text) : '',
     legacy,
   }
@@ -282,17 +344,50 @@ export function summarize(view: Pick<CharacterView, 'profile' | 'scenarios' | 'r
 }
 
 /**
- * 보기를 저장 값으로. 예전 저장 값(raw)의 모르는 키(sheets, 예전 text 등)는 그대로 둔다.
- * summary 는 늘 다시 만든다.
+ * 시트 저장 값: 예전 항목(ruleKey 없음)은 제자리에 그대로, 있는 시트는 저장 값의 모르는 키를 살려 덮고,
+ * 새 시트는 뒤에 붙인다. 보기에서 빠진 시트는 지운다 (4-3 의 시트 지우기).
  */
-export function characterContent(raw: unknown, view: Pick<CharacterView, 'profile' | 'scenarios' | 'rules'>): DocumentContent {
+function mergeSheets(rawSheets: unknown[], sheets: CharacterSheet[]): unknown[] {
+  const byId = new Map(sheets.map((s) => [s.id, s]))
+  const used = new Set<string>()
+  const out: unknown[] = []
+  for (const r of rawSheets) {
+    const o = obj(r)
+    const id = str(o.id)
+    if (!id || !str(o.ruleKey)) {
+      out.push(r)
+      continue
+    }
+    const s = byId.get(id)
+    if (!s) continue
+    used.add(id)
+    const rawVersions = new Map((Array.isArray(o.versions) ? o.versions : []).map((v) => [str(obj(v).id), obj(v)]))
+    out.push({ ...o, ...s, versions: s.versions.map((v) => ({ ...(rawVersions.get(v.id) ?? {}), ...v })) })
+  }
+  for (const s of sheets) if (!used.has(s.id)) out.push(s)
+  return out
+}
+
+/**
+ * 보기를 저장 값으로. 예전 저장 값(raw)의 모르는 키(예전 text 등)는 그대로 둔다.
+ * sheets 를 넘기면 시트도 저장한다 (안 넘기면 저장 값 그대로). summary 는 늘 다시 만든다.
+ */
+export function characterContent(
+  raw: unknown,
+  view: Pick<CharacterView, 'profile' | 'scenarios' | 'rules'> & { sheets?: CharacterSheet[] },
+): DocumentContent {
+  const base = obj(raw)
+  const rawSheets = Array.isArray(base.sheets) ? base.sheets : []
+  const sheets = view.sheets ? mergeSheets(rawSheets, view.sheets) : null
+  const rules = sheets ? ruleNames(sheets) : view.rules
   return {
-    ...obj(raw),
+    ...base,
     format: CHARACTER_FORMAT,
     v: CHARACTER_VERSION,
     profile: view.profile,
     scenarios: view.scenarios,
-    summary: summarize(view),
+    ...(sheets ? { sheets } : {}),
+    summary: summarize({ ...view, rules }),
   } as unknown as DocumentContent
 }
 
@@ -526,4 +621,16 @@ export function sortScenarios(list: ScenarioRecord[]): ScenarioRecord[] {
     if (!a.start !== !b.start) return a.start ? 1 : -1
     return b.start.localeCompare(a.start)
   })
+}
+
+// ---------- 시트 색 ----------
+
+/**
+ * 시트 색 1~5 (룰 CSS 의 var(--sheet-1) ~ var(--sheet-5)): 인적사항에서 고른 순서대로,
+ * 고르지 않은 자리는 테마색 단계에서 (테마색 · 진한 색 · 옅은 색 · 더 진한 색 · 가장 옅은 색)
+ */
+export function sheetColors(profile: CharacterProfile): string[] {
+  const shades = themeShades(themeColor(profile))
+  const fallback = [shades[4], shades[6], shades[2], shades[7], shades[0]]
+  return fallback.map((c, i) => profile.palette[i] ?? c)
 }

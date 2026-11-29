@@ -1,0 +1,27 @@
+{
+  "format": "orarchive-rule",
+  "v": 1,
+  "key": "test-rule",
+  "name": "테스트 룰",
+  "version": 1,
+  "color": 3,
+  "tables": {
+    "rank": {
+      "match": "range",
+      "columns": ["min", "max", "rank", "bonus"],
+      "rows": [
+        ["", 9, "하", -1],
+        [10, 19, "중", 0],
+        [20, "", "상", 1]
+      ]
+    },
+    "grid": {
+      "match": "exact",
+      "columns": ["row", "불", "물", "바람"],
+      "rows": [
+        [1, "불꽃", "샘", "산들"],
+        [2, "용암", "파도", "폭풍"]
+      ]
+    }
+  }
+}

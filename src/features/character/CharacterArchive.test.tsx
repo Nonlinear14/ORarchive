@@ -269,7 +269,7 @@ describe('캐릭터 화면 (4-1)', () => {
     const row = fake.control.insertDocument({ type: 'character', title: '한서윤', content: character('한서윤') })
     renderApp(`/characters/${row.id}`, { client: fake.client })
     fireEvent.click(await screen.findByRole('tab', { name: '캐릭터 시트' }))
-    expect(screen.getByText('아직 보유한 룰이 없어요. 룰을 등록해 주세요.')).toBeInTheDocument()
+    expect(await screen.findByText('아직 보유한 룰이 없어요. 룰을 등록해 주세요.')).toBeInTheDocument()
   })
 
   it('시나리오 기록: 표 안에서 추가 · 링크(http · https 만) · 수정 · 삭제, 위에 개수', async () => {

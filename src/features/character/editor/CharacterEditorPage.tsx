@@ -32,6 +32,8 @@ import '../character.css'
 import { ProfileTab } from './ProfileTab'
 import { ProfileView } from './ProfileView'
 import { ScenarioTab } from './ScenarioTab'
+import { SheetTab } from './SheetTab'
+import { useRuleFiles } from '../../sheet/ruleStore'
 
 type Tab = 'profile' | 'sheet' | 'scenario'
 const TABS: [Tab, string][] = [
@@ -57,7 +59,7 @@ interface EditorProps {
   children?: ReactNode
 }
 
-/** 캐릭터 화면: 보기(캐릭터 삭제 · 편집) ↔ 편집(취소 · 저장). 인적사항 · 캐릭터 시트(룰 등록 전 안내) · 시나리오 기록 */
+/** 캐릭터 화면: 보기(캐릭터 삭제 · 편집) ↔ 편집(취소 · 저장). 인적사항 · 캐릭터 시트(룰별, 4-2) · 시나리오 기록 */
 function CharacterEditor({ doc, draft, status, isNew, dirty, editing, edit, save, onStartEdit, onCancel, onDelete, children }: EditorProps) {
   const view = useMemo(() => resolveCharacter(draft.content, draft.title), [draft.content, draft.title])
   const [tab, setTab] = useState<Tab>('profile')
@@ -65,10 +67,14 @@ function CharacterEditor({ doc, draft, status, isNew, dirty, editing, edit, save
   const [busy, setBusy] = useState(false)
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const update = (next: Partial<Pick<CharacterView, 'profile' | 'scenarios'>>) => {
+  const ruleFiles = useRuleFiles()
+  // 시트는 시트를 고칠 때만 저장 값에 쓴다 (저장된 값은 사용자가 고칠 때만 바꾼다)
+  const update = (next: Partial<Pick<CharacterView, 'profile' | 'scenarios' | 'sheets'>>) => {
     const merged = { ...view, ...next }
-    edit({ content: characterContent(draft.content, merged), title: characterTitle(merged.profile) })
+    edit({ content: characterContent(draft.content, { ...merged, sheets: next.sheets }), title: characterTitle(merged.profile) })
   }
+  // 시나리오 기록의 룰 고르기: 이 캐릭터의 룰 + 등록한 룰
+  const scenarioRules = [...new Set([...view.rules, ...ruleFiles.rules.map((r) => r.name)])]
   const runSave = async () => {
     if (busy) return
     setBusy(true)
@@ -172,17 +178,9 @@ function CharacterEditor({ doc, draft, status, isNew, dirty, editing, edit, save
       <div role="tabpanel" id={`char-panel-${tab}`} aria-labelledby={`char-tab-${tab}`}>
         {tab === 'profile' &&
           (editing ? <ProfileTab profile={view.profile} onChange={(profile) => update({ profile })} /> : <ProfileView profile={view.profile} />)}
-        {tab === 'sheet' && (
-          <div className="cp-sheet-empty">
-            <strong>아직 보유한 룰이 없어요. 룰을 등록해 주세요.</strong>
-            <span>룰마다 캐릭터 시트를 만들고 버전별로 기록할 수 있어요.</span>
-            <button type="button" className="btn" disabled title="룰 등록은 다음 단계에서 열려요">
-              <Icon name="plus" /> 룰 등록 (준비 중)
-            </button>
-          </div>
-        )}
+        {tab === 'sheet' && <SheetTab sheets={view.sheets} profile={view.profile} editing={editing} onChange={(sheets) => update({ sheets })} />}
         {tab === 'scenario' && (
-          <ScenarioTab scenarios={view.scenarios} rules={view.rules} readOnly={!editing} onChange={(scenarios) => update({ scenarios })} />
+          <ScenarioTab scenarios={view.scenarios} rules={scenarioRules} readOnly={!editing} onChange={(scenarios) => update({ scenarios })} />
         )}
       </div>
       {confirmCancel && (

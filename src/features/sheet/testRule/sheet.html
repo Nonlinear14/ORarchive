@@ -1,0 +1,63 @@
+<section class="sheet">
+  <h2>테스트 시트 <span class="version">v1</span></h2>
+  <table class="stats">
+    <tr>
+      <th>힘</th>
+      <td><input type="number" data-field="str" value="5" /></td>
+      <th>재주</th>
+      <td><input type="number" data-field="dex" value="5" /></td>
+      <th>마음</th>
+      <td><input type="number" data-field="mind" value="5" /></td>
+    </tr>
+    <tr>
+      <th>체력</th>
+      <td><span data-calc="(str + mind) * 2" data-key="hp"></span></td>
+      <th>등급</th>
+      <td><span data-calc="LOOKUP('rank', str + dex, 'rank')" data-key="rank"></span></td>
+      <th>보너스</th>
+      <td><span data-calc="LOOKUP('rank', str + dex, 'bonus')"></span></td>
+    </tr>
+    <tr>
+      <th>직업 점수</th>
+      <td><input type="number" data-field="job" data-calc="dex * 4" /></td>
+      <th>남은 점수</th>
+      <td><span data-calc="job - SUM(skills.points)" data-key="left"></span></td>
+      <th>부상</th>
+      <td><input type="checkbox" data-field="hurt" /></td>
+    </tr>
+  </table>
+  <p class="warn" data-show="hurt">부상 중: 체력 판정 -1</p>
+  <h3>기능</h3>
+  <table class="list">
+    <thead>
+      <tr>
+        <th>이름</th>
+        <th>점수</th>
+        <th>합</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody data-repeat="skills" data-min="2">
+      <tr data-row>
+        <td><input data-field="name" placeholder="기능 이름" /></td>
+        <td><input type="number" data-field="points" /></td>
+        <td><span data-calc="@points + 10" data-key="total"></span></td>
+        <td><button data-remove-row>×</button></td>
+      </tr>
+    </tbody>
+  </table>
+  <button data-add-row="skills">+ 기능 추가</button>
+  <p>기능 수 <b data-calc="COUNT(skills)"></b> · 이름 <span data-calc="JOIN(skills.name, ' / ')"></span></p>
+  <h3>마법표</h3>
+  <p>
+    줄 <input type="number" data-field="grow" value="1" /> 원소
+    <select data-field="elem">
+      <option value="불">불</option>
+      <option value="물">물</option>
+      <option value="바람">바람</option>
+    </select>
+    → <b data-calc="INDEX('grid', grow, elem)"></b>
+  </p>
+  <label>메모 <textarea data-field="memo"></textarea></label>
+  <p class="summary" data-calc="'등급 ' & rank & ' · 체력 ' & hp"></p>
+</section>

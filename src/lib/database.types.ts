@@ -1,5 +1,5 @@
 /**
- * supabase/migrations/0001_init.sql 과 1:1로 맞춘 수동 타입.
+ * supabase/migrations/0001_init.sql · 0002 · 0003(rule_files) 과 1:1로 맞춘 수동 타입.
  * (supabase gen types 형식을 따른다. 스키마를 바꾸면 이 파일도 함께 고친다.)
  * text + CHECK 제약 컬럼은 리터럴 유니온으로 좁혀 두었다.
  */
@@ -105,6 +105,43 @@ export type Database = {
             referencedColumns: ['id']
           },
         ]
+      }
+      rule_files: {
+        Row: {
+          id: string
+          owner_id: string
+          rule_key: string
+          name: string
+          file_version: number
+          color: number
+          manifest: { [key: string]: Json | undefined }
+          template: string
+          styles: string
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          owner_id?: string
+          rule_key: string
+          name: string
+          file_version: number
+          color: number
+          manifest: { [key: string]: Json | undefined }
+          template: string
+          styles: string
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          name?: string
+          file_version?: number
+          color?: number
+          manifest?: { [key: string]: Json | undefined }
+          template?: string
+          styles?: string
+        }
+        Relationships: []
       }
     }
     Views: { [_ in never]: never }

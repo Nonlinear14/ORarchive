@@ -26,13 +26,14 @@ const Roll20CodeStartPage = lazy(() => import('./features/roll20code/pages/Roll2
 const Roll20CodeEditorPage = lazy(() => import('./features/roll20code/editor/Roll20CodeEditorPage'))
 const CharacterArchivePage = lazy(() => import('./features/character/pages/CharacterArchivePage'))
 const CharacterEditorPage = lazy(() => import('./features/character/editor/CharacterEditorPage'))
+const RulesPage = lazy(() => import('./features/sheet/pages/RulesPage'))
 
 function Lazy({ children }: { children: ReactNode }) {
   return <Suspense fallback={<LoadingState label="화면을 불러오는 중…" />}>{children}</Suspense>
 }
 
 /** 실제 화면이 있는 경로 (나머지 내비 경로는 '준비 중' 자리표시) */
-const implemented = new Set(['/', '/settings', '/characters', '/templates', '/studio/handout', '/studio/roll20code', '/logs', '/studio/log/roll20', '/studio/log/ccfolia'])
+const implemented = new Set(['/', '/settings', '/settings/rules', '/characters', '/templates', '/studio/handout', '/studio/roll20code', '/logs', '/studio/log/roll20', '/studio/log/ccfolia'])
 
 export function App() {
   return (
@@ -44,6 +45,7 @@ export function App() {
           <Route element={<RequireAuth />}>
             <Route index element={<HomePage />} />
             <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/settings/rules" element={<Lazy><RulesPage /></Lazy>} />
             <Route path="/documents/:id" element={<DocumentPage />} />
             <Route path="/templates" element={<Lazy><HandoutArchivePage /></Lazy>} />
             <Route path="/studio/handout" element={<Lazy><TemplateEditorPage /></Lazy>} />

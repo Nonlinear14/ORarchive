@@ -1,0 +1,208 @@
+import { TextReader, Uint8ArrayWriter, ZipWriter, configure } from '@zip.js/zip.js'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, describe, expect, it } from 'vitest'
+import { createFakeSupabase } from '../../test/fakeSupabase'
+import { renderApp } from '../../test/renderApp'
+import { characterContent, newCharacterContent, resolveCharacter, setFieldValue } from '../character/model'
+import { buildRulePackage } from './ruleFile'
+import manifest from './testRule/rule.json?raw'
+import html from './testRule/sheet.html?raw'
+
+configure({ useWebWorkers: false })
+
+afterEach(() => {
+  cleanup()
+  localStorage.clear()
+})
+
+type Fake = ReturnType<typeof createFakeSupabase>
+type DocRow = { id: string; content: Record<string, unknown> }
+
+/** 룰 파일 하나를 이미 등록한 계정 */
+function withRule(fake: Fake, overrides: Record<string, unknown> = {}) {
+  const pkg = buildRulePackage({ manifest, html, css: '.sheet { color: #222 }', images: {} })
+  fake.control.tables.rule_files.push({
+    id: 'rule-1',
+    owner_id: 'user-1',
+    rule_key: pkg.manifest.key,
+    name: pkg.manifest.name,
+    file_version: 1,
+    color: 3,
+    manifest: pkg.manifest,
+    template: pkg.template,
+    styles: pkg.styles,
+    created_at: '2026-11-29T00:00:00.000Z',
+    updated_at: '2026-11-29T00:00:00.000Z',
+    ...overrides,
+  })
+}
+
+function character(name: string, extra: Record<string, unknown> = {}) {
+  const v = resolveCharacter(newCharacterContent(), '')
+  return characterContent(extra, { profile: setFieldValue(v.profile, 'name', name), scenarios: [], rules: [] })
+}
+
+/** 시트(Shadow DOM) 안의 요소 */
+function sheetRoot(): ShadowRoot {
+  const host = document.querySelector('.sheet-frame')
+  if (!host?.shadowRoot) throw new Error('시트가 없어요')
+  return host.shadowRoot
+}
+const q = <T extends Element>(sel: string) => sheetRoot().querySelector<T>(sel)!
+
+async function openSheetTab(fake: Fake, content = character('한서윤')) {
+  const row = fake.control.insertDocument({ type: 'character', title: '한서윤', content })
+  renderApp(`/characters/${row.id}`, { client: fake.client })
+  fireEvent.click(await screen.findByRole('tab', { name: '캐릭터 시트' }))
+  return row
+}
+
+describe('캐릭터 시트 (4-2)', () => {
+  it('편집 화면에서 룰을 추가하고, 칸을 고치면 계산이 따라오고, 저장하면 시트 값이 남는다', async () => {
+    const fake = createFakeSupabase()
+    withRule(fake)
+    const row = await openSheetTab(fake)
+    // 보기 화면: 시트가 없으면 편집에서 추가하라는 안내
+    expect(await screen.findByText('아직 만든 캐릭터 시트가 없어요.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /편집/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /룰 추가/ }))
+    fireEvent.click(screen.getByRole('menuitem', { name: '테스트 룰' }))
+    await waitFor(() => expect(document.querySelector('.sheet-frame')?.shadowRoot?.querySelector('[data-field="str"]')).toBeTruthy())
+    expect(screen.getByRole('tab', { name: '테스트 룰' })).toHaveAttribute('aria-selected', 'true')
+
+    // 시작값 5 · 5 · 5 → 체력 20, 직업 점수(재주×4) 20
+    expect(q('[data-key="hp"]').textContent).toBe('20')
+    expect(q<HTMLInputElement>('[data-field="job"]').value).toBe('20')
+    fireEvent.input(q('[data-field="str"]'), { target: { value: '12' } })
+    await waitFor(() => expect(q('[data-key="hp"]').textContent).toBe('34'))
+    expect(q('[data-key="rank"]').textContent).toBe('중')
+
+    // 고칠 수 있는 계산 칸: 직접 넣으면 그 값, 비우면 다시 계산한 값
+    fireEvent.input(q('[data-field="job"]'), { target: { value: '70' } })
+    await waitFor(() => expect(q('[data-key="left"]').textContent).toBe('70'))
+    fireEvent.input(q('[data-field="job"]'), { target: { value: '' } })
+    await waitFor(() => expect(q('[data-key="left"]').textContent).toBe('20'))
+
+    // 목록: 최소 2줄, 줄 추가 · 줄 안 계산 · 바깥 합계
+    expect(sheetRoot().querySelectorAll('[data-row-index]')).toHaveLength(2)
+    fireEvent.click(q('[data-add-row="skills"]'))
+    await waitFor(() => expect(sheetRoot().querySelectorAll('[data-row-index]')).toHaveLength(3))
+    fireEvent.input(sheetRoot().querySelectorAll('[data-field="points"]')[2], { target: { value: '15' } })
+    await waitFor(() => expect(q('[data-key="left"]').textContent).toBe('5'))
+    expect(sheetRoot().querySelectorAll('[data-key="total"]')[2].textContent).toBe('25')
+
+    // 체크 → data-show
+    expect(q<HTMLElement>('[data-show]').hidden).toBe(true)
+    fireEvent.click(q('[data-field="hurt"]'))
+    await waitFor(() => expect(q<HTMLElement>('[data-show]').hidden).toBe(false))
+
+    fireEvent.click(screen.getByRole('button', { name: /^저장/ }))
+    await waitFor(() => {
+      const saved = (fake.control.tables.documents as DocRow[]).find((d) => d.id === row.id)!.content
+      const sheets = saved.sheets as { ruleKey: string; rule: string; versions: { name: string; values: Record<string, unknown> }[] }[]
+      expect(sheets).toHaveLength(1)
+      expect(sheets[0]).toMatchObject({ ruleKey: 'test-rule', rule: '테스트 룰' })
+      expect(sheets[0].versions[0].name).toBe('기본')
+      expect(sheets[0].versions[0].values).toMatchObject({ str: '12', hurt: true })
+      expect(sheets[0].versions[0].values).not.toHaveProperty('job')
+      expect((sheets[0].versions[0].values.skills as unknown[]).length).toBe(3)
+      expect((saved.summary as { rules: string[] }).rules).toEqual(['테스트 룰'])
+    })
+    // 보기 화면: 입력 칸은 읽기 전용, 줄 추가 버튼은 숨김
+    await waitFor(() => expect(sheetRoot().host.getAttribute('data-mode')).toBe('view'))
+    expect(q<HTMLInputElement>('[data-field="str"]').readOnly).toBe(true)
+    expect(q<HTMLInputElement>('[data-field="hurt"]').disabled).toBe(true)
+  })
+
+  it('보기 화면에서는 고쳐도 값이 바뀌지 않는다 · 인적사항을 고쳐도 시트 저장 값은 그대로', async () => {
+    const fake = createFakeSupabase()
+    withRule(fake)
+    const legacy = { rule: '예전 룰' }
+    const sheet = {
+      id: 'sh-1',
+      ruleKey: 'test-rule',
+      rule: '테스트 룰',
+      versions: [{ id: 'v-1', name: '기본', values: { str: '8' }, note: '모르는 키' }],
+      current: 'v-1',
+      extra: 1,
+    }
+    const row = await openSheetTab(fake, character('한서윤', { sheets: [legacy, sheet] }))
+    await waitFor(() => expect(q<HTMLInputElement>('[data-field="str"]').value).toBe('8'))
+    fireEvent.input(q('[data-field="str"]'), { target: { value: '99' } })
+    expect(q('[data-key="hp"]').textContent).toBe('26')
+
+    fireEvent.click(screen.getByRole('button', { name: /편집/ }))
+    fireEvent.change(screen.getByLabelText('이름'), { target: { value: '한서윤2' } })
+    fireEvent.click(screen.getByRole('button', { name: /^저장/ }))
+    await waitFor(() => {
+      const saved = (fake.control.tables.documents as DocRow[]).find((d) => d.id === row.id)!.content
+      expect(saved.sheets).toEqual([legacy, sheet])
+    })
+  })
+
+  it('룰 파일이 계정에 없으면 값은 그대로 두고 다시 등록하라고 알린다', async () => {
+    const fake = createFakeSupabase()
+    const sheet = { id: 'sh-1', ruleKey: 'gone', rule: '사라진 룰', versions: [{ id: 'v', name: '기본', values: { a: '1' } }], current: 'v' }
+    await openSheetTab(fake, character('한서윤', { sheets: [sheet] }))
+    expect(await screen.findByText('‘사라진 룰’ 룰 파일이 없어요. 다시 등록하면 보여요.')).toBeInTheDocument()
+    expect(screen.getByText('이 캐릭터에 적어 둔 시트 값은 그대로 남아 있어요.')).toBeInTheDocument()
+  })
+})
+
+describe('내 룰 (설정)', () => {
+  it('목록 · 칩 색 바꾸기 · 지우기 (캐릭터 값은 그대로)', async () => {
+    const fake = createFakeSupabase()
+    withRule(fake)
+    renderApp('/settings/rules', { client: fake.client })
+    const table = await screen.findByRole('table', { name: '내 룰' })
+    expect(within(table).getByText('테스트 룰')).toHaveClass('rule-tone-3')
+    fireEvent.click(within(table).getByRole('button', { name: /색 바꾸기/ }))
+    fireEvent.click(screen.getByRole('radio', { name: '보라' }))
+    await waitFor(() => expect(within(table).getByText('테스트 룰')).toHaveClass('rule-tone-7'))
+    expect(fake.control.tables.rule_files[0].color).toBe(7)
+
+    fireEvent.click(within(table).getByRole('button', { name: '테스트 룰 룰 파일 지우기' }))
+    const dialog = screen.getByRole('dialog', { name: '룰 파일을 지울까요?' })
+    fireEvent.click(within(dialog).getByRole('button', { name: '지우기' }))
+    expect(await screen.findByText('아직 등록한 룰이 없어요.')).toBeInTheDocument()
+    expect(fake.control.tables.rule_files).toHaveLength(0)
+  })
+
+  it('룰 등록: 암호 ZIP → 확인 → 등록, 같은 룰은 바꿔서 등록', async () => {
+    const fake = createFakeSupabase()
+    renderApp('/settings/rules', { client: fake.client })
+    expect(await screen.findByText('아직 등록한 룰이 없어요.')).toBeInTheDocument()
+
+    const writer = new ZipWriter(new Uint8ArrayWriter(), { password: 'book', encryptionStrength: 3 })
+    await writer.add('rule.json', new TextReader(manifest))
+    await writer.add('sheet.html', new TextReader(html))
+    const zip = new File([await writer.close()], 'test-rule.zip', { type: 'application/zip' })
+
+    const register = async (password: string) => {
+      fireEvent.click(screen.getAllByRole('button', { name: /룰 등록/ })[0])
+      const dialog = screen.getByRole('dialog', { name: '룰 등록' })
+      fireEvent.change(within(dialog).getByLabelText('룰 파일'), { target: { files: [zip] } })
+      fireEvent.change(within(dialog).getByLabelText('암호'), { target: { value: password } })
+      fireEvent.click(within(dialog).getByRole('button', { name: '파일 읽기' }))
+      return dialog
+    }
+
+    let dialog = await register('nope')
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('암호가 맞지 않아요.')
+    fireEvent.change(within(dialog).getByLabelText('암호'), { target: { value: 'book' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: '파일 읽기' }))
+    expect(await within(dialog).findByText('칸 10 · 계산 10 · 목록 1')).toBeInTheDocument()
+    expect(within(dialog).getByRole('radio', { name: '노랑' })).toHaveAttribute('aria-checked', 'true')
+    fireEvent.click(within(dialog).getByRole('button', { name: '등록' }))
+    await waitFor(() => expect(fake.control.tables.rule_files).toHaveLength(1))
+    expect(fake.control.tables.rule_files[0]).toMatchObject({ rule_key: 'test-rule', name: '테스트 룰', color: 3 })
+    expect(String(fake.control.tables.rule_files[0].template)).toContain('data-field="str"')
+    expect(await screen.findByRole('table', { name: '내 룰' })).toBeInTheDocument()
+
+    dialog = await register('book')
+    expect(await within(dialog).findByText(/이미 등록한/)).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: '바꿔서 등록' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '룰 등록' })).not.toBeInTheDocument())
+    expect(fake.control.tables.rule_files).toHaveLength(1)
+  })
+})

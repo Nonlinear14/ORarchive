@@ -2,7 +2,8 @@ import { Link } from 'react-router'
 import { Icon } from '../../components/Icon'
 import { documentPath, type DocumentSummary } from '../../lib/documents'
 import { formatRelativeTime } from '../../lib/format'
-import { characterSummaryOf, ruleTone, type CharacterSummary } from './model'
+import { toneFor, useRuleFiles } from '../sheet/ruleStore'
+import { characterSummaryOf, type CharacterSummary } from './model'
 import './character.css'
 
 /** 저널 그림 (없으면 테마색 바탕에 이름 첫 글자) */
@@ -15,13 +16,14 @@ export function CharacterAvatar({ summary, className = '' }: { summary: Pick<Cha
   )
 }
 
-/** 룰 칩: 2개까지, 넘으면 +n (2026-11-29) */
+/** 룰 칩: 2개까지, 넘으면 +n (2026-11-29). 색은 등록한 룰 파일의 색, 없으면 이름으로 */
 export function RuleChips({ rules }: { rules: string[] }) {
+  const { rules: files } = useRuleFiles()
   if (rules.length === 0) return <span className="char-muted">—</span>
   return (
     <span className="rule-chips">
       {rules.slice(0, 2).map((rule) => (
-        <span key={rule} className={`kind-chip rule-tone-${ruleTone(rule)}`}>
+        <span key={rule} className={`kind-chip rule-tone-${toneFor(rule, files)}`}>
           {rule}
         </span>
       ))}
