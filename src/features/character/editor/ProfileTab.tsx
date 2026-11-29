@@ -4,7 +4,7 @@ import { ColorField } from '../../handout/studio/DesignPanel'
 import '../../handout/studio/HandoutStudio.css'
 import { imageFileToSquares } from '../../log/roll20/editor/avatarImage'
 import { CharacterAvatar } from '../CharacterCard'
-import { accentStyle, labelKey, useLabelWidth } from './profileLayout'
+import { accentStyle, cellGroup, labelKey, useLabelWidth } from './profileLayout'
 import {
   addCustomColor,
   addField,
@@ -296,7 +296,7 @@ export function ProfileTab({ profile, onChange }: { profile: CharacterProfile; o
                 className={`cp-row${rowHint === 'before' ? ' drop-before' : rowHint === 'after' ? ' drop-after' : ''}`}
                 style={{ gridTemplateColumns: `repeat(${row.length}, minmax(0, 1fr))` }}
               >
-                {row.map((fid) => {
+                {row.map((fid, i) => {
                   const field = byId.get(fid)
                   if (!field) return null
                   const cellHint = hint && hint.target.kind === 'cell' && hint.target.id === fid ? hint.target.side : null
@@ -344,7 +344,7 @@ export function ProfileTab({ profile, onChange }: { profile: CharacterProfile; o
                           />
                         </div>
                       ) : (
-                        <div className="cp-cell is-edit">
+                        <div className="cp-cell is-edit" data-group={cellGroup(row, i)}>
                           <span
                             className="cp-grip"
                             draggable
