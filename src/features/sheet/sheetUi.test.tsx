@@ -91,6 +91,9 @@ describe('캐릭터 시트 (4-2)', () => {
     await waitFor(() => expect(q('[data-key="left"]').textContent).toBe('5'))
     expect(sheetRoot().querySelectorAll('[data-key="total"]')[2].textContent).toBe('25')
 
+    // 편집 화면에서는 빈 메모 칸도 보인다
+    expect(q<HTMLElement>('.memo').hidden).toBe(false)
+
     // 체크 → data-show
     expect(q<HTMLElement>('[data-show]').hidden).toBe(true)
     fireEvent.click(q('[data-field="hurt"]'))
@@ -112,6 +115,9 @@ describe('캐릭터 시트 (4-2)', () => {
     await waitFor(() => expect(sheetRoot().host.getAttribute('data-mode')).toBe('view'))
     expect(q<HTMLInputElement>('[data-field="str"]').readOnly).toBe(true)
     expect(q<HTMLInputElement>('[data-field="hurt"]').disabled).toBe(true)
+    // 보기 화면: 빈 칸 숨기기 (data-hide-empty) · 빈 목록 줄 숨기기
+    expect(q<HTMLElement>('.memo').hidden).toBe(true)
+    expect([...sheetRoot().querySelectorAll<HTMLElement>('[data-row-index]')].map((r) => r.hidden)).toEqual([true, true, false])
   })
 
   it('보기 화면에서는 고쳐도 값이 바뀌지 않는다 · 인적사항을 고쳐도 시트 저장 값은 그대로', async () => {
@@ -122,7 +128,7 @@ describe('캐릭터 시트 (4-2)', () => {
       id: 'sh-1',
       ruleKey: 'test-rule',
       rule: '테스트 룰',
-      versions: [{ id: 'v-1', name: '기본', values: { str: '8' }, note: '모르는 키' }],
+      versions: [{ id: 'v-1', name: '기본', values: { str: '8', memo: '비밀 메모' }, note: '모르는 키' }],
       current: 'v-1',
       extra: 1,
     }
@@ -130,6 +136,7 @@ describe('캐릭터 시트 (4-2)', () => {
     await waitFor(() => expect(q<HTMLInputElement>('[data-field="str"]').value).toBe('8'))
     fireEvent.input(q('[data-field="str"]'), { target: { value: '99' } })
     expect(q('[data-key="hp"]').textContent).toBe('26')
+    expect(q<HTMLElement>('.memo').hidden).toBe(false)
 
     fireEvent.click(screen.getByRole('button', { name: /편집/ }))
     fireEvent.change(screen.getByLabelText('이름'), { target: { value: '한서윤2' } })

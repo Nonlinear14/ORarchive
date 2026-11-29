@@ -29,6 +29,8 @@ const BASE_CSS = `
   border-color: transparent !important; background: transparent !important; box-shadow: none !important; resize: none; color: inherit; opacity: 1;
 }
 :host([data-mode="view"]) select { appearance: none; -webkit-appearance: none; }
+:host([data-mode="view"]) ::placeholder { color: transparent !important; }
+:host([data-mode="view"]) textarea { overflow: hidden; }
 :host([data-mode="view"]) [data-add-row], :host([data-mode="view"]) [data-remove-row] { display: none !important; }
 :host([data-mode="edit"]) [data-calc][data-field] { cursor: text; }
 [data-calc-error] { color: #c62828 !important; }
@@ -164,6 +166,38 @@ function fillSheet({ root, body, rows: rowSlots, host, spec, values, results, ed
       }
     })
   }
+
+  // 보기 화면: 목록에서 칸이 모두 빈 줄은 숨긴다 (최소 줄 수로 보이던 빈 줄 등)
+  for (const slot of rowSlots.values()) {
+    for (const rowEl of slot.box.children) if (rowEl instanceof HTMLElement) rowEl.hidden = !editing && isEmptyBox(rowEl)
+  }
+
+  // 보기 화면: 여러 줄 칸은 글 길이만큼만 (빈 자리가 길게 남지 않게)
+  for (const ta of body.querySelectorAll('textarea')) {
+    if (editing) ta.style.removeProperty('height')
+    else {
+      ta.style.height = '0px'
+      ta.style.height = `${ta.scrollHeight + 2}px`
+    }
+  }
+
+  // data-hide-empty: 보기 화면에서 안의 입력 칸이 모두 비면 숨긴다 (data-show 로 숨긴 것은 그대로)
+  for (const el of body.querySelectorAll<HTMLElement>('[data-hide-empty]')) {
+    const empty = !editing && isEmptyBox(el)
+    if (el.hasAttribute('data-show-id')) {
+      if (empty) el.hidden = true
+    } else el.hidden = empty
+  }
+}
+
+/** 안(자신 포함)의 글 · 숫자 칸이 모두 비고 체크 상자가 모두 꺼져 있는가 (고르기 칸 · 계산 칸은 보지 않음) */
+function isEmptyBox(el: Element): boolean {
+  const fields = [...(el.matches('[data-field]') ? [el] : []), ...el.querySelectorAll('[data-field]')]
+  return fields.every((f) => {
+    if (f instanceof HTMLInputElement) return f.type === 'checkbox' ? !f.checked : f.value.trim() === ''
+    if (f instanceof HTMLTextAreaElement) return f.value.trim() === ''
+    return true
+  })
 }
 
 export function SheetFrame({ template, styles, tables, values, editing, colors, onChange, label }: SheetFrameProps) {

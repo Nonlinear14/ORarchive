@@ -252,16 +252,18 @@ function SheetBody({
   const tables = (manifest.tables ?? {}) as Record<string, RuleTable>
   return (
     <div className="sheet-body">
-      <SheetFrame
-        template={current.file.template}
-        styles={current.file.styles}
-        tables={tables}
-        values={currentVersion(sheet).values as SheetValues}
-        editing={editing}
-        colors={colors}
-        onChange={onValues}
-        label={`${current.file.name} 시트`}
-      />
+      <div className="sheet-scroll">
+        <SheetFrame
+          template={current.file.template}
+          styles={current.file.styles}
+          tables={tables}
+          values={currentVersion(sheet).values as SheetValues}
+          editing={editing}
+          colors={colors}
+          onChange={onValues}
+          label={`${current.file.name} 시트`}
+        />
+      </div>
       <div className="sheet-foot">
         {current.file.name} · 룰 파일 버전 {current.file.version}
         {editing && ' · 계산 칸 중 고칠 수 있는 칸은 눌러서 바꾸고, 비우면 다시 계산한 값으로 돌아가요.'}

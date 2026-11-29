@@ -317,6 +317,20 @@
   overflow: hidden;
 }
 
+/* 시트 안 스크롤 (PC): 시트가 길어도 탭 · 룰 추가 줄은 그 자리에, 시트 안에서만 위아래로 (2026-11-30) */
+.sheet-scroll {
+  max-height: max(420px, calc(100vh - 300px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+@media (max-width: 750px) {
+  .sheet-scroll {
+    max-height: none;
+    overflow-y: visible;
+  }
+}
+
 .sheet-foot {
   font-size: 11px;
   color: var(--text-muted);
