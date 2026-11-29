@@ -1,8 +1,11 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { ConfirmDialog } from '../../../components/ConfirmDialog'
 import { DocumentList, KindChip } from '../../../components/DocumentList'
 import { ListFilter } from '../../../components/ListFilter'
+import { Pagination } from '../../../components/Pagination'
+import { usePage } from '../../../lib/usePage'
+import { scrollListTop } from '../../../lib/scrollListTop'
 import { ListSearch } from '../../../components/ListSearch'
 import { matchesTitle } from '../../../lib/listSearch'
 import { Icon } from '../../../components/Icon'
@@ -91,6 +94,9 @@ export default function HandoutArchivePage() {
   const [kind, setKind] = useState<TemplateKind>('all')
   const shown = templates.filter((doc) => (kind === 'all' || doc.type === kind) && matchesTitle(doc.title, query))
   const filtering = query.trim() !== '' || kind !== 'all'
+  // 12개씩 쪽 나누기 (2026-11-29, 미리보기 · 목록 보기 모두) — 검색 · 선택을 바꾸면 1쪽으로
+  const { page, total, setPage, visible } = usePage(shown)
+  const listTop = useRef<HTMLDivElement>(null)
   useSeedSampleHandout(status === 'ready', handouts.length, reload)
   // 고르면 바로 그 템플릿(원본)의 편집기 (2026-11-28 — 미리보기 창 없음, 사본은 편집기의 "사본으로 저장")
   const open = (doc: DocumentSummary) => navigate(documentPath(doc.type, doc.id))
@@ -158,12 +164,22 @@ export default function HandoutArchivePage() {
             </div>
           ) : (
             <>
-              <div className="list-tools">
-                <ListSearch label="템플릿 목록 검색" value={query} onChange={setQuery} />
+              <div className="list-tools" ref={listTop}>
+                <ListSearch
+                  label="템플릿 목록 검색"
+                  value={query}
+                  onChange={(q) => {
+                    setQuery(q)
+                    setPage(1)
+                  }}
+                />
                 <ListFilter<TemplateKind>
                   label="유형"
                   value={kind}
-                  onChange={setKind}
+                  onChange={(v) => {
+                    setKind(v)
+                    setPage(1)
+                  }}
                   options={[
                     ['all', '전체'],
                     ['handout', '핸드아웃'],
@@ -177,18 +193,26 @@ export default function HandoutArchivePage() {
                 </div>
               ) : view === 'grid' ? (
                 <div className="handout-grid">
-                  {shown.map((doc) => (
+                  {visible.map((doc) => (
                     <HandoutCard key={doc.id} doc={doc} onOpen={open} onDelete={setDeleting} />
                   ))}
                 </div>
               ) : (
                 <DocumentList
-                  docs={shown}
+                  docs={visible}
                   onOpen={open}
                   onDelete={setDeleting}
                   kindColumn={{ label: '유형', chip: (doc) => (doc.type === 'roll20code' ? templateKindChips.roll20code : templateKindChips.handout) }}
                 />
               )}
+              <Pagination
+                page={page}
+                total={total}
+                onChange={(n) => {
+                  setPage(n)
+                  scrollListTop(listTop.current)
+                }}
+              />
             </>
           ))}
       </section>

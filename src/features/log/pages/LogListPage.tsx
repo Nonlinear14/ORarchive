@@ -1,7 +1,10 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { ConfirmDialog } from '../../../components/ConfirmDialog'
 import { DocumentList } from '../../../components/DocumentList'
 import { ListFilter } from '../../../components/ListFilter'
+import { Pagination } from '../../../components/Pagination'
+import { usePage } from '../../../lib/usePage'
+import { scrollListTop } from '../../../lib/scrollListTop'
 import { ListSearch } from '../../../components/ListSearch'
 import { matchesTitle } from '../../../lib/listSearch'
 import { Icon } from '../../../components/Icon'
@@ -27,6 +30,9 @@ export default function LogListPage() {
   const [platform, setPlatform] = useState<Platform>('all')
   const shown = logs.filter((doc) => (platform === 'all' || logPlatformChip(doc).label === platform) && matchesTitle(doc.title, query))
   const filtering = query.trim() !== '' || platform !== 'all'
+  // 12개씩 쪽 나누기 (2026-11-29) — 검색 · 선택을 바꾸면 1쪽으로
+  const { page, total, setPage, visible } = usePage(shown)
+  const listTop = useRef<HTMLDivElement>(null)
 
   return (
     <>
@@ -74,12 +80,22 @@ export default function LogListPage() {
             </div>
           ) : (
             <>
-              <div className="list-tools">
-                <ListSearch label="로그 목록 검색" value={query} onChange={setQuery} />
+              <div className="list-tools" ref={listTop}>
+                <ListSearch
+                  label="로그 목록 검색"
+                  value={query}
+                  onChange={(q) => {
+                    setQuery(q)
+                    setPage(1)
+                  }}
+                />
                 <ListFilter<Platform>
                   label="플랫폼"
                   value={platform}
-                  onChange={setPlatform}
+                  onChange={(v) => {
+                    setPlatform(v)
+                    setPage(1)
+                  }}
                   options={[
                     ['all', '전체'],
                     ['Roll20', 'Roll20'],
@@ -92,8 +108,16 @@ export default function LogListPage() {
                   {query.trim() ? '이름이 맞는 로그가 없어요. 다른 검색어로 찾아보세요.' : '이 플랫폼의 로그가 아직 없어요.'}
                 </div>
               ) : (
-                <DocumentList docs={shown} onDelete={setDeleting} showVisibility={false} kindColumn={{ label: '플랫폼', chip: logPlatformChip }} />
+                <DocumentList docs={visible} onDelete={setDeleting} showVisibility={false} kindColumn={{ label: '플랫폼', chip: logPlatformChip }} />
               )}
+              <Pagination
+                page={page}
+                total={total}
+                onChange={(n) => {
+                  setPage(n)
+                  scrollListTop(listTop.current)
+                }}
+              />
             </>
           ))}
       </section>

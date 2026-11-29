@@ -1,0 +1,51 @@
+/* 목록 쪽 번호 (2026-11-29) — 지금 쪽은 다른 선택 표시처럼 강조 상자 + 굵게 */
+.pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 20px;
+}
+
+.pagination button {
+  min-width: 32px;
+  height: 32px;
+  padding: 0 8px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.pagination button:not(:disabled):not(.active):hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.pagination .page-num.active {
+  background: var(--select-bg);
+  color: var(--text);
+  font-weight: 700;
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.pagination .page-step:disabled {
+  opacity: 0.35;
+}
+
+.pagination .page-step:first-child .ico {
+  transform: scaleX(-1);
+}
+
+.page-gap {
+  min-width: 24px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 10px;
+  letter-spacing: 1px;
+  user-select: none;
+}
