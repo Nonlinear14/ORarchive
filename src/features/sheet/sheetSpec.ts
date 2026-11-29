@@ -153,31 +153,63 @@ export function validateSpec(spec: SheetSpec, tables: Record<string, RuleTable>)
     for (const c of r.calcs) if (c.key && !c.override) dup(own, c.key, `${r.key} 목록: `)
     lists.set(r.key, own)
   }
-  const check = (c: CalcSpec, own: Set<string> | null) => {
-    if (!c.ast) {
-      problems.push(`식 "${c.src}": ${c.error}`)
-      return
-    }
-    const { refs, paths, tables: tableNodes } = formulaRefs(c.ast)
-    for (const r of refs) {
-      if (r.local) {
-        if (!own) problems.push(`식 "${c.src}": @${r.name} 는 목록 줄 안에서만 써요`)
-        else if (!own.has(r.name)) problems.push(`식 "${c.src}": 줄에 없는 칸 @${r.name}`)
-      } else if (!globals.has(r.name) && !lists.has(r.name) && !(r.name in tables)) problems.push(`식 "${c.src}": 모르는 이름 ${r.name}`)
-    }
-    for (const p of paths) {
-      const own2 = lists.get(p.list)
-      if (!own2) problems.push(`식 "${c.src}": 모르는 목록 ${p.list}`)
-      else if (p.field && !own2.has(p.field)) problems.push(`식 "${c.src}": ${p.list} 목록에 없는 칸 ${p.field}`)
-    }
-    for (const t of tableNodes) {
-      const name = t.t === 'str' ? t.v : t.t === 'ref' ? t.name : ''
-      if (!(name in tables)) problems.push(`식 "${c.src}": 모르는 표 ${name || '(이름 없음)'}`)
-    }
-  }
+  const scope: SpecScope = { globals, lists, tables }
+  const check = (c: CalcSpec, own: Set<string> | null) => problems.push(...checkNode(c.ast, c.src, c.error, scope, own))
   spec.calcs.forEach((c) => check(c, null))
   spec.repeats.forEach((r) => r.calcs.forEach((c) => check(c, lists.get(r.key) ?? new Set())))
   return problems
+}
+
+/** 식이 쓸 수 있는 이름들 */
+export interface SpecScope {
+  globals: Set<string>
+  lists: Map<string, Set<string>>
+  tables: Record<string, RuleTable>
+}
+
+export function specScope(spec: SheetSpec, tables: Record<string, RuleTable>): SpecScope {
+  const globals = new Set<string>()
+  for (const f of spec.fields) globals.add(f.key)
+  for (const c of spec.calcs) if (c.key) globals.add(c.key)
+  const lists = new Map<string, Set<string>>()
+  for (const r of spec.repeats) lists.set(r.key, new Set([...r.fields.map((f) => f.key), ...r.calcs.flatMap((c) => (c.key ? [c.key] : []))]))
+  return { globals, lists, tables }
+}
+
+function checkNode(ast: Node | null, src: string, error: string | undefined, scope: SpecScope, own: Set<string> | null): string[] {
+  const problems: string[] = []
+  if (!ast) return [`식 "${src}": ${error ?? '식을 읽지 못했어요'}`]
+  const { globals, lists, tables } = scope
+  const { refs, paths, tables: tableNodes } = formulaRefs(ast)
+  for (const r of refs) {
+    if (r.local) {
+      if (!own) problems.push(`식 "${src}": @${r.name} 는 목록 줄 안에서만 써요`)
+      else if (!own.has(r.name)) problems.push(`식 "${src}": 줄에 없는 칸 @${r.name}`)
+    } else if (!globals.has(r.name) && !lists.has(r.name) && !(r.name in tables)) problems.push(`식 "${src}": 모르는 이름 ${r.name}`)
+  }
+  for (const p of paths) {
+    const own2 = lists.get(p.list)
+    if (!own2) problems.push(`식 "${src}": 모르는 목록 ${p.list}`)
+    else if (p.field && !own2.has(p.field)) problems.push(`식 "${src}": ${p.list} 목록에 없는 칸 ${p.field}`)
+  }
+  for (const t of tableNodes) {
+    const name = t.t === 'str' ? t.v : t.t === 'ref' ? t.name : ''
+    if (!(name in tables)) problems.push(`식 "${src}": 모르는 표 ${name || '(이름 없음)'}`)
+  }
+  return problems
+}
+
+/** 식 하나 검사 (list 를 주면 그 목록 줄 안의 식 — @칸 을 쓸 수 있다) */
+export function checkExpression(src: string, scope: SpecScope, list?: string): string[] {
+  let ast: Node | null = null
+  let error: string | undefined
+  try {
+    ast = parseFormula(src)
+  } catch (e) {
+    error = e instanceof FormulaError ? e.message : '식을 읽지 못했어요'
+  }
+  if (list !== undefined && !scope.lists.has(list)) return [`모르는 목록 ${list}`]
+  return checkNode(ast, src, error, scope, list !== undefined ? (scope.lists.get(list) ?? null) : null)
 }
 
 // ---------- 계산 ----------
@@ -187,6 +219,10 @@ export type CalcResult = { ok: true; value: Value } | { ok: false; error: string
 export interface SheetResults {
   global: Record<string, CalcResult>
   rows: Record<string, Record<string, CalcResult>[]>
+  /** 계산이 끝난 시트에서 식 하나를 계산 (row 를 주면 그 목록 줄 안에서) */
+  evaluate(ast: Node, row?: { list: string; index: number }): Value
+  /** 목록의 줄 수 */
+  rowCount(list: string): number
 }
 
 const MAX_ROUNDS = 30
@@ -316,5 +352,13 @@ export function computeSheet(spec: SheetSpec, values: SheetValues, tables: Recor
       else global[id] = stuck
     }
   }
-  return { global, rows: rowRes }
+  return {
+    global,
+    rows: rowRes,
+    evaluate(ast, row) {
+      const rep = row ? spec.repeats.find((r) => r.key === row.list) : undefined
+      return evaluate(ast, baseEnv(rep && row ? (name) => rowValue(rep, row.index, name) : undefined))
+    },
+    rowCount: (list) => rowsBy[list]?.length ?? 0,
+  }
 }

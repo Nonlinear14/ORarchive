@@ -58,7 +58,7 @@ describe('룰 파일 (암호 ZIP)', () => {
     const bad = await makeZip({ ...ruleFiles, 'sheet.html': '<span data-calc="nope + 1"></span>' })
     const err = await readRulePackage(bad, '').catch((e: RuleFileError) => e)
     expect(err).toBeInstanceOf(RuleFileError)
-    expect((err as RuleFileError).problems).toEqual(['식 "nope + 1": 모르는 이름 nope'])
+    expect((err as RuleFileError).problems).toContain('식 "nope + 1": 모르는 이름 nope')
     expect(() => buildRulePackage({ manifest: '{"format":"x"}', html, css: '', images: {} })).toThrow('rule.json 에 문제가 있어요.')
   })
 })

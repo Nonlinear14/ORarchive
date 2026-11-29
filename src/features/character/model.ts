@@ -296,6 +296,45 @@ export function setSheetValues(sheets: CharacterSheet[], sheetId: string, values
   return sheets.map((s) => (s.id === sheetId ? { ...s, versions: s.versions.map((v) => (v.id === s.current ? { ...v, values } : v)) } : s))
 }
 
+/** 버전 복사 (새 버전 = 복사, 이름 "버전 이름 (사본)") — 원본 바로 뒤에 넣고 그 버전을 연다 */
+export function copyVersion(sheets: CharacterSheet[], sheetId: string, versionId: string, name?: string): CharacterSheet[] {
+  return sheets.map((s) => {
+    if (s.id !== sheetId) return s
+    const i = s.versions.findIndex((v) => v.id === versionId)
+    if (i < 0) return s
+    const src = s.versions[i]
+    const copy: SheetVersion = { id: newId('v'), name: name ?? `${src.name} (사본)`, values: structuredClone(src.values) }
+    return { ...s, versions: [...s.versions.slice(0, i + 1), copy, ...s.versions.slice(i + 1)], current: copy.id }
+  })
+}
+
+export function renameVersion(sheets: CharacterSheet[], sheetId: string, versionId: string, name: string): CharacterSheet[] {
+  return sheets.map((s) => (s.id === sheetId ? { ...s, versions: s.versions.map((v) => (v.id === versionId ? { ...v, name } : v)) } : s))
+}
+
+/** 버전 지우기 (하나뿐이면 그대로). 보고 있던 버전이면 바로 앞(없으면 뒤) 버전을 연다 */
+export function removeVersion(sheets: CharacterSheet[], sheetId: string, versionId: string): CharacterSheet[] {
+  return sheets.map((s) => {
+    if (s.id !== sheetId || s.versions.length <= 1) return s
+    const i = s.versions.findIndex((v) => v.id === versionId)
+    if (i < 0) return s
+    const versions = s.versions.filter((v) => v.id !== versionId)
+    const current = s.current === versionId ? versions[Math.max(0, i - 1)].id : s.current
+    return { ...s, versions, current }
+  })
+}
+
+export function setCurrentVersion(sheets: CharacterSheet[], sheetId: string, versionId: string): CharacterSheet[] {
+  return sheets.map((s) => (s.id === sheetId && s.versions.some((v) => v.id === versionId) ? { ...s, current: versionId } : s))
+}
+
+/** 시트(그 룰의 모든 버전) 지우기 — 확인 문구 */
+export const DELETE_SHEET_TEXT = 'delete sheet'
+
+export function removeSheet(sheets: CharacterSheet[], sheetId: string): CharacterSheet[] {
+  return sheets.filter((s) => s.id !== sheetId)
+}
+
 export function currentVersion(sheet: CharacterSheet): SheetVersion {
   return sheet.versions.find((v) => v.id === sheet.current) ?? sheet.versions[0]
 }

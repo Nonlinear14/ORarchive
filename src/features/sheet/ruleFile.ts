@@ -2,7 +2,8 @@
  * 룰 파일 (4-2, 2026-11-29): 운영자가 만든 (암호) ZIP.
  *
  *   rule.json   { "format": "orarchive-rule", "v": 1, "key": "coc7", "name": "…", "version": 1, "color": 6,
- *                 "tables": { "이름": { "match": "exact"|"range", "columns": [...], "rows": [[...]] } }, "copy": … }
+ *                 "tables": { "이름": { "match": "exact"|"range", "columns": [...], "rows": [[...]] } },
+ *                 "copy": [코코포리아 복사 버튼 — ccfolia.ts] }
  *   sheet.html  시트 틀 (sheetSpec.ts 의 data- 약속)
  *   sheet.css   (선택) 시트 꾸밈 — Shadow DOM 안에서만 쓰인다
  *   images/…    (선택) png · jpg · webp · gif
@@ -11,9 +12,10 @@
  * ZIP 이 한 폴더 안에 들어 있어도 읽는다.
  */
 import type { FileEntry } from '@zip.js/zip.js'
+import { readCopyDefs, validateCopyDefs, type CopyDef } from './ccfolia'
 import type { RuleTable, Scalar } from './formula'
 import { sanitizeCss, sanitizeTemplate, type ImageMap } from './sanitize'
-import { analyzeTemplate, KEY_RE, validateSpec } from './sheetSpec'
+import { analyzeTemplate, KEY_RE, specScope, validateSpec } from './sheetSpec'
 
 export const RULE_FORMAT = 'orarchive-rule'
 export const MAX_ZIP_BYTES = 1024 * 1024
@@ -32,7 +34,9 @@ export interface RuleManifest {
   /** 기본 칩 색 1~8 (없으면 이름으로) */
   color?: number
   tables: Record<string, RuleTable>
-  /** 4-3 코코포리아 복사 등 — 지금은 그대로 보관 */
+  /** 코코포리아 복사 버튼 (4-3, ccfolia.ts) */
+  copy: CopyDef[]
+  /** 그 밖의 키는 그대로 보관 */
   [extra: string]: unknown
 }
 
@@ -99,8 +103,9 @@ export function readManifest(text: string): RuleManifest {
   if (!version) problems.push('version 은 1 이상의 정수여야 해요')
   const color = typeof m.color === 'number' && Number.isInteger(m.color) && m.color >= 1 && m.color <= 8 ? m.color : undefined
   const tables = readTables(m.tables, problems)
+  const copy = readCopyDefs(m.copy, problems)
   if (problems.length) throw new RuleFileError('rule.json 에 문제가 있어요.', problems)
-  return { ...m, format: RULE_FORMAT, v: 1, key, name, version, ...(color ? { color } : {}), tables }
+  return { ...m, format: RULE_FORMAT, v: 1, key, name, version, ...(color ? { color } : {}), tables, copy }
 }
 
 /** 이미 풀린 파일들(경로 → 글자 · data URI)을 검사 · 정리 */
@@ -110,7 +115,7 @@ export function buildRulePackage(files: { manifest: string; html: string; css: s
   const template = sanitizeTemplate(files.html, files.images)
   const styles = sanitizeCss(files.css, files.images)
   const spec = analyzeTemplate(template)
-  const problems = validateSpec(spec, manifest.tables)
+  const problems = [...validateSpec(spec, manifest.tables), ...validateCopyDefs(manifest.copy, specScope(spec, manifest.tables))]
   if (problems.length) throw new RuleFileError('시트 틀에 문제가 있어요.', problems)
   const calcs = spec.calcs.filter((c) => !c.show).length + spec.repeats.reduce((n, r) => n + r.calcs.filter((c) => !c.show).length, 0)
   return {

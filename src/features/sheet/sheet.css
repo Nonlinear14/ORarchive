@@ -338,3 +338,39 @@
   border-top: 1px solid var(--line);
   background: var(--surface);
 }
+
+/* 버전 · 코코포리아 복사 줄 (4-3) */
+.sheet-versions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.sheet-version-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.sheet-version-pick select {
+  width: auto;
+  min-width: 150px;
+  max-width: 260px;
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+
+.sheet-version-name {
+  width: 180px;
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+
+.sheet-versions-gap {
+  flex: 1;
+}

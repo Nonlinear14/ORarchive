@@ -23,5 +23,41 @@
         [2, "용암", "파도", "폭풍"]
       ]
     }
-  }
+  },
+  "copy": [
+    {
+      "label": "코코포리아 말 복사",
+      "initiative": "dex",
+      "status": [
+        {
+          "label": "체력",
+          "value": "hp",
+          "max": "hp"
+        },
+        {
+          "label": "남은 점수",
+          "value": "left"
+        }
+      ],
+      "params": [
+        {
+          "label": "등급",
+          "value": "rank"
+        }
+      ],
+      "commands": [
+        "능력 판정",
+        "CC<={str * 5} 힘 {{체력}}",
+        {
+          "text": "부상 중",
+          "if": "hurt"
+        },
+        {
+          "each": "skills",
+          "text": "CC<={@total} {@name}",
+          "if": "@name != ''"
+        }
+      ]
+    }
+  ]
 }

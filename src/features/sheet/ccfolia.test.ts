@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest'
+import { buildCcfolia, readCopyDefs, validateCopyDefs } from './ccfolia'
+import { buildRulePackage } from './ruleFile'
+import { analyzeTemplate, computeSheet, specScope, type SheetValues } from './sheetSpec'
+import manifest from './testRule/rule.json?raw'
+import html from './testRule/sheet.html?raw'
+
+const pkg = buildRulePackage({ manifest, html, css: '', images: {} })
+const spec = analyzeTemplate(pkg.template)
+
+describe('코코포리아 복사 (4-3)', () => {
+  it('rule.json 의 copy 로 코코포리아 말 JSON 을 만든다 (조건 · 목록 줄마다 · {식})', () => {
+    const values: SheetValues = {
+      str: '12',
+      dex: '9',
+      hurt: true,
+      skills: [
+        { _id: 'a', name: '검술', points: '20' },
+        { _id: 'b', name: '', points: '5' },
+        { _id: 'c', name: '요리', points: '' },
+      ],
+    }
+    const results = computeSheet(spec, values, pkg.manifest.tables)
+    const out = buildCcfolia(pkg.manifest.copy[0], results, { name: '한서윤', color: '#6b7fa8' })
+    expect(out).toEqual({
+      kind: 'character',
+      data: {
+        name: '한서윤',
+        memo: '',
+        initiative: 9,
+        status: [
+          { label: '체력', value: 34, max: 34 },
+          { label: '남은 점수', value: 11, max: 11 },
+        ],
+        params: [{ label: '등급', value: '상' }],
+        commands: '능력 판정\nCC<=60 힘 {체력}\n부상 중\nCC<=30 검술\nCC<=10 요리',
+        color: '#6b7fa8',
+        secret: false,
+        invisible: false,
+        hideStatus: false,
+      },
+    })
+    // 조건이 거짓이면 그 줄은 빠진다
+    const calm = buildCcfolia(pkg.manifest.copy[0], computeSheet(spec, {}, pkg.manifest.tables), { name: 'x', color: '#000000' })
+    expect(calm.data.commands).toBe('능력 판정\nCC<=25 힘 {체력}')
+  })
+
+  it('검사: 모르는 이름 · 목록 · @칸 을 바깥에서', () => {
+    const problems: string[] = []
+    const defs = readCopyDefs([{ label: 'a', status: [{ label: 'x', value: 'nope' }], commands: [{ each: 'none', text: 'x' }, '{@name}'] }], problems)
+    expect(problems).toEqual([])
+    const out = validateCopyDefs(defs, specScope(spec, pkg.manifest.tables))
+    expect(out.join('\n')).toMatch(/모르는 이름 nope/)
+    expect(out.join('\n')).toMatch(/모르는 목록 none/)
+    expect(out.join('\n')).toMatch(/@name 는 목록 줄 안에서만/)
+    expect(() => buildRulePackage({ manifest: manifest.replace('"dex"', '"zzz"'), html, css: '', images: {} })).toThrow('시트 틀에 문제가 있어요.')
+  })
+})

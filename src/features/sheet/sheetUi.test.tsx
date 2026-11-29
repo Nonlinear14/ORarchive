@@ -1,6 +1,6 @@
 import { TextReader, Uint8ArrayWriter, ZipWriter, configure } from '@zip.js/zip.js'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createFakeSupabase } from '../../test/fakeSupabase'
 import { renderApp } from '../../test/renderApp'
 import { characterContent, newCharacterContent, resolveCharacter, setFieldValue } from '../character/model'
@@ -13,6 +13,8 @@ configure({ useWebWorkers: false })
 afterEach(() => {
   cleanup()
   localStorage.clear()
+  vi.unstubAllGlobals()
+  Reflect.deleteProperty(navigator, 'clipboard')
 })
 
 type Fake = ReturnType<typeof createFakeSupabase>
@@ -211,5 +213,111 @@ describe('내 룰 (설정)', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: '바꿔서 등록' }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: '룰 등록' })).not.toBeInTheDocument())
     expect(fake.control.tables.rule_files).toHaveLength(1)
+  })
+})
+
+describe('버전 · 시트 지우기 · 코코포리아 복사 (4-3)', () => {
+  const sheet = (versions: { id: string; name: string; values: Record<string, unknown> }[], current = versions[0].id) => ({
+    id: 'sh-1',
+    ruleKey: 'test-rule',
+    rule: '테스트 룰',
+    versions,
+    current,
+  })
+  const saved = (fake: Fake, id: string) => (fake.control.tables.documents as DocRow[]).find((d) => d.id === id)!.content
+
+  it('버전 복사 → "(사본)" 으로 바로 열고, 이름 바꾸기 · 지우기 · 저장', async () => {
+    const fake = createFakeSupabase()
+    withRule(fake)
+    const row = await openSheetTab(fake, character('한서윤', { sheets: [sheet([{ id: 'v1', name: '기본', values: { str: '8' } }])] }))
+    fireEvent.click(screen.getByRole('button', { name: /편집/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /버전 복사/ }))
+    const pick = screen.getByRole('combobox', { name: '버전' }) as HTMLSelectElement
+    expect([...pick.options].map((o) => o.text)).toEqual(['기본', '기본 (사본)'])
+    expect(pick.selectedOptions[0].text).toBe('기본 (사본)')
+    // 사본에서 고친 값은 원본에 닿지 않는다
+    await waitFor(() => expect(q<HTMLInputElement>('[data-field="str"]').value).toBe('8'))
+    fireEvent.input(q('[data-field="str"]'), { target: { value: '15' } })
+    fireEvent.change(screen.getByLabelText('버전 이름'), { target: { value: '2회차 이후' } })
+    fireEvent.click(screen.getByRole('button', { name: /^저장/ }))
+    await waitFor(() => {
+      const s = (saved(fake, row.id).sheets as { versions: { name: string; values: Record<string, unknown> }[]; current: string }[])[0]
+      expect(s.versions.map((v) => [v.name, v.values.str])).toEqual([
+        ['기본', '8'],
+        ['2회차 이후', '15'],
+      ])
+    })
+
+    // 보기 화면에서 다른 버전을 열어 봐도 저장 값은 그대로
+    await waitFor(() => expect(screen.getByRole('button', { name: /편집/ })).toBeInTheDocument())
+    const before = JSON.stringify(saved(fake, row.id).sheets)
+    fireEvent.change(screen.getByRole('combobox', { name: '버전' }), { target: { value: 'v1' } })
+    await waitFor(() => expect(q<HTMLInputElement>('[data-field="str"]').value).toBe('8'))
+    expect(screen.queryByRole('button', { name: /^저장/ })).not.toBeInTheDocument()
+    expect(JSON.stringify(saved(fake, row.id).sheets)).toBe(before)
+
+    // 편집: 버전 지우기 (확인 창)
+    fireEvent.click(screen.getByRole('button', { name: /편집/ }))
+    fireEvent.click(await screen.findByRole('button', { name: '버전 지우기' }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: '버전을 지울까요?' })).getByRole('button', { name: '버전 지우기' }))
+    await waitFor(() => expect([...(screen.getByRole('combobox', { name: '버전' }) as HTMLSelectElement).options]).toHaveLength(1))
+    expect(screen.getByRole('button', { name: '버전 지우기' })).toBeDisabled()
+  })
+
+  it('시트 지우기는 delete sheet 를 입력해야 하고, 저장하면 그 시트만 빠진다', async () => {
+    const fake = createFakeSupabase()
+    withRule(fake)
+    const legacy = { rule: '예전 룰' }
+    const row = await openSheetTab(fake, character('한서윤', { sheets: [legacy, sheet([{ id: 'v1', name: '기본', values: {} }])] }))
+    fireEvent.click(screen.getByRole('button', { name: /편집/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /시트 지우기/ }))
+    const dialog = screen.getByRole('dialog', { name: '시트를 지울까요?' })
+    const confirm = within(dialog).getByRole('button', { name: '시트 지우기' })
+    expect(confirm).toBeDisabled()
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'delete sheet' } })
+    fireEvent.click(confirm)
+    expect(await screen.findByText('이 캐릭터에 시트를 만들 룰을 골라 주세요.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^저장/ }))
+    await waitFor(() => expect(saved(fake, row.id).sheets).toEqual([legacy]))
+  })
+
+  it('코코포리아 복사: 보는 버전의 값으로 JSON 을 클립보드에', async () => {
+    const fake = createFakeSupabase()
+    withRule(fake)
+    await openSheetTab(
+      fake,
+      character('한서윤', {
+        sheets: [
+          sheet(
+            [
+              { id: 'v1', name: '기본', values: { str: '8' } },
+              { id: 'v2', name: '성장', values: { str: '12', skills: [{ _id: 'a', name: '검술', points: '20' }] } },
+            ],
+            'v2',
+          ),
+        ],
+      }),
+    )
+    const written: Record<string, Blob>[] = []
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { write: vi.fn((items: { parts: Record<string, Blob> }[]) => (written.push(items[0].parts), Promise.resolve())) },
+      configurable: true,
+    })
+    vi.stubGlobal(
+      'ClipboardItem',
+      class {
+        readonly parts: Record<string, Blob>
+        constructor(parts: Record<string, Blob>) {
+          this.parts = parts
+        }
+      },
+    )
+    fireEvent.click(await screen.findByRole('button', { name: /코코포리아 말 복사/ }))
+    expect(await screen.findByText(/코코포리아 방에서/)).toBeInTheDocument()
+    const json = JSON.parse(await written[0]['text/plain'].text())
+    expect(json.kind).toBe('character')
+    expect(json.data.name).toBe('한서윤')
+    expect(json.data.commands).toBe('능력 판정\nCC<=60 힘 {체력}\nCC<=30 검술')
+    expect(json.data).not.toHaveProperty('iconUrl')
   })
 })
