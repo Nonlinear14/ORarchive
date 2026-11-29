@@ -334,7 +334,8 @@
 .cp-saying,
 .cp-saying-input {
   font-family: 'AppleMyungjo', 'Apple Myungjo', 'Batang', '바탕', 'Noto Serif KR', 'Nanum Myeongjo', serif;
-  font-size: 17px;
+  font-size: 20px;
+  font-weight: 700;
   line-height: 1.6;
   color: var(--text);
 }
@@ -342,8 +343,8 @@
 .cp-saying {
   margin: 0;
   padding: 12px 18px;
-  border-left: 4px solid var(--text-muted);
-  background: var(--surface-2);
+  border-left: 4px solid var(--cp-accent, var(--text-muted));
+  background: var(--cp-quote, var(--surface-2));
   border-radius: 0 var(--radius) var(--radius) 0;
   white-space: pre-wrap;
 }
@@ -367,14 +368,114 @@
   min-width: 0;
   padding: 10px 16px;
   border: 1px solid var(--line-strong);
-  border-left: 4px solid var(--text-muted);
-  background: var(--surface-2);
+  border-left: 4px solid var(--cp-accent, var(--text-muted));
+  background: var(--cp-quote, var(--surface-2));
   border-radius: 0 var(--radius) var(--radius) 0;
 }
 
 .cp-saying-input:focus {
   outline: none;
   border-color: var(--point);
+}
+
+/* 항목명 | 내용 (2026-11-29): 항목명 15px 굵게 테마색 · 구분선 테마색 · 내용 15px 옅은 회색, 보기 · 편집 같음.
+   --label-w 는 패널 안 가장 긴 항목명 폭 (profileLayout.ts) — 모든 줄의 | 위치가 맞는다 */
+.cp-profile {
+  --cp-accent: var(--cp-accent-l);
+  --cp-quote: var(--cp-quote-l);
+}
+
+:root[data-theme='dark'] .cp-profile {
+  --cp-accent: var(--cp-accent-d);
+  --cp-quote: var(--cp-quote-d);
+}
+
+.cp-cell {
+  display: grid;
+  grid-template-columns: var(--label-w, max-content) auto minmax(0, 1fr);
+  column-gap: 10px;
+  align-items: start;
+  font-size: 15px;
+  line-height: 1.6;
+  min-width: 0;
+}
+
+.cp-cell.is-edit {
+  grid-template-columns: auto var(--label-w, max-content) auto minmax(0, 1fr) 24px;
+  column-gap: 8px;
+}
+
+.cp-lab {
+  position: relative;
+  min-width: 0;
+}
+
+.cp-lab-measure {
+  position: absolute;
+  left: 0;
+  top: 0;
+  visibility: hidden;
+  white-space: nowrap;
+  pointer-events: none;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.cp-lab-measure::before {
+  content: attr(data-label);
+}
+
+.cp-lab-text {
+  display: block;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--cp-accent);
+  white-space: nowrap;
+}
+
+.cp-sep {
+  color: var(--cp-accent);
+  font-weight: 400;
+}
+
+.cv-value {
+  color: var(--text-muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* 편집 화면: 입력 칸 글자도 15px · 옅은 회색, 항목명 · 구분선은 입력 칸 글자 줄에 맞춘다 */
+.cp-cell.is-edit .cp-lab-text,
+.cp-cell.is-edit .cp-sep,
+.cp-cell.is-edit .cp-grip {
+  padding-top: 8px;
+}
+
+.cp-profile .cp-val .field-input {
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--text-muted);
+  padding: 7px 10px;
+}
+
+.cp-profile .cp-name-input {
+  width: 100%;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.6;
+  color: var(--cp-accent);
+  padding: 6px 7px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius);
+  background: transparent;
+}
+
+.cp-remove-gap {
+  width: 22px;
+}
+
+.cp-cell .cp-remove {
+  margin-top: 8px;
 }
 
 /* 보기 화면 */

@@ -4,6 +4,7 @@ import { ColorField } from '../../handout/studio/DesignPanel'
 import '../../handout/studio/HandoutStudio.css'
 import { imageFileToSquares } from '../../log/roll20/editor/avatarImage'
 import { CharacterAvatar } from '../CharacterCard'
+import { accentStyle, labelKey, useLabelWidth } from './profileLayout'
 import {
   addCustomColor,
   addField,
@@ -266,6 +267,9 @@ export function ProfileTab({ profile, onChange }: { profile: CharacterProfile; o
   const [hint, setHint] = useState<Hint>(null)
   const [focusId, setFocusId] = useState<string | null>(null)
   const byId = new Map(profile.fields.map((f) => [f.id, f]))
+  const panelRef = useRef<HTMLDivElement>(null)
+  // 칸 이름 입력란의 안쪽 여백 · 테두리만큼 더한다
+  useLabelWidth(panelRef, labelKey(profile), 16)
 
   function drop() {
     if (dragId && hint) onChange(moveField(profile, dragId, hint.target))
@@ -276,7 +280,7 @@ export function ProfileTab({ profile, onChange }: { profile: CharacterProfile; o
   return (
     <div className="cp-layout">
       <JournalBox profile={profile} onChange={onChange} />
-      <div className="cp-panel">
+      <div className="cp-panel cp-profile" ref={panelRef} style={accentStyle(profile)}>
         <div
           className="cp-rows"
           onDragEnd={() => {
@@ -340,25 +344,26 @@ export function ProfileTab({ profile, onChange }: { profile: CharacterProfile; o
                           />
                         </div>
                       ) : (
-                        <>
-                          <div className="cp-field-head">
-                            <span
-                              className="cp-grip"
-                              draggable
-                              role="button"
-                              tabIndex={-1}
-                              aria-label={`${field.label || '칸'} 옮기기 (끌기)`}
-                              title="끌어서 옮기기 (한 줄에 3칸까지)"
-                              onDragStart={(e) => {
-                                e.dataTransfer.effectAllowed = 'move'
-                                e.dataTransfer.setData('text/plain', fid)
-                                setDragId(fid)
-                              }}
-                            >
-                              ⠿
-                            </span>
+                        <div className="cp-cell is-edit">
+                          <span
+                            className="cp-grip"
+                            draggable
+                            role="button"
+                            tabIndex={-1}
+                            aria-label={`${field.label || '칸'} 옮기기 (끌기)`}
+                            title="끌어서 옮기기 (한 줄에 3칸까지)"
+                            onDragStart={(e) => {
+                              e.dataTransfer.effectAllowed = 'move'
+                              e.dataTransfer.setData('text/plain', fid)
+                              setDragId(fid)
+                            }}
+                          >
+                            ⠿
+                          </span>
+                          <div className="cp-lab">
+                            <span className="cp-lab-measure" aria-hidden="true" data-label={field.label || '칸 이름'} />
                             {!labelEditable(field) ? (
-                              <label className="field-label" htmlFor={`pf-${fid}`}>
+                              <label className="cp-lab-text" htmlFor={`pf-${fid}`}>
                                 {field.label}
                               </label>
                             ) : (
@@ -376,24 +381,31 @@ export function ProfileTab({ profile, onChange }: { profile: CharacterProfile; o
                                 onChange={(e) => onChange(setFieldLabel(profile, fid, e.target.value))}
                               />
                             )}
-                            {!locked && (
-                              <button
-                                type="button"
-                                className="cp-remove"
-                                aria-label={`${field.label || '칸'} 지우기`}
-                                title="칸 지우기"
-                                onClick={() => onChange(removeField(profile, fid))}
-                              >
-                                <Icon name="trash" />
-                              </button>
+                          </div>
+                          <span className="cp-sep" aria-hidden="true">
+                            |
+                          </span>
+                          <div className="cp-val">
+                            {field.kind === 'color' ? (
+                              <ThemeField profile={profile} onChange={onChange} />
+                            ) : (
+                              <FieldInput field={field} onValue={(v) => onChange(setFieldValue(profile, fid, v))} />
                             )}
                           </div>
-                          {field.kind === 'color' ? (
-                            <ThemeField profile={profile} onChange={onChange} />
+                          {locked ? (
+                            <span className="cp-remove-gap" aria-hidden="true" />
                           ) : (
-                            <FieldInput field={field} onValue={(v) => onChange(setFieldValue(profile, fid, v))} />
+                            <button
+                              type="button"
+                              className="cp-remove"
+                              aria-label={`${field.label || '칸'} 지우기`}
+                              title="칸 지우기"
+                              onClick={() => onChange(removeField(profile, fid))}
+                            >
+                              <Icon name="trash" />
+                            </button>
                           )}
-                        </>
+                        </div>
                       )}
                     </div>
                   )

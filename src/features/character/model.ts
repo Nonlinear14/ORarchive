@@ -427,6 +427,46 @@ export function themeShades(color: string): string[] {
     )
 }
 
+function luminance(hex: string): number {
+  const [r, g, b] = hexToRgb(hex).map((v) => {
+    const c = v / 255
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+export function contrastRatio(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
+  return (hi + 0.05) / (lo + 0.05)
+}
+
+/** 바탕 위에서 잘 보이도록 (대비 4.5 이상이 될 때까지) 어둡게 · 밝게 고친 색. 저장된 테마색은 바꾸지 않는다 */
+export function readableOn(color: string, bg: string, min = 4.5): string {
+  if (contrastRatio(color, bg) >= min) return color
+  const toward = luminance(bg) > 0.5 ? [0, 0, 0] : [255, 255, 255]
+  const base = hexToRgb(color)
+  for (let t = 0.05; t <= 1; t += 0.05) {
+    const c = rgbToHex(mix(base, toward, t))
+    if (contrastRatio(c, bg) >= min) return c
+  }
+  return rgbToHex(toward)
+}
+
+/**
+ * 인적사항의 테마색 꾸밈 (2026-11-29): 항목명 · 구분선 · 한마디 왼쪽 선(바탕에 맞춰 대비 보정),
+ * 한마디 바탕(라이트는 9단계 중 가장 밝은 색, 다크는 가장 어두운 색)
+ */
+export function profileAccent(profile: CharacterProfile) {
+  const color = themeColor(profile)
+  const shades = themeShades(color)
+  return {
+    light: readableOn(color, '#ffffff'),
+    dark: readableOn(color, '#232323'),
+    quoteLight: shades[0],
+    quoteDark: shades[8],
+  }
+}
+
 /** 색 직접 추가 (최대 6개, 같은 색은 한 번만) */
 export function addCustomColor(profile: CharacterProfile, hex: string): CharacterProfile {
   const color = hex.toLowerCase()

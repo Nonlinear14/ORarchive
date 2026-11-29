@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   addField,
+  contrastRatio,
+  profileAccent,
+  themeColor,
   characterContent,
   characterTitle,
   fieldValue,
@@ -134,6 +137,20 @@ describe('캐릭터 문서', () => {
     expect(new Set(tones).size).toBe(6)
     expect(ruleTone('알 수 없는 룰')).toBeGreaterThanOrEqual(1)
     expect(ruleTone('알 수 없는 룰')).toBeLessThanOrEqual(8)
+  })
+
+  it('테마색 꾸밈: 항목명 · 구분선은 바탕과 대비 4.5 이상(라이트 · 다크 따로), 한마디 바탕은 9단계 양끝', () => {
+    const pale = setFieldValue(base().profile, 'color', '#f6e199')
+    const a = profileAccent(pale)
+    expect(contrastRatio(a.light, '#ffffff')).toBeGreaterThanOrEqual(4.5)
+    expect(a.dark).toBe('#f6e199')
+    expect(a.quoteLight).toBe(themeShades('#f6e199')[0])
+    expect(a.quoteDark).toBe(themeShades('#f6e199')[8])
+    const deep = profileAccent(setFieldValue(base().profile, 'color', '#1a1a5a'))
+    expect(deep.light).toBe('#1a1a5a')
+    expect(contrastRatio(deep.dark, '#232323')).toBeGreaterThanOrEqual(4.5)
+    // 저장된 테마색은 그대로
+    expect(themeColor(pale)).toBe('#f6e199')
   })
 
   it('저널 그림은 data:image 또는 https 주소만', () => {
