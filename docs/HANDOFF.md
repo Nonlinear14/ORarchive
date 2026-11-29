@@ -156,7 +156,7 @@
 - 목록 조회에 `summary:content->summary` 추가(`documents.ts`), 테스트용 가짜 Supabase 도 `->` 를 읽는다. `documentPath('character')` = `/characters/:id`, 문서 주소 · 대기 목록도 캐릭터 편집기로(수동 저장이라 기본 편집기로 열지 않음).
 - `useManualSave` 에 `noun`(나가기 창 문구), `avatarImage.ts` 에 `imageFileToSquares`(여러 크기 정사각형).
 - 보기 / 편집(2026-11-29): `CharacterEditorPage` 의 `editing` 상태(새 캐릭터는 늘 편집), 보기는 `editor/ProfileView.tsx`, 시나리오는 `ScenarioTab` 의 `readOnly`. 이름은 칸 배치 밖(`OUTSIDE_ROWS`), 한마디는 `SOLO_FIELDS`(한 줄 혼자). 룰 칩 색은 `ruleTone`(model.ts) + `--chip-r1~8` 토큰.
-- 인적사항 `항목명 | 내용`(2026-11-29): `editor/profileLayout.ts` — `useLabelWidth`(칸마다 data-group="칸 수-열 번호", 무리별 최대 항목명 폭을 --label-w 로, 숨은 `.cp-lab-measure` 는 CSS `content: attr(data-label)` 로 잰다), `accentStyle`(model.ts `profileAccent` · `readableOn` 대비 보정, 라이트 · 다크 값을 CSS 가 고름).
+- 인적사항 `항목명 | 내용`(2026-11-29): `editor/profileLayout.ts` — `useLabelWidth`(칸마다 data-group="칸 수" — 칸 수가 같은 줄의 모든 칸이 한 무리, 무리별 최대 항목명 폭을 --label-w 로, 숨은 `.cp-lab-measure` 는 CSS `content: attr(data-label)` 로 잰다), `accentStyle`(model.ts `profileAccent` · `readableOn` 대비 보정, 라이트 · 다크 값을 CSS 가 고름).
 - 4-2 준비 메모: 룰 파일 저장(계정별)과 공유 링크는 마이그레이션이 필요. 레퍼런스 분석(엑셀 · 마기카로기아 코코포리아 출력)은 이 대화의 검토 보고에 있음 — 마기카로기아는 캐릭터 말 · 장서 말 두 출력, 채팅 팔레트는 시트의 체크 칸으로 고름.
 
 ## 5-4. 2026-11-29 변경 (모두 배포)
