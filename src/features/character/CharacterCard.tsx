@@ -48,7 +48,8 @@ export function CharacterCard({
         <CharacterAvatar summary={s} className="char-card-pic" />
         <div className="char-card-body">
           <strong>{name}</strong>
-          <p className={s.saying ? undefined : 'char-muted'}>{s.saying ? `“${s.saying}”` : '한마디가 없어요'}</p>
+          {/* 한마디가 비면 보이지 않는다 (2026-11-29) */}
+          {s.saying && <p>“{s.saying}”</p>}
           {!compact && (
             <small>
               기록 {s.scenarios} · 룰 {s.rules.length} · {formatRelativeTime(doc.updated_at)} 수정

@@ -10,6 +10,7 @@ import {
   removeField,
   resolveCharacter,
   safeImage,
+  setFieldLabel,
   setFieldValue,
   sortScenarios,
   themeShades,
@@ -76,6 +77,15 @@ describe('캐릭터 문서', () => {
     expect(removeField(profile, id).fields.some((f) => f.id === id)).toBe(false)
     for (const locked of ['name', 'saying', 'color']) expect(removeField(profile, locked)).toBe(profile)
     expect(removeField(profile, 'job').rows).not.toContainEqual(expect.arrayContaining(['job']))
+  })
+
+  it('칸 이름: 이름 · 한마디 · 테마색은 고정, 다른 기본 칸은 고친 이름을 저장 · 다시 읽는다', () => {
+    let p = base().profile
+    p = setFieldLabel(setFieldLabel(setFieldLabel(p, 'name', '성명'), 'saying', '대사'), 'nationality', '출신')
+    expect(p.fields.find((f) => f.id === 'name')!.label).toBe('이름')
+    expect(p.fields.find((f) => f.id === 'saying')!.label).toBe('한마디')
+    const again = resolveCharacter(characterContent({}, { profile: p, scenarios: [], rules: [] }), '').profile
+    expect(again.fields.find((f) => f.id === 'nationality')).toMatchObject({ label: '출신', builtin: 'nationality' })
   })
 
   it('테마 팔레트: 9단계(가운데가 테마색), 고른 순서로 최대 5개', () => {

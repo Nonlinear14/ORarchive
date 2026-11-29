@@ -701,13 +701,16 @@
 }
 
 /* 휴대폰: 칸 끌어 옮기기 없음 (PC 편집 권장 안내) */
-.cp-mobile-note {
+.callout.cp-mobile-note {
   display: none;
 }
 
 @media (max-width: 750px) {
-  .cp-mobile-note {
+  .callout.cp-mobile-note {
     display: flex;
+    background: var(--warn-weak);
+    border-color: var(--warn);
+    color: var(--warn-ink);
   }
 
   .cp-grip {

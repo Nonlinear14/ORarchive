@@ -137,6 +137,11 @@ describe('캐릭터 화면 (4-1)', () => {
     expect(screen.queryByRole('button', { name: '한마디 지우기' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '테마색 지우기' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: '젠더 지우기' })).toBeInTheDocument()
+    // 칸 이름: 이름 · 한마디는 고정, 다른 기본 칸(국적 등)은 고칠 수 있다
+    const labels = screen.getAllByLabelText('칸 이름') as HTMLInputElement[]
+    expect(labels.map((l) => l.value)).toEqual(['국적', '나이', '성별', '젠더', '직업', '외관', '성격'])
+    fireEvent.change(labels[0], { target: { value: '출신' } })
+    expect(screen.getByRole('textbox', { name: '출신' })).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: /여러 줄 칸 추가/ }))
     const label = screen.getAllByLabelText('칸 이름').at(-1)!

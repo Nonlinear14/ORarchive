@@ -9,6 +9,7 @@ import {
   addField,
   fieldValue,
   isWebUrl,
+  labelEditable,
   LOCKED_FIELDS,
   MAX_COLUMNS,
   MAX_CUSTOM_COLORS,
@@ -325,7 +326,7 @@ export function ProfileTab({ profile, onChange }: { profile: CharacterProfile; o
                         >
                           ⠿
                         </span>
-                        {field.builtin ? (
+                        {!labelEditable(field) ? (
                           <label className="field-label" htmlFor={`pf-${fid}`}>
                             {field.label}
                           </label>

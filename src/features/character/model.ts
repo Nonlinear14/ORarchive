@@ -29,8 +29,14 @@ export interface ProfileField {
 
 export type BuiltinKey = 'name' | 'nationality' | 'age' | 'sex' | 'gender' | 'job' | 'saying' | 'look' | 'personality' | 'color'
 
-/** 지울 수 없는 기본 칸 */
+/** 지울 수 없는 기본 칸 (테마색은 시트 색에 쓰이므로 함께) */
 export const LOCKED_FIELDS: ReadonlySet<string> = new Set<BuiltinKey>(['name', 'saying', 'color'])
+/** 칸 이름을 고칠 수 없는 기본 칸 (2026-11-29: 이름 · 한마디만 — 그 밖의 기본 칸은 칸 이름도 고친다) */
+export const FIXED_LABELS: ReadonlySet<string> = new Set<BuiltinKey>(['name', 'saying', 'color'])
+
+export function labelEditable(field: Pick<ProfileField, 'builtin'>): boolean {
+  return !field.builtin || !FIXED_LABELS.has(field.builtin)
+}
 
 /** 한 줄에 놓을 수 있는 칸 수 */
 export const MAX_COLUMNS = 3
@@ -143,7 +149,8 @@ function resolveField(raw: unknown): ProfileField | null {
   const kind: FieldKind = builtin ? builtin.kind : f.kind === 'text' ? 'text' : 'line'
   return {
     id,
-    label: builtin ? builtin.label : str(f.label),
+    // 이름 · 한마디 · 테마색은 늘 기본 이름, 다른 기본 칸은 고친 이름이 있으면 그것
+    label: builtin && (FIXED_LABELS.has(builtin.key) || typeof f.label !== 'string') ? builtin.label : str(f.label),
     kind,
     value: str(f.value),
     ...(builtin ? { builtin: builtin.key } : {}),
@@ -314,7 +321,7 @@ export function setFieldValue(profile: CharacterProfile, id: string, value: stri
 }
 
 export function setFieldLabel(profile: CharacterProfile, id: string, label: string): CharacterProfile {
-  return { ...profile, fields: profile.fields.map((f) => (f.id === id && !f.builtin ? { ...f, label } : f)) }
+  return { ...profile, fields: profile.fields.map((f) => (f.id === id && labelEditable(f) ? { ...f, label } : f)) }
 }
 
 /** 추가 칸: 맨 아래 한 줄로 */
