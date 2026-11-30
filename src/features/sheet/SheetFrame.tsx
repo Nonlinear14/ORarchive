@@ -167,6 +167,12 @@ function fillSheet({ root, body, rows: rowSlots, host, spec, values, results, ed
     })
   }
 
+  // data-max: 다 찬 목록은 줄 추가 버튼을 숨긴다
+  for (const rep of spec.repeats) {
+    const full = rep.max !== undefined && rowsOf(values, rep).length >= rep.max
+    for (const btn of body.querySelectorAll<HTMLElement>(`[data-add-row="${rep.key}"]`)) btn.hidden = full
+  }
+
   // 보기 화면: 목록에서 칸이 모두 빈 줄은 숨긴다 (최소 줄 수로 보이던 빈 줄 등)
   for (const slot of rowSlots.values()) {
     for (const rowEl of slot.box.children) if (rowEl instanceof HTMLElement) rowEl.hidden = !editing && isEmptyBox(rowEl)
@@ -296,7 +302,7 @@ export function SheetFrame({ template, styles, tables, values, editing, colors, 
         const rep = sp.repeats.find((r) => r.key === add.getAttribute('data-add-row'))
         if (!rep) return
         const rows = materialize(cur, rep)
-        if (rows.length >= 200) return
+        if (rows.length >= (rep.max ?? 200)) return
         send({ ...cur, [rep.key]: [...rows, { _id: newRowId() }] })
         return
       }

@@ -22,7 +22,7 @@ describe('시트 틀 읽기 · 계산 (테스트 룰)', () => {
     expect(spec.fields.find((f) => f.key === 'hurt')).toMatchObject({ kind: 'bool', initial: false })
     expect(spec.fields.find((f) => f.key === 'elem')).toMatchObject({ initial: '불' })
     expect(spec.repeats).toHaveLength(1)
-    expect(spec.repeats[0]).toMatchObject({ key: 'skills', min: 2 })
+    expect(spec.repeats[0]).toMatchObject({ key: 'skills', min: 2, max: 3 })
     expect(spec.repeats[0].fields.map((f) => f.key)).toEqual(['name', 'points'])
     expect(validateSpec(spec, manifest.tables)).toEqual([])
   })
@@ -107,5 +107,13 @@ describe('시트 틀 읽기 · 계산 (테스트 룰)', () => {
     expect(growthBase(tpl, { a: '5' }, {}, 'b')).toBe('10')
     expect(growthBase(tpl, {}, {}, 'a')).toBe('3')
     expect(growthBase(tpl, {}, {}, 'c')).toBe('')
+  })
+
+  it('data-max: 숫자가 아니면 제한 없음, 최소보다 작으면 최소로', () => {
+    const r = (attrs: string) => analyzeTemplate(`<table><tbody data-repeat="a" ${attrs}><tr data-row><td><input data-field="x"></td></tr></tbody></table>`).repeats[0]
+    expect(r('data-min="2"').max).toBeUndefined()
+    expect(r('data-max="x"').max).toBeUndefined()
+    expect(r('data-min="4" data-max="2"').max).toBe(4)
+    expect(r('data-max="10"').max).toBe(10)
   })
 })

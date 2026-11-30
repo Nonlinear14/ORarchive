@@ -87,11 +87,16 @@ describe('캐릭터 시트 (4-2)', () => {
 
     // 목록: 최소 2줄, 줄 추가 · 줄 안 계산 · 바깥 합계
     expect(sheetRoot().querySelectorAll('[data-row-index]')).toHaveLength(2)
+    expect(q<HTMLElement>('[data-add-row="skills"]').hidden).toBe(false)
     fireEvent.click(q('[data-add-row="skills"]'))
     await waitFor(() => expect(sheetRoot().querySelectorAll('[data-row-index]')).toHaveLength(3))
     fireEvent.input(sheetRoot().querySelectorAll('[data-field="points"]')[2], { target: { value: '15' } })
     await waitFor(() => expect(q('[data-key="left"]').textContent).toBe('5'))
     expect(sheetRoot().querySelectorAll('[data-key="total"]')[2].textContent).toBe('25')
+    // data-max="3": 다 차면 줄 추가 버튼이 숨고, 눌러도 늘지 않는다
+    expect(q<HTMLElement>('[data-add-row="skills"]').hidden).toBe(true)
+    fireEvent.click(q('[data-add-row="skills"]'))
+    expect(sheetRoot().querySelectorAll('[data-row-index]')).toHaveLength(3)
 
     // 편집 화면에서는 빈 메모 칸도 보인다
     expect(q<HTMLElement>('.memo').hidden).toBe(false)

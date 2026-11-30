@@ -7,7 +7,8 @@
  *                          data-key="키" 로 이름을 붙이면 다른 식에서 쓴다
  * - data-field + data-calc  고칠 수 있는 계산 칸: 비어 있으면 식의 값, 누르고 고치면 그 값(키 = data-field)
  * - data-show="식"         식이 참일 때만 보인다
- * - data-repeat="목록"      줄을 늘리는 목록. 안에 data-row 요소 하나가 줄의 틀 (data-min="n" 최소 줄 수)
+ * - data-repeat="목록"      줄을 늘리는 목록. 안에 data-row 요소 하나가 줄의 틀 (data-min="n" 최소 줄 수,
+ *                          data-max="n" 최대 줄 수 — 다 차면 줄 추가 버튼을 숨김, 이미 더 많이 저장된 줄은 그대로, 2026-11-30)
  *                          줄 안의 칸은 그 줄의 키, 식에서는 @키 · 바깥에서는 목록.키 / COUNT(목록)
  * - data-add-row="목록" · data-remove-row  줄 추가 · 지우기 버튼 (편집 화면에서만 보임)
  * - data-label="이름"      숫자 칸의 보이는 이름 — 시나리오 기록의 "시트에 반영"에서 고를 수 있는 칸 (목록 밖 칸만, 4-3)
@@ -46,6 +47,8 @@ export interface CalcSpec {
 export interface RepeatSpec {
   key: string
   min: number
+  /** 최대 줄 수 (data-max, 없으면 제한 없음) */
+  max?: number
   fields: FieldSpec[]
   calcs: CalcSpec[]
 }
@@ -130,7 +133,9 @@ export function analyzeTemplate(html: string): SheetSpec {
   for (const rep of root.querySelectorAll('[data-repeat]')) {
     const key = rep.getAttribute('data-repeat') ?? ''
     const row = rep.querySelector('[data-row]')
-    const spec: RepeatSpec = { key, min: Math.max(0, Math.min(50, Number(rep.getAttribute('data-min')) || 0)), fields: [], calcs: [] }
+    const min = Math.max(0, Math.min(50, Number(rep.getAttribute('data-min')) || 0))
+    const rawMax = Math.trunc(Number(rep.getAttribute('data-max')))
+    const spec: RepeatSpec = { key, min, ...(rawMax > 0 ? { max: Math.max(min, Math.min(200, rawMax)) } : {}), fields: [], calcs: [] }
     if (row) collect(row, spec.fields, spec.calcs, 'r', true)
     repeats.push(spec)
   }

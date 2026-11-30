@@ -155,7 +155,7 @@
 - 인세인 구판 룰 파일(버전 1) 완료, 2026-11-30. 결정 내용은 CLAUDE.md 캐릭터 시트 줄의 "4-5". 룰 파일은 저장소 밖(운영자 작업 폴더의 생성 스크립트)에서 만든다.
 - 이 단계의 사이트 변경: `formula.ts` INLIST, `ccfolia.ts` 명령 줄의 넣은 값 줄바꿈 → 띄어쓰기, `SheetFrame.tsx` isEmptyBox 가 select 값도 봄. 테스트 룰에 `side` 드롭다운(data-hide-empty) 추가.
 - 인세인 구판 버전 2(SCP 체크 포함, 2026-11-30): 레퍼런스는 TRCarrot 엑셀(재배포 금지 — 칸 구성만 참고). 사이트 변경: `ccfolia.ts` status · params `if`, `sheetSpec.ts` growthBase + `useGrowthTargets.ts` baseOf(성장 반영 시작값 = 보이는 계산값).
-- 마기카로기아 룰 파일(버전 1) 완료, 2026-11-30. 사이트 변경: `ccfolia.ts` commands 의 `lines`(장서 줄 + 주구 영창 짝짓기).
+- 마기카로기아 룰 파일 버전 2 완료, 2026-11-30. 사이트 변경: `ccfolia.ts` commands 의 `lines`(장서 줄 + 주구 영창 짝짓기), 틀 약속 `data-max`(`sheetSpec.ts` RepeatSpec.max · `SheetFrame.tsx` 줄 추가 버튼 숨김 — 앵커 최대 10개).
 - 다음: 인세인 대형판(레퍼런스: 엑셀 `인세인 대형판` · 두 번째 엑셀의 `인세인` 시트), 마기카로기아 · 시노비가미 · 더블크로스 · 스트라토 샤우트.
 
 ## 5-8. 4단계 캐릭터 시트 — 4-4 공유 (2026-11-30 배포)
