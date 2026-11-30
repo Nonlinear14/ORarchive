@@ -9,7 +9,7 @@
 | 1 | Google 로그인, 문서 자동 저장, 기기 간 동기화(오프라인·충돌·삭제 복구) | ✅ 완료, 사용자 테스트 통과 |
 | 2 | 핸드아웃 스튜디오(블록 편집, 디자인 패널, 롤꾸 복사, JPG 저장) | ✅ 완료, 배포됨. 사용자 확인은 아래 참고 |
 | 3 | 로그 에디터 (사이드바: 로그 아카이브 › 로그 목록 / Roll20 로그 편집 / 코코포리아 로그 편집) | ✅ Roll20 배포(2026-11-26), 코코포리아 배포(2026-11-29) |
-| 4 | 캐릭터 시트 | 진행 중 (4-1 · 4-2 · 4-3 배포, 다음 4-4 공유) |
+| 4 | 캐릭터 시트 | 진행 중 (4-1 · 4-2 · 4-3 · 4-4 배포, 다음 4-5 나머지 룰) |
 | 5 | 공개 베타(보안 점검, 약관·개인정보 처리방침, 신고) | 대기. 이 단계가 끝나야 공개. **보안 점검 할 일은 아래 목록** |
 | 6 | 확장(EPUB, 룰 팩, 이미지 업로드 등) | 대기 |
 
@@ -151,12 +151,18 @@
 - 실제 샘플(HTML 3개 · JSON 1개)은 다른 사람의 대화라 저장소에 넣지 않는다. 확인용 `*.local.test.ts`(저장소 제외)로 읽어 봄: JSON 과 같은 세션의 HTML 이 1840개 메시지 모두 같게 읽힌다.
 - 목업: Claude 아티팩트 "코코포리아 로그 편집 — 실제 화면 목업"(지어낸 데이터).
 
+## 5-8. 4단계 캐릭터 시트 — 4-4 공유 (2026-11-30 배포)
+- DB: `supabase/migrations/0004_shared_sheets.sql`(사용자가 SQL Editor 에서 실행함, 2026-11-30). 타입은 `database.types.ts` 의 `shared_sheets` · `get_shared_sheet`.
+- 코드: `sheet/shareStore.ts`(SharePayload · createShareRepository · fetchShared · shareUrl · useShares), `sheet/ShareDialog.tsx`, `sheet/pages/SharedSheetPage.tsx`(`/share/:id`, App.tsx 에서 AppShell 밖), `editor/SheetTab.tsx`(공유하기 버튼 · 사본 만들기), `editor/CharacterEditorPage.tsx`(저장 뒤 unshareRemoved — 지운 버전 · 시트의 공유 해제).
+- 테스트: `sheetUi.test.tsx` 의 "공유 (4-4)". 가짜 Supabase 는 `shared_sheets` 표와 `get_shared_sheet` rpc 를 흉내 낸다(fetchShared 는 uuid 모양 id 만 받으므로 테스트 id 도 uuid 모양).
+- 다음 4-5: 나머지 룰(마기카로기아 등) 룰 파일.
+
 ## 5-7. 4단계 캐릭터 시트 — 4-3 버전 · 시트 지우기 · 코코포리아 복사 · 성장 반영 (2026-11-30 배포)
 - DB 변경 없음. 결정 내용은 CLAUDE.md 캐릭터 시트 줄의 "4-3".
 - 코드: `character/model.ts`(copyVersion · renameVersion · removeVersion · setCurrentVersion · removeSheet · DELETE_SHEET_TEXT · applyGrowth, ScenarioRecord.sheetGrowth · applied, resolveScenario 는 모르는 키 보존), `editor/SheetTab.tsx`(한 줄 막대 · 룰 파일 불러오기 useRuleFull · 복사), `editor/useGrowthTargets.ts`(시트마다 반영할 칸), `editor/ScenarioTab.tsx`(EditRow 아래 "시트에 반영" 줄), `sheet/ccfolia.ts`(copy 읽기 · 검사 · buildCcfolia), `sheetSpec.ts`(data-label · growthTargets · specScope · checkExpression, computeSheet 결과에 evaluate · rowCount).
 - 테스트: `ccfolia.test.ts`, `sheetUi.test.tsx`(버전 · 시트 지우기 · 복사 · 성장 반영).
 - 크툴루 룰 파일은 저장소 밖 `gen_coc7.py` 로 만든다(버전 6). 원본은 사용자에게 "크툴루의 부름 7판 원본(버전 n).zip" 으로 전달.
-- 다음 4-4: 공유(그 룰 · 그 버전만 · 지금 내용 · 비로그인 열람 · "공유하기 / 공유 해제", 마이그레이션 필요).
+- 4-4 공유는 5-8.
 
 ## 5-6. 4단계 캐릭터 시트 — 4-2 시트 엔진 · 룰 파일 (2026-11-30 배포)
 - DB: `supabase/migrations/0003_rule_files.sql`(사용자가 SQL Editor 에서 실행함, 2026-11-30). 타입은 `database.types.ts` 의 `rule_files`.
