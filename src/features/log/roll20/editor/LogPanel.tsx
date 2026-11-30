@@ -8,6 +8,7 @@ import { type ColorKey, type DetectedColors } from '../detectColors'
 import { DESC_KEY, WHISPER_KEY, isUsableAvatar, isWhisperGroup, whispersHidden, isWebUrl, speakersOf, type CharacterSetting, type LogOptions, type Roll20LogContent } from '../model'
 import { displayName, extensionSetsDescItalic } from '../render'
 import { imageFileToAvatar } from './avatarImage'
+import { isPrivateUrl, PRIVATE_URL_MESSAGE } from '../../../../lib/publicUrl'
 
 interface PanelProps {
   content: Roll20LogContent
@@ -173,6 +174,10 @@ export function AvatarDialog({
           onClick={() => {
             if (!isWebUrl(url)) {
               setError('https:// 로 시작하는 이미지 주소를 넣어 주세요.')
+              return
+            }
+            if (isPrivateUrl(url)) {
+              setError(PRIVATE_URL_MESSAGE)
               return
             }
             apply(setCharacter(speaker, 'avatar', url.trim()))

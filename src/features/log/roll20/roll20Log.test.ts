@@ -80,6 +80,17 @@ describe('Roll20 로그 읽기', () => {
     expect(content.messages.some((m) => (m.text ?? m.html ?? '').includes('템플릿'))).toBe(false)
   })
 
+  it('내부망 주소 그림은 저장 값은 두고, 미리보기 · 내보내기에서만 뺀다 (2026-11-30)', () => {
+    const fragment =
+      '<div class="message general"><div class="spacer"></div><div class="avatar"><img src="https://192.168.0.2/a.png"></div><span class="by">토마스:</span>보세요 <img src="https://10.0.0.9/map.png"> <img src="https://i.imgur.com/ok.png"></div>'
+    const { content } = parseRoll20Log(fragment)
+    expect(JSON.stringify(content)).toContain('10.0.0.9')
+    const out = logHtmlFile(content, '로그')
+    expect(out).not.toContain('192.168.0.2')
+    expect(out).not.toContain('10.0.0.9')
+    expect(out).toContain('https://i.imgur.com/ok.png')
+  })
+
   it('복사해 붙여 넣은 조각(#textchat 없이 메시지만)도 읽고, 메시지가 없으면 알려 준다', () => {
     const fragment = `<div class="message general"><div class="spacer"></div><span class="by">토마스:</span>안녕하세요</div>`
     expect(parseRoll20Log(fragment).content.messages).toEqual([expect.objectContaining({ speaker: '토마스', text: '안녕하세요' })])

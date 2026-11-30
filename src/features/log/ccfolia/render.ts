@@ -2,6 +2,7 @@ import { escapeHtml } from '../roll20/render'
 import { isUsableAvatar } from '../roll20/model'
 import { classifyMessage, type Classified } from './classify'
 import { SYSTEM_SPEAKER, type CcfMessage, type CcfoliaLogContent } from './model'
+import { displayableImage } from '../../../lib/publicUrl'
 
 /**
  * 코코포리아 로그 → HTML. 미리보기(그림자 DOM)와 내보내기가 같은 결과를 쓴다.
@@ -159,7 +160,7 @@ export function ccfAvatarHtml(content: CcfoliaLogContent, row: CcfRow): string {
   if (content.options.avatarShape === 'none') return ''
   const anyAvatar = Object.values(content.characters).some((c) => isUsableAvatar(c.avatar))
   if (!anyAvatar) return ''
-  const avatar = row.message.speaker ? content.characters[row.message.speaker]?.avatar : undefined
+  const avatar = displayableImage(row.message.speaker ? content.characters[row.message.speaker]?.avatar : undefined) || undefined
   const show = row.showHeader && !row.narrator && row.kind.kind !== 'system' && isUsableAvatar(avatar)
   return `<div class="ccf-av">${show ? `<img src="${escapeHtml(avatar!.trim())}" alt="">` : ''}</div>`
 }

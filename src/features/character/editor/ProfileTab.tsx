@@ -28,6 +28,7 @@ import {
   type DropTarget,
   type ProfileField,
 } from '../model'
+import { isPrivateUrl, PRIVATE_URL_MESSAGE } from '../../../lib/publicUrl'
 
 /** 저널: 256px 정사각형 + 목록 카드용 200px (목록이 모든 캐릭터의 요약을 한 번에 받으므로 60KB 이하, 넘으면 JPG) */
 const JOURNAL = { size: 256, maxLength: 260_000 }
@@ -55,6 +56,10 @@ function JournalBox({ profile, onChange }: { profile: CharacterProfile; onChange
     const v = url.trim()
     if (!v.startsWith('https://') || !isWebUrl(v)) {
       setError('https:// 로 시작하는 이미지 주소를 넣어 주세요.')
+      return
+    }
+    if (isPrivateUrl(v)) {
+      setError(PRIVATE_URL_MESSAGE)
       return
     }
     setError(null)

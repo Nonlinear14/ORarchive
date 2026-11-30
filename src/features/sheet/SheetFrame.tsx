@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { formatNumber, toText, truthy, type RuleTable, type Value } from './formula'
 import { analyzeTemplate, computeSheet, rowsOf, type CalcResult, type RepeatSpec, type SheetRow, type SheetValues } from './sheetSpec'
+import { sanitizeCss, sanitizeTemplate } from './sanitize'
 
 /**
  * 룰 시트 그리기 (4-2, 2026-11-29).
@@ -209,7 +210,10 @@ function isEmptyBox(el: Element): boolean {
   })
 }
 
-export function SheetFrame({ template, styles, tables, values, editing, colors, onChange, label }: SheetFrameProps) {
+export function SheetFrame({ template: rawTemplate, styles: rawStyles, tables, values, editing, colors, onChange, label }: SheetFrameProps) {
+  // 저장된 틀 · CSS 도 그릴 때마다 다시 정리한다 (공유 사본 등 API 로 직접 넣은 값이 올 수 있음, 2026-11-30 보안 점검)
+  const template = useMemo(() => sanitizeTemplate(rawTemplate, {}), [rawTemplate])
+  const styles = useMemo(() => sanitizeCss(rawStyles, {}), [rawStyles])
   const spec = useMemo(() => analyzeTemplate(template), [template])
   const results = useMemo(() => computeSheet(spec, values, tables), [spec, values, tables])
   const hostRef = useRef<HTMLDivElement>(null)

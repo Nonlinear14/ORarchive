@@ -9,6 +9,7 @@ import { editableHtmlToText } from './inlineText'
 import { detectColors, type DetectedColors } from '../detectColors'
 import { lockInlineParts } from '../styledText'
 import { ensureViewerFonts, VIEWER_FONT_CSS } from '../../../../lib/pretendard'
+import { displayableImage } from '../../../../lib/publicUrl'
 
 /**
  * 로그 미리보기. 불러온 Roll20·시트·확장 프로그램 CSS 가 앱 화면을 바꾸지 못하도록 그림자 DOM 안에 그린다.
@@ -109,7 +110,7 @@ function SpeakerMenu({
         <span className="sp-av">desc</span> desc 서술
       </button>
       {options.map((o) => {
-        const avatar = content.characters[o.speaker]?.avatar || o.avatar
+        const avatar = displayableImage(content.characters[o.speaker]?.avatar || o.avatar)
         return (
           <button key={o.speaker} type="button" role="menuitem" aria-current={current === o.speaker} onClick={() => onPick(o.speaker)}>
             {avatar ? (

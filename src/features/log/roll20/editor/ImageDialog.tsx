@@ -3,6 +3,7 @@ import { Icon } from '../../../../components/Icon'
 import { Modal } from '../../../../components/Modal'
 import { isUsableAvatar, isWebUrl } from '../model'
 import { imageFileToLogImage } from './avatarImage'
+import { isPrivateUrl, PRIVATE_URL_MESSAGE } from '../../../../lib/publicUrl'
 
 /** 로그 속 이미지 바꾸기: 이미지 파일(끌어다 놓기·고르기) 또는 외부 링크 주소 */
 export function ImageDialog({ current, onApply, onClose }: { current: string; onApply(src: string): void; onClose(): void }) {
@@ -66,6 +67,10 @@ export function ImageDialog({ current, onApply, onClose }: { current: string; on
           onClick={() => {
             if (!isWebUrl(url)) {
               setError('https:// 로 시작하는 이미지 주소를 넣어 주세요.')
+              return
+            }
+            if (isPrivateUrl(url)) {
+              setError(PRIVATE_URL_MESSAGE)
               return
             }
             onApply(url.trim())

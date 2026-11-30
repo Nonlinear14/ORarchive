@@ -5,10 +5,12 @@ import { formatRelativeTime } from '../../lib/format'
 import { toneFor, useRuleFiles } from '../sheet/ruleStore'
 import { characterSummaryOf, type CharacterSummary } from './model'
 import './character.css'
+import { displayableImage } from '../../lib/publicUrl'
 
 /** 저널 그림 (없으면 테마색 바탕에 이름 첫 글자) */
 export function CharacterAvatar({ summary, className = '' }: { summary: Pick<CharacterSummary, 'thumb' | 'color' | 'name'>; className?: string }) {
-  if (summary.thumb) return <img className={`char-avatar ${className}`} src={summary.thumb} alt="" referrerPolicy="no-referrer" draggable={false} />
+  const thumb = displayableImage(summary.thumb)
+  if (thumb) return <img className={`char-avatar ${className}`} src={thumb} alt="" referrerPolicy="no-referrer" draggable={false} />
   return (
     <span className={`char-avatar is-empty ${className}`} style={{ background: summary.color }} aria-hidden="true">
       {[...(summary.name.trim() || '?')][0]}

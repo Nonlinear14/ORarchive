@@ -17,6 +17,7 @@ import {
   plainHtml,
   type CcfRow,
 } from '../render'
+import { displayableImage } from '../../../../lib/publicUrl'
 
 /**
  * 코코포리아 로그 미리보기 (Roll20 로그 미리보기와 같은 방식: 그림자 DOM 안에 그리고, 메시지를 그 자리에서 고친다).
@@ -66,9 +67,9 @@ function CcfSpeakerMenu({
       <div className="speaker-title">이 메시지의 캐릭터</div>
       {options.map((o) => (
         <button key={o.speaker} type="button" role="menuitem" aria-current={current === o.speaker} onClick={() => onPick(o.speaker)}>
-          {o.avatar ? (
+          {displayableImage(o.avatar) ? (
             <span className="sp-av sp-fit">
-              <img src={o.avatar} alt="" />
+              <img src={displayableImage(o.avatar)} alt="" />
             </span>
           ) : (
             <span className="sp-av">{o.speaker.slice(0, 1)}</span>

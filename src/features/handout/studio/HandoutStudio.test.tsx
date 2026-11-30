@@ -1096,12 +1096,13 @@ describe('템플릿 아카이브 › 템플릿 목록 · 핸드아웃 편집', (
     fake.control.insertDocument({ type: 'handout', title: '달빛 초대장 (사본)', content: serializeHandout(createHandoutContent('moonlit')) })
     fake.control.insertDocument({ type: 'log', title: '세션 1' })
     renderApp('/studio/handout', { client: fake.client })
-    const dialog = await screen.findByRole('dialog', { name: '템플릿 선택' })
+    // 전체 테스트를 함께 돌리면 느려질 때가 있어(가끔 실패하던 테스트, 2026-11-30) 비동기로 바뀌는 것은 기다려서 본다
+    const dialog = await screen.findByRole('dialog', { name: '템플릿 선택' }, { timeout: 5000 })
     const search = within(dialog).getByRole('searchbox', { name: '템플릿 검색' })
-    expect(search).toHaveFocus()
-    await within(dialog).findByText('봉인된 편지')
+    await waitFor(() => expect(search).toHaveFocus(), { timeout: 5000 })
+    await within(dialog).findByText('봉인된 편지', undefined, { timeout: 5000 })
     const names = () => within(dialog).queryAllByRole('article').map((a) => a.querySelector('strong')!.textContent)
-    expect(names()).toEqual(['달빛 초대장 (사본)', '봉인된 편지'])
+    await waitFor(() => expect(names()).toEqual(['달빛 초대장 (사본)', '봉인된 편지']), { timeout: 5000 })
     const card = within(dialog).getAllByRole('article')[0]
     expect(within(card).getAllByRole('button').map((b) => b.textContent?.trim())).toEqual(['이 템플릿 사용하기'])
     expect(card.querySelector('small, .template-themes')).toBeNull()

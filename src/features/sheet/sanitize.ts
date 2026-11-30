@@ -109,9 +109,13 @@ const ATTRS = [
 
 const INPUT_TYPES = new Set(['text', 'number', 'checkbox'])
 
+/** 이미 넣어 둔 그림(저장된 틀을 다시 정리할 때): 래스터 그림 data URI 만 (svg 제외) */
+const SAFE_DATA_IMAGE = /^data:image\/(png|jpeg|gif|webp);base64,[a-z0-9+/=]+$/i
+
 function imageRef(raw: string, images: ImageMap): string | null {
   const name = raw.trim().replace(/^\.\//, '')
-  return Object.prototype.hasOwnProperty.call(images, name) ? images[name] : null
+  if (Object.prototype.hasOwnProperty.call(images, name)) return images[name]
+  return SAFE_DATA_IMAGE.test(name) ? name : null
 }
 
 /** CSS 정리: @import · @font-face · 스크립트 · 외부 주소를 지우고 images/ 그림만 data URI 로 */

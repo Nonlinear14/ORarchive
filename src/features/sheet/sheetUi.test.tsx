@@ -534,8 +534,9 @@ describe('공유 (4-4)', () => {
           key: 'test-rule',
           name: '테스트 룰',
           fileVersion: 1,
-          template: pkg.template,
-          styles: '',
+          // API 로 직접 넣은 위험한 틀 · CSS 도 그릴 때 다시 정리된다 (2026-11-30 보안 점검)
+          template: pkg.template + '<img src="x" onerror="window.__pwned = 1"><a href="javascript:alert(1)" class="evil">x</a><script>window.__pwned = 2</script>',
+          styles: '.x { background: url(https://tracker.example/p.png) }',
           tables: pkg.manifest.tables,
           copy: pkg.manifest.copy,
         },
@@ -551,6 +552,9 @@ describe('공유 (4-4)', () => {
     await waitFor(() => expect(q('[data-key="hp"]').textContent).toBe('34'))
     expect(q<HTMLInputElement>('[data-field="str"]').readOnly).toBe(true)
     expect(screen.queryByRole('button', { name: /편집|공유/ })).not.toBeInTheDocument()
+    expect(sheetRoot().querySelector('[onerror], script, a.evil')).toBeNull()
+    expect(sheetRoot().innerHTML).not.toContain('tracker.example')
+    expect((window as unknown as { __pwned?: number }).__pwned).toBeUndefined()
     // 코코포 API 복사: 공유한 버전의 값으로
     const written: Record<string, Blob>[] = []
     Object.defineProperty(navigator, 'clipboard', {

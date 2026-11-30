@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createFakeSupabase, type FakeSupabase } from '../test/fakeSupabase'
-import { RepositoryError, contentText, createDocumentRepository, defaultTitle, type DocumentRepository } from './documents'
+import { RepositoryError, contentText, createDocumentRepository, defaultTitle, documentErrorMessage, type DocumentRepository } from './documents'
 
 let fake: FakeSupabase
 let repo: DocumentRepository
@@ -78,5 +78,14 @@ describe('documents 저장소', () => {
     fake.control.failNext = { message: 'permission denied', code: '42501', details: '', hint: '' }
 
     await expect(repo.list()).rejects.toMatchObject(new RepositoryError('permission denied', '42501'))
+  })
+})
+
+describe('DB 제한 오류 문구 (2026-11-30)', () => {
+  it('개수 · 크기 제한은 알아들을 수 있는 말로, 그 밖은 그대로', () => {
+    expect(documentErrorMessage({ message: 'document limit reached', code: '54000' })).toMatch(/1,000개까지/)
+    expect(documentErrorMessage({ message: 'violates check constraint "documents_content_size"', code: '23514' })).toMatch(/10MB/)
+    expect(documentErrorMessage({ message: 'violates check constraint "documents_title_length"', code: '23514' })).toMatch(/documents_title_length/)
+    expect(documentErrorMessage({ message: 'boom' })).toBe('boom')
   })
 })

@@ -1,4 +1,5 @@
 import { DESC_KEY, effectiveSetting, isWhisperGroup, whispersHidden, type LogMessage, type Roll20LogContent } from './model'
+import { displayableImage, stripPrivateImages } from '../../../lib/publicUrl'
 
 /**
  * 로그 → Roll20 채팅 모양 HTML. 미리보기(그림자 DOM)와 내보내기가 같은 결과를 쓴다.
@@ -142,8 +143,8 @@ export function messageInnerHtml(content: Roll20LogContent, m: LogMessage, showH
   if (showHeader && m.speaker) {
     const setting = content.characters[m.speaker] ?? {}
     const nameColor = effectiveSetting(content, m).color
-    const userAvatar = setting.avatar?.trim()
-    const avatar = userAvatar || m.avatar
+    const userAvatar = displayableImage(setting.avatar?.trim())
+    const avatar = userAvatar || displayableImage(m.avatar)
     const name = displayName(content, m.speaker)
     const label = m.whisper === 'from' ? `(From ${name})` : m.whisper === 'to' ? `(To ${name})` : name
     const color = nameColor ? ` style="color:${nameColor} !important"` : ''
@@ -154,7 +155,7 @@ export function messageInnerHtml(content: Roll20LogContent, m: LogMessage, showH
       (m.ts ? `<span class="tstamp">${escapeHtml(m.ts)}</span>` : '') +
       `<span class="by"${color}>${escapeHtml(label)}:</span> `
   } else if (m.kind === 'desc' || m.kind === 'emote') head = '<div class="spacer"></div>'
-  const body = m.text !== undefined ? textToHtml(m.text) : (m.html ?? '')
+  const body = m.text !== undefined ? textToHtml(m.text) : stripPrivateImages(m.html ?? '')
   return head + body
 }
 

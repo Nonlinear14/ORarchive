@@ -87,8 +87,15 @@ export class RepositoryError extends Error {
   }
 }
 
+/** DB 제한(마이그레이션 0005, 2026-11-30)에 걸린 오류는 알아들을 수 있는 말로 */
+export function documentErrorMessage(error: { message: string; code?: string }): string {
+  if (error.code === '54000') return '문서는 계정당 1,000개까지 만들 수 있어요. 휴지통을 비우거나 쓰지 않는 문서를 지워 주세요.'
+  if (error.code === '23514' && /documents_content_size/.test(error.message)) return '문서가 너무 커서 저장할 수 없어요 (10MB 까지). 이미지를 줄이거나 문서를 나눠 주세요.'
+  return error.message
+}
+
 function fail(error: { message: string; code?: string }): never {
-  throw new RepositoryError(error.message, error.code)
+  throw new RepositoryError(documentErrorMessage(error), error.code)
 }
 
 /**

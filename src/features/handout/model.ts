@@ -11,6 +11,7 @@
  */
 import type { Json } from '../../lib/database.types'
 import type { DocumentContent } from '../../lib/documents'
+import { isPrivateHost, PRIVATE_URL_MESSAGE } from '../../lib/publicUrl'
 
 export const HANDOUT_CONTENT_VERSION = 1
 
@@ -113,6 +114,7 @@ export function validateImageUrl(input: string): ImageUrlCheck {
     return { ok: false, error: 'https:// 로 시작하는 공개 이미지 주소만 쓸 수 있어요. (Roll20 은 https 이미지만 보여 줘요)' }
   if (url.username || url.password) return { ok: false, error: '계정 정보가 들어 있는 주소는 쓸 수 없어요.' }
   if (!url.hostname.includes('.')) return { ok: false, error: '공개된 인터넷 주소만 쓸 수 있어요.' }
+  if (isPrivateHost(url.hostname)) return { ok: false, error: PRIVATE_URL_MESSAGE }
   return { ok: true, url: url.href }
 }
 
