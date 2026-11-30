@@ -10,6 +10,8 @@
  *       "특성치 판정",                                        ← 글 (안의 {식} 은 계산해 채움, {{이성}} 은 글자 {이성} 그대로)
  *       { "text": "CC<={t_computer} 컴퓨터 사용", "if": "era = 'modern'" },   ← 조건이 참일 때만
  *       { "each": "extra", "text": "CC<={@total} {@name}", "if": "@name != ''" }  ← 목록 줄마다
+ *       { "each": "spells", "if": "@name != ''", "lines": ["【 {@name} 】", { "text": "{@chant}", "if": "@chant != ''" }] }
+ *                                                       ← 목록 한 줄마다 여러 줄을 차례로 (줄마다 if, 2026-11-30)
  *     ]
  *   }]
  *
@@ -25,6 +27,8 @@ export interface CopyLine {
   text: string
   if?: string
   each?: string
+  /** 한 번(each 면 목록 한 줄)마다 차례로 넣는 줄들 — 있으면 text 대신 */
+  lines?: CopyLine[]
 }
 
 export interface CopyDef {
@@ -62,7 +66,15 @@ export function readCopyDefs(raw: unknown, problems: string[]): CopyDef[] {
     const commands = (Array.isArray(o.commands) ? o.commands : []).map((c): CopyLine => {
       if (typeof c === 'string') return { text: c }
       const co = obj(c)
-      return { text: str(co.text), ...(typeof co.if === 'string' ? { if: co.if } : {}), ...(typeof co.each === 'string' ? { each: co.each } : {}) }
+      const sub = Array.isArray(co.lines)
+        ? co.lines.map((l): CopyLine => (typeof l === 'string' ? { text: l } : { text: str(obj(l).text), ...(typeof obj(l).if === 'string' ? { if: str(obj(l).if) } : {}) }))
+        : undefined
+      return {
+        text: str(co.text),
+        ...(typeof co.if === 'string' ? { if: co.if } : {}),
+        ...(typeof co.each === 'string' ? { each: co.each } : {}),
+        ...(sub ? { lines: sub } : {}),
+      }
     })
     return {
       label: label || `코코포리아 복사 ${i + 1}`,
@@ -140,7 +152,10 @@ export function validateCopyDefs(defs: CopyDef[], scope: SpecScope): string[] {
         continue
       }
       if (c.if) expr(c.if, where, c.each)
-      templateExprs(c.text).forEach((s) => expr(s, where, c.each))
+      for (const l of c.lines ?? [c]) {
+        if (l !== c && l.if) expr(l.if, where, c.each)
+        templateExprs(l.text).forEach((s) => expr(s, where, c.each))
+      }
     }
   }
   return problems
@@ -207,7 +222,11 @@ export function buildCcfolia(def: CopyDef, results: SheetResults, who: { name: s
       : [undefined]
     for (const row of rows) {
       if (c.if && !truthy(run(results, c.if, row))) continue
-      lines.push(fill(results, c.text, row, true))
+      if (!c.lines) {
+        lines.push(fill(results, c.text, row, true))
+        continue
+      }
+      for (const l of c.lines) if (!l.if || truthy(run(results, l.if, row))) lines.push(fill(results, l.text, row, true))
     }
   }
   return {
