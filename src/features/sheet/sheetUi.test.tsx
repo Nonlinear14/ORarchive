@@ -395,7 +395,11 @@ describe('공유 (4-4)', () => {
       id: string
       sheet_id: string
       version_id: string
-      payload: { character: { name: string }; version: { name: string; values: Record<string, unknown> }; rule: { template: string } }
+      payload: {
+        character: { name: string }
+        version: { name: string; values: Record<string, unknown> }
+        rule: { template: string; copy?: { label: string }[] }
+      }
     }[]
 
   it('공유하기 → 그 버전만 사본으로 저장, 링크 · 지금 내용으로 바꾸기 · 공유 해제', async () => {
@@ -425,6 +429,7 @@ describe('공유 (4-4)', () => {
     expect(saved.payload.character.name).toBe('한서윤')
     expect(saved.payload.version).toEqual({ name: '기본', values: { str: '8' } })
     expect(saved.payload.rule.template).toContain('data-field="str"')
+    expect(saved.payload.rule.copy?.[0].label).toBe('코코포 API 복사')
     expect(await within(dialog).findByDisplayValue(new RegExp(`/share/${saved.id}$`))).toBeInTheDocument()
     fireEvent.click(within(dialog).getByRole('button', { name: '닫기' }))
     expect(screen.getByRole('button', { name: /공유 중/ })).toBeInTheDocument()
@@ -485,7 +490,15 @@ describe('공유 (4-4)', () => {
         format: 'orarchive-shared-sheet',
         v: 1,
         character: { name: '한서윤', profile: setFieldValue(setFieldValue(v.profile, 'name', '한서윤'), 'saying', '오늘도 무사히.') },
-        rule: { key: 'test-rule', name: '테스트 룰', fileVersion: 1, template: pkg.template, styles: '', tables: pkg.manifest.tables },
+        rule: {
+          key: 'test-rule',
+          name: '테스트 룰',
+          fileVersion: 1,
+          template: pkg.template,
+          styles: '',
+          tables: pkg.manifest.tables,
+          copy: pkg.manifest.copy,
+        },
         version: { name: '성장', values: { str: '12' } },
         colors: ['#336699', '#223344', '#88aacc', '#112233', '#eef3f8'],
       },
@@ -497,7 +510,27 @@ describe('공유 (4-4)', () => {
     expect(screen.getByText('버전 성장')).toBeInTheDocument()
     await waitFor(() => expect(q('[data-key="hp"]').textContent).toBe('34'))
     expect(q<HTMLInputElement>('[data-field="str"]').readOnly).toBe(true)
-    expect(screen.queryByRole('button', { name: /편집|공유|복사/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /편집|공유/ })).not.toBeInTheDocument()
+    // 코코포 API 복사: 공유한 버전의 값으로
+    const written: Record<string, Blob>[] = []
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { write: vi.fn((items: { parts: Record<string, Blob> }[]) => (written.push(items[0].parts), Promise.resolve())) },
+      configurable: true,
+    })
+    vi.stubGlobal(
+      'ClipboardItem',
+      class {
+        readonly parts: Record<string, Blob>
+        constructor(parts: Record<string, Blob>) {
+          this.parts = parts
+        }
+      },
+    )
+    fireEvent.click(screen.getByRole('button', { name: /코코포 API 복사/ }))
+    expect(await screen.findByText(/코코포리아 방에서/)).toBeInTheDocument()
+    const json = JSON.parse(await written[0]['text/plain'].text())
+    expect(json.data.name).toBe('한서윤')
+    expect(json.data.commands).toContain('CC<=60 힘 {체력}')
     cleanup()
     renderApp('/share/7c1e2a40-0000-4000-8000-0000000000ff', { client: fake.client })
     expect(await screen.findByText('공유가 끝났거나 없는 링크예요.')).toBeInTheDocument()

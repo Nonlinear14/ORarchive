@@ -9,6 +9,7 @@ import type { Json } from '../../lib/database.types'
 import { RepositoryError } from '../../lib/documents'
 import type { FolioClient } from '../../lib/supabase'
 import type { CharacterProfile } from '../character/model'
+import type { CopyDef } from './ccfolia'
 import type { RuleTable } from './formula'
 import type { SheetValues } from './sheetSpec'
 
@@ -18,7 +19,16 @@ export interface SharePayload {
   format: typeof SHARE_FORMAT
   v: 1
   character: { name: string; profile: CharacterProfile }
-  rule: { key: string; name: string; fileVersion: number; template: string; styles: string; tables: Record<string, RuleTable> }
+  rule: {
+    key: string
+    name: string
+    fileVersion: number
+    template: string
+    styles: string
+    tables: Record<string, RuleTable>
+    /** 코코포리아 복사 버튼 (룰 파일 copy) — 공유 페이지에서도 복사 (2026-11-30) */
+    copy?: CopyDef[]
+  }
   version: { name: string; values: SheetValues }
   /** 시트 색 1~5 */
   colors: string[]

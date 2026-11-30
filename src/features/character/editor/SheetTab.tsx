@@ -131,7 +131,7 @@ export function SheetTab({
       format: SHARE_FORMAT,
       v: 1,
       character: { name: who.name, profile },
-      rule: { key: file.key, name: file.name, fileVersion: file.version, template: file.template, styles: file.styles, tables },
+      rule: { key: file.key, name: file.name, fileVersion: file.version, template: file.template, styles: file.styles, tables, copy: copyDefs },
       version: { name: version.name.trim() || '이름 없는 버전', values },
       colors: sheetColors(profile),
     }

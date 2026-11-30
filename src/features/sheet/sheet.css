@@ -459,6 +459,13 @@
   color: var(--text-muted);
 }
 
+.shared-actions {
+  margin-left: auto;
+  display: inline-flex;
+  gap: 8px;
+  font-weight: 400;
+}
+
 .shared-foot {
   margin-top: 28px;
   font-size: 11px;
