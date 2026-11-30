@@ -378,3 +378,128 @@ describe('성장 자동 반영 (4-3)', () => {
     })
   })
 })
+
+describe('공유 (4-4)', () => {
+  const sheetOf = () => ({
+    id: 'sh-1',
+    ruleKey: 'test-rule',
+    rule: '테스트 룰',
+    versions: [
+      { id: 'v1', name: '기본', values: { str: '8' } },
+      { id: 'v2', name: '성장', values: { str: '12' } },
+    ],
+    current: 'v1',
+  })
+  const shareRows = (fake: Fake) =>
+    fake.control.tables.shared_sheets as {
+      id: string
+      sheet_id: string
+      version_id: string
+      payload: { character: { name: string }; version: { name: string; values: Record<string, unknown> }; rule: { template: string } }
+    }[]
+
+  it('공유하기 → 그 버전만 사본으로 저장, 링크 · 지금 내용으로 바꾸기 · 공유 해제', async () => {
+    const fake = createFakeSupabase()
+    withRule(fake)
+    const v = resolveCharacter(newCharacterContent(), '')
+    const profile = setFieldValue(setFieldValue(v.profile, 'name', '한서윤'), 'saying', '오늘도 무사히.')
+    const row = fake.control.insertDocument({
+      type: 'character',
+      title: '한서윤',
+      content: characterContent({ sheets: [sheetOf()] }, { profile, scenarios: [], rules: [] }),
+    })
+    renderApp(`/characters/${row.id}`, { client: fake.client })
+    fireEvent.click(await screen.findByRole('tab', { name: '캐릭터 시트' }))
+    // 내 룰 관리 링크는 시트 탭에 없다
+    await waitFor(() => expect(document.querySelector('.sheet-frame')?.shadowRoot?.querySelector('[data-field="str"]')).toBeTruthy())
+    expect(within(document.querySelector<HTMLElement>('.sheet-tab')!).queryByRole('link', { name: '내 룰 관리' })).not.toBeInTheDocument()
+    const shareBtn = await screen.findByRole('button', { name: /공유하기/ })
+    await waitFor(() => expect(shareBtn).toBeEnabled())
+    fireEvent.click(shareBtn)
+    let dialog = screen.getByRole('dialog', { name: '시트 공유' })
+    expect(within(dialog).getByText(/링크를 아는 누구나 로그인 없이 볼 수 있어요/)).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: '공유하기' }))
+    await waitFor(() => expect(shareRows(fake)).toHaveLength(1))
+    const saved = shareRows(fake)[0]
+    expect(saved).toMatchObject({ sheet_id: 'sh-1', version_id: 'v1' })
+    expect(saved.payload.character.name).toBe('한서윤')
+    expect(saved.payload.version).toEqual({ name: '기본', values: { str: '8' } })
+    expect(saved.payload.rule.template).toContain('data-field="str"')
+    expect(await within(dialog).findByDisplayValue(new RegExp(`/share/${saved.id}$`))).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: '닫기' }))
+    expect(screen.getByRole('button', { name: /공유 중/ })).toBeInTheDocument()
+
+    // 다른 버전은 따로 (공유 전)
+    fireEvent.change(screen.getByRole('combobox', { name: '버전' }), { target: { value: 'v2' } })
+    expect(await screen.findByRole('button', { name: /공유하기/ })).toBeInTheDocument()
+    fireEvent.change(screen.getByRole('combobox', { name: '버전' }), { target: { value: 'v1' } })
+
+    // 지금 내용으로 바꾸기: 편집 · 저장 뒤
+    fireEvent.click(screen.getByRole('button', { name: /^편집/ }))
+    expect(screen.getByRole('button', { name: /공유 중/ })).toBeDisabled()
+    await waitFor(() => expect(q<HTMLInputElement>('[data-field="str"]').readOnly).toBe(false))
+    fireEvent.input(q('[data-field="str"]'), { target: { value: '9' } })
+    fireEvent.click(screen.getByRole('button', { name: /^저장/ }))
+    await waitFor(() => expect(screen.getByRole('button', { name: /공유 중/ })).toBeEnabled())
+    expect(shareRows(fake)[0].payload.version.values.str).toBe('8')
+    fireEvent.click(screen.getByRole('button', { name: /공유 중/ }))
+    dialog = screen.getByRole('dialog', { name: '시트 공유' })
+    fireEvent.click(within(dialog).getByRole('button', { name: '지금 내용으로 바꾸기' }))
+    await waitFor(() => expect(shareRows(fake)[0].payload.version.values.str).toBe('9'))
+
+    // 공유 해제 (한 번 더 확인)
+    fireEvent.click(within(dialog).getByRole('button', { name: '공유 해제' }))
+    fireEvent.click(within(within(dialog).getByRole('group', { name: '공유 해제 확인' })).getByRole('button', { name: '공유 해제' }))
+    await waitFor(() => expect(shareRows(fake)).toHaveLength(0))
+    expect(await screen.findByRole('button', { name: /공유하기/ })).toBeInTheDocument()
+  })
+
+  it('버전을 지우고 저장하면 그 버전의 공유도 해제된다', async () => {
+    const fake = createFakeSupabase()
+    withRule(fake)
+    const row = await openSheetTab(fake, character('한서윤', { sheets: [sheetOf()] }))
+    fake.control.tables.shared_sheets.push(
+      { id: 'share-a', owner_id: 'user-1', document_id: row.id, sheet_id: 'sh-1', version_id: 'v1', payload: {}, updated_at: '2026-11-30T00:00:00Z' },
+      { id: 'share-b', owner_id: 'user-1', document_id: row.id, sheet_id: 'sh-1', version_id: 'v2', payload: {}, updated_at: '2026-11-30T00:00:00Z' },
+    )
+    fireEvent.click(screen.getByRole('button', { name: /편집/ }))
+    fireEvent.click(await screen.findByRole('button', { name: '버전 지우기' }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: '버전을 지울까요?' })).getByRole('button', { name: '버전 지우기' }))
+    fireEvent.click(screen.getByRole('button', { name: /^저장/ }))
+    await waitFor(() => expect(shareRows(fake).map((r) => r.id)).toEqual(['share-b']))
+  })
+
+  it('공유 페이지: 로그인 없이 인적사항 + 그 버전의 시트, 없는 링크는 안내', async () => {
+    const fake = createFakeSupabase()
+    const doc = fake.control.insertDocument({ type: 'character', title: '한서윤', content: character('한서윤') })
+    const pkg = buildRulePackage({ manifest, html, css: '', images: {} })
+    const v = resolveCharacter(newCharacterContent(), '')
+    fake.control.tables.shared_sheets.push({
+      id: '7c1e2a40-0000-4000-8000-000000000001',
+      owner_id: 'user-1',
+      document_id: doc.id,
+      sheet_id: 'sh-1',
+      version_id: 'v2',
+      updated_at: '2026-11-30T00:00:00Z',
+      payload: {
+        format: 'orarchive-shared-sheet',
+        v: 1,
+        character: { name: '한서윤', profile: setFieldValue(setFieldValue(v.profile, 'name', '한서윤'), 'saying', '오늘도 무사히.') },
+        rule: { key: 'test-rule', name: '테스트 룰', fileVersion: 1, template: pkg.template, styles: '', tables: pkg.manifest.tables },
+        version: { name: '성장', values: { str: '12' } },
+        colors: ['#336699', '#223344', '#88aacc', '#112233', '#eef3f8'],
+      },
+    })
+    fake.control.setUser(null)
+    renderApp('/share/7c1e2a40-0000-4000-8000-000000000001', { client: fake.client })
+    expect(await screen.findByRole('heading', { name: '한서윤' })).toBeInTheDocument()
+    expect(screen.getByText('오늘도 무사히.')).toBeInTheDocument()
+    expect(screen.getByText('버전 성장')).toBeInTheDocument()
+    await waitFor(() => expect(q('[data-key="hp"]').textContent).toBe('34'))
+    expect(q<HTMLInputElement>('[data-field="str"]').readOnly).toBe(true)
+    expect(screen.queryByRole('button', { name: /편집|공유|복사/ })).not.toBeInTheDocument()
+    cleanup()
+    renderApp('/share/7c1e2a40-0000-4000-8000-0000000000ff', { client: fake.client })
+    expect(await screen.findByText('공유가 끝났거나 없는 링크예요.')).toBeInTheDocument()
+  })
+})

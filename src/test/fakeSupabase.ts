@@ -43,7 +43,7 @@ const pgError = (message: string, code = ''): PgError => ({ message, code, detai
 
 export function createFakeSupabase(options: FakeSupabaseOptions = {}) {
   let currentUser: User | null = options.user === undefined ? makeUser() : options.user
-  const tables: Record<string, Row[]> = { profiles: [], projects: [], documents: [], rule_files: [] }
+  const tables: Record<string, Row[]> = { profiles: [], projects: [], documents: [], rule_files: [], shared_sheets: [] }
   const authListeners = new Set<(event: string, session: Session | null) => void>()
   let idSeq = 0
   // 인스턴스마다 다른 id — 앱 전역 PendingStore(메모리) 기록이 테스트 사이에 섞이지 않게
@@ -160,8 +160,8 @@ export function createFakeSupabase(options: FakeSupabaseOptions = {}) {
                 version: 1,
                 deleted_at: null,
               }
-            : table === 'rule_files'
-              ? { id: `rule-${idPrefix}-${++idSeq}`, owner_id: currentUser.id }
+            : table === 'rule_files' || table === 'shared_sheets'
+              ? { id: `${table === 'rule_files' ? 'rule' : 'share'}-${idPrefix}-${++idSeq}`, owner_id: currentUser.id }
               : { id: `row-${++idSeq}` }
         const row: Row = { ...base, created_at: now(), updated_at: now(), ...payload }
         if (table === 'rule_files' && tables.rule_files.some((r) => r.owner_id === row.owner_id && r.rule_key === row.rule_key)) {
@@ -272,8 +272,14 @@ export function createFakeSupabase(options: FakeSupabaseOptions = {}) {
     },
   }
 
-  async function rpc(name: string) {
+  async function rpc(name: string, args?: Record<string, unknown>) {
     control.rpcCalls.push(name)
+    if (name === 'get_shared_sheet') {
+      // 로그인과 상관없이 id 를 아는 한 건만 (캐릭터가 휴지통에 있으면 없음)
+      const row = tables.shared_sheets.find((r) => r.id === args?.share_id)
+      const doc = row && tables.documents.find((d) => d.id === row.document_id && !d.deleted_at)
+      return { data: row && doc ? { payload: row.payload, updated_at: row.updated_at } : null, error: null }
+    }
     if (name === 'delete_my_account' && currentUser) {
       const uid = currentUser.id
       tables.documents = tables.documents.filter((r) => r.owner_id !== uid)

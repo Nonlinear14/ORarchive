@@ -35,7 +35,7 @@ export default function RulesPage() {
     <>
       <PageHeading
         eyebrow="SETTING / RULES"
-        title="내 룰"
+        title="내 룰 관리"
         description="운영자에게 받은 룰 파일을 등록하면 캐릭터마다 그 룰의 시트를 만들 수 있어요."
         action={
           <button type="button" className="btn primary" onClick={() => setRegistering(true)}>

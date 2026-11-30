@@ -27,38 +27,150 @@ const Roll20CodeEditorPage = lazy(() => import('./features/roll20code/editor/Rol
 const CharacterArchivePage = lazy(() => import('./features/character/pages/CharacterArchivePage'))
 const CharacterEditorPage = lazy(() => import('./features/character/editor/CharacterEditorPage'))
 const RulesPage = lazy(() => import('./features/sheet/pages/RulesPage'))
+const SharedSheetPage = lazy(() => import('./features/sheet/pages/SharedSheetPage'))
 
 function Lazy({ children }: { children: ReactNode }) {
   return <Suspense fallback={<LoadingState label="화면을 불러오는 중…" />}>{children}</Suspense>
 }
 
 /** 실제 화면이 있는 경로 (나머지 내비 경로는 '준비 중' 자리표시) */
-const implemented = new Set(['/', '/settings', '/settings/rules', '/characters', '/templates', '/studio/handout', '/studio/roll20code', '/logs', '/studio/log/roll20', '/studio/log/ccfolia'])
+const implemented = new Set([
+  '/',
+  '/settings',
+  '/settings/rules',
+  '/characters',
+  '/templates',
+  '/studio/handout',
+  '/studio/roll20code',
+  '/logs',
+  '/studio/log/roll20',
+  '/studio/log/ccfolia',
+])
 
 export function App() {
   return (
     <PendingSyncProvider>
       <AuthRedirects />
       <Routes>
+        {/* 공유한 캐릭터 시트: 로그인 없이, 사이트 틀(사이드바) 없이 (4-4) */}
+        <Route
+          path="/share/:id"
+          element={
+            <Lazy>
+              <SharedSheetPage />
+            </Lazy>
+          }
+        />
         <Route element={<AppShell />}>
           <Route path="/login" element={<LoginPage />} />
           <Route element={<RequireAuth />}>
             <Route index element={<HomePage />} />
             <Route path="/settings" element={<SettingsPage />} />
-            <Route path="/settings/rules" element={<Lazy><RulesPage /></Lazy>} />
+            <Route
+              path="/settings/rules"
+              element={
+                <Lazy>
+                  <RulesPage />
+                </Lazy>
+              }
+            />
             <Route path="/documents/:id" element={<DocumentPage />} />
-            <Route path="/templates" element={<Lazy><HandoutArchivePage /></Lazy>} />
-            <Route path="/studio/handout" element={<Lazy><TemplateEditorPage /></Lazy>} />
-            <Route path="/studio/handout/:id" element={<Lazy><HandoutStudioPage /></Lazy>} />
-            <Route path="/studio/roll20code" element={<Lazy><Roll20CodeStartPage /></Lazy>} />
-            <Route path="/studio/roll20code/:id" element={<Lazy><Roll20CodeEditorPage /></Lazy>} />
-            <Route path="/characters" element={<Lazy><CharacterArchivePage /></Lazy>} />
-            <Route path="/characters/:id" element={<Lazy><CharacterEditorPage /></Lazy>} />
-            <Route path="/logs" element={<Lazy><LogListPage /></Lazy>} />
-            <Route path="/studio/log/roll20" element={<Lazy><Roll20LogStartPage /></Lazy>} />
-            <Route path="/studio/log/roll20/:id" element={<Lazy><Roll20LogEditorPage /></Lazy>} />
-            <Route path="/studio/log/ccfolia" element={<Lazy><CcfoliaLogStartPage /></Lazy>} />
-            <Route path="/studio/log/ccfolia/:id" element={<Lazy><CcfoliaLogEditorPage /></Lazy>} />
+            <Route
+              path="/templates"
+              element={
+                <Lazy>
+                  <HandoutArchivePage />
+                </Lazy>
+              }
+            />
+            <Route
+              path="/studio/handout"
+              element={
+                <Lazy>
+                  <TemplateEditorPage />
+                </Lazy>
+              }
+            />
+            <Route
+              path="/studio/handout/:id"
+              element={
+                <Lazy>
+                  <HandoutStudioPage />
+                </Lazy>
+              }
+            />
+            <Route
+              path="/studio/roll20code"
+              element={
+                <Lazy>
+                  <Roll20CodeStartPage />
+                </Lazy>
+              }
+            />
+            <Route
+              path="/studio/roll20code/:id"
+              element={
+                <Lazy>
+                  <Roll20CodeEditorPage />
+                </Lazy>
+              }
+            />
+            <Route
+              path="/characters"
+              element={
+                <Lazy>
+                  <CharacterArchivePage />
+                </Lazy>
+              }
+            />
+            <Route
+              path="/characters/:id"
+              element={
+                <Lazy>
+                  <CharacterEditorPage />
+                </Lazy>
+              }
+            />
+            <Route
+              path="/logs"
+              element={
+                <Lazy>
+                  <LogListPage />
+                </Lazy>
+              }
+            />
+            <Route
+              path="/studio/log/roll20"
+              element={
+                <Lazy>
+                  <Roll20LogStartPage />
+                </Lazy>
+              }
+            />
+            <Route
+              path="/studio/log/roll20/:id"
+              element={
+                <Lazy>
+                  <Roll20LogEditorPage />
+                </Lazy>
+              }
+            />
+            <Route
+              path="/studio/log/ccfolia"
+              element={
+                <Lazy>
+                  <CcfoliaLogStartPage />
+                </Lazy>
+              }
+            />
+            <Route
+              path="/studio/log/ccfolia/:id"
+              element={
+                <Lazy>
+                  <CcfoliaLogEditorPage />
+                </Lazy>
+              }
+            />
             {/* 예전 주소 */}
             <Route path="/studio/log" element={<Navigate to="/logs" replace />} />
             <Route path="/templates/roll20" element={<Navigate to="/templates" replace />} />

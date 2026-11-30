@@ -1,5 +1,5 @@
 /**
- * supabase/migrations/0001_init.sql · 0002 · 0003(rule_files) 과 1:1로 맞춘 수동 타입.
+ * supabase/migrations/0001_init.sql · 0002 · 0003(rule_files) · 0004(shared_sheets) 와 1:1로 맞춘 수동 타입.
  * (supabase gen types 형식을 따른다. 스키마를 바꾸면 이 파일도 함께 고친다.)
  * text + CHECK 제약 컬럼은 리터럴 유니온으로 좁혀 두었다.
  */
@@ -143,12 +143,42 @@ export type Database = {
         }
         Relationships: []
       }
+      shared_sheets: {
+        Row: {
+          id: string
+          owner_id: string
+          document_id: string
+          sheet_id: string
+          version_id: string
+          payload: { [key: string]: Json | undefined }
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          owner_id?: string
+          document_id: string
+          sheet_id: string
+          version_id: string
+          payload: { [key: string]: Json | undefined }
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          payload?: { [key: string]: Json | undefined }
+        }
+        Relationships: []
+      }
     }
     Views: { [_ in never]: never }
     Functions: {
       delete_my_account: {
         Args: Record<PropertyKey, never>
         Returns: undefined
+      }
+      get_shared_sheet: {
+        Args: { share_id: string }
+        Returns: Json
       }
     }
     Enums: { [_ in never]: never }

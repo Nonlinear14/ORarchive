@@ -110,7 +110,7 @@ export const navSections: NavSection[] = [
       },
       {
         path: '/settings/rules',
-        label: '내 룰',
+        label: '내 룰 관리',
         icon: 'library',
         eyebrow: 'SETTING / RULES',
         description: '운영자에게 받은 룰 파일을 등록하고 칩 색을 정하세요.',

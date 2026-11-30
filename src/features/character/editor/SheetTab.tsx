@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router'
 import { ConfirmDialog } from '../../../components/ConfirmDialog'
 import { Icon } from '../../../components/Icon'
 import { LoadingState } from '../../../components/LoadingState'
@@ -8,6 +7,8 @@ import { buildCcfolia, readCopyDefs } from '../../sheet/ccfolia'
 import type { RuleTable } from '../../sheet/formula'
 import { RuleRegisterDialog } from '../../sheet/RuleRegisterDialog'
 import { toneFor, useRuleFiles, type RuleFileFull, type RuleFileMeta } from '../../sheet/ruleStore'
+import { ShareDialog } from '../../sheet/ShareDialog'
+import { useShares, SHARE_FORMAT, type SharePayload } from '../../sheet/shareStore'
 import { SheetFrame } from '../../sheet/SheetFrame'
 import { analyzeTemplate, computeSheet, type SheetValues } from '../../sheet/sheetSpec'
 import '../../sheet/sheet.css'
@@ -28,22 +29,24 @@ import {
   type SheetVersion,
 } from '../model'
 
-const RULES_PATH = '/settings/rules'
-
 /**
  * 캐릭터 시트 탭 (4-2, 2026-11-29): 룰마다 시트 하나 (작은 룰 탭), 편집 화면에서 "+ 룰 추가".
  * 보기 · 편집 · 수동 저장은 캐릭터 화면과 같다. 룰 파일이 계정에서 지워졌으면 값은 그대로 두고 안내만.
  * 4-3 (2026-11-30): 룰 탭 오른쪽에 버전(고르기 · 편집에서 이름 · 복사 · 지우기), 오른쪽 끝에 룰 파일의 복사 버튼
- * (코코포리아, 룰 파일 copy) · 룰 추가 · 시트 지우기(`delete sheet`) · 내 룰 관리 — 한 줄(좁으면 아래로 넘어감).
+ * (코코포리아, 룰 파일 copy) · 공유하기(4-4) · 룰 추가 · 시트 지우기(`delete sheet`) — 한 줄(좁으면 아래로 넘어감).
+ * 내 룰 관리 링크는 시트 탭에 두지 않는다 (사이드바 설정 > 내 룰 관리, 2026-11-30).
  * 보기 화면에서 다른 버전을 고르면 열어 보기만 한다 (저장 값 current 는 편집 화면에서 고를 때만 바뀜).
  */
 export function SheetTab({
+  documentId,
   sheets,
   profile,
   editing,
   onChange,
   onToast,
 }: {
+  /** 저장된 캐릭터 문서 id (새 캐릭터는 null — 공유 없음) */
+  documentId: string | null
   sheets: CharacterSheet[]
   profile: CharacterProfile
   editing: boolean
@@ -61,6 +64,8 @@ export function SheetTab({
   const selected = sheets.find((s) => s.id === picked) ?? sheets[0]
   const meta = selected ? ruleFiles.rules.find((r) => r.key === selected.ruleKey) : undefined
   const loaded = useRuleFull(meta, ruleFiles.getFull, ruleFiles.status)
+  const shares = useShares(documentId)
+  const [sharing, setSharing] = useState(false)
 
   const add = (rule: RuleFileMeta) => {
     const next = addSheet(sheets, rule.key, rule.name)
@@ -116,6 +121,19 @@ export function SheetTab({
       )
     } catch {
       onToast('코코포리아 말을 만들지 못했어요.', 'error')
+    }
+  }
+
+  const share = shares.rows.find((r) => r.sheet_id === selected.id && r.version_id === version.id) ?? null
+  const payload = (): SharePayload => {
+    if (!file) throw new Error('룰 파일을 불러온 뒤에 공유할 수 있어요.')
+    return {
+      format: SHARE_FORMAT,
+      v: 1,
+      character: { name: who.name, profile },
+      rule: { key: file.key, name: file.name, fileVersion: file.version, template: file.template, styles: file.styles, tables },
+      version: { name: version.name.trim() || '이름 없는 버전', values },
+      colors: sheetColors(profile),
     }
   }
 
@@ -191,15 +209,23 @@ export function SheetTab({
               <Icon name="copy" /> {d.label}
             </button>
           ))}
+          {documentId && (
+            <button
+              type="button"
+              className={`btn small${share ? ' is-shared' : ''}`}
+              disabled={editing || !file || shares.status !== 'ready'}
+              title={editing ? '저장한 뒤에 공유할 수 있어요' : undefined}
+              onClick={() => setSharing(true)}
+            >
+              <Icon name="link" /> {share ? '공유 중' : '공유하기'}
+            </button>
+          )}
           {editing && <AddRule rules={ruleFiles.rules} sheets={sheets} onAdd={add} onRegister={() => setRegistering(true)} compact />}
           {editing && (
             <button type="button" className="btn small danger" onClick={() => setRemoving(true)}>
               <Icon name="trash" /> 시트 지우기
             </button>
           )}
-          <Link className="text-link" to={RULES_PATH}>
-            내 룰 관리
-          </Link>
         </div>
       </div>
       <SheetBody
@@ -228,6 +254,28 @@ export function SheetTab({
             onChange(removeSheet(sheets, selected.id))
             setPicked(null)
             setRemoving(false)
+          }}
+        />
+      )}
+      {sharing && documentId && shares.repo && (
+        <ShareDialog
+          title={`${file?.name ?? selected.rule} · ${version.name.trim() || '이름 없는 버전'}`}
+          share={share}
+          onClose={() => setSharing(false)}
+          onShare={async () => {
+            await shares.repo!.create(documentId, selected.id, version.id, payload())
+            await shares.reload()
+          }}
+          onRefresh={async () => {
+            await shares.repo!.refresh(share!.id, payload())
+            await shares.reload()
+            onToast('링크 내용을 지금 내용으로 바꿨어요.')
+          }}
+          onUnshare={async () => {
+            await shares.repo!.remove(share!.id)
+            await shares.reload()
+            setSharing(false)
+            onToast('공유를 해제했어요.')
           }}
         />
       )}

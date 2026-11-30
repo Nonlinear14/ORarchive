@@ -27,6 +27,7 @@ import {
   setFieldValue,
   themeColor,
   applyGrowth,
+  type CharacterSheet,
   type CharacterView,
   type GrowthItem,
   type ScenarioRecord,
@@ -36,6 +37,8 @@ import { ProfileTab } from './ProfileTab'
 import { ProfileView } from './ProfileView'
 import { ScenarioTab } from './ScenarioTab'
 import { SheetTab } from './SheetTab'
+import { createShareRepository } from '../../sheet/shareStore'
+import type { FolioClient } from '../../../lib/supabase'
 import { useGrowthTargets } from './useGrowthTargets'
 import { useRuleFiles } from '../../sheet/ruleStore'
 
@@ -63,6 +66,18 @@ interface EditorProps {
   children?: ReactNode
 }
 
+/** 저장한 뒤: 지운 시트 · 버전의 공유를 함께 해제 (4-4). 실패해도 다음 저장 때 다시 해 본다 */
+async function unshareRemoved(client: FolioClient, documentId: string, sheets: CharacterSheet[]) {
+  try {
+    const repo = createShareRepository(client)
+    const rows = await repo.listForDocument(documentId)
+    const alive = new Set(sheets.flatMap((s) => s.versions.map((v) => `${s.id}/${v.id}`)))
+    await Promise.all(rows.filter((r) => !alive.has(`${r.sheet_id}/${r.version_id}`)).map((r) => repo.remove(r.id)))
+  } catch {
+    // 공유 정리는 다음 저장 때 다시
+  }
+}
+
 /** 캐릭터 화면: 보기(캐릭터 삭제 · 편집) ↔ 편집(취소 · 저장). 인적사항 · 캐릭터 시트(룰별, 4-2) · 시나리오 기록 */
 function CharacterEditor({ doc, draft, status, isNew, dirty, editing, edit, save, onStartEdit, onCancel, onDelete, children }: EditorProps) {
   const view = useMemo(() => resolveCharacter(draft.content, draft.title), [draft.content, draft.title])
@@ -72,6 +87,7 @@ function CharacterEditor({ doc, draft, status, isNew, dirty, editing, edit, save
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const ruleFiles = useRuleFiles()
+  const { client } = useAuth()
   // 시트는 시트를 고칠 때만 저장 값에 쓴다 (저장된 값은 사용자가 고칠 때만 바꾼다)
   const update = (next: Partial<Pick<CharacterView, 'profile' | 'scenarios' | 'sheets'>>) => {
     const merged = { ...view, ...next }
@@ -104,7 +120,10 @@ function CharacterEditor({ doc, draft, status, isNew, dirty, editing, edit, save
     setBusy(true)
     const ok = await save().catch(() => false)
     setBusy(false)
-    if (ok) show('저장했어요.')
+    if (ok) {
+      show('저장했어요.')
+      if (!isNew && client) void unshareRemoved(client, doc.id, view.sheets)
+    }
     // 저장된 문서의 저장 실패 · 충돌은 머리 아래 안내(SyncNotices)가 알린다
     else if (isNew) show('저장하지 못했어요. 고친 내용은 이 화면에 그대로 있어요.', 'error')
   }
@@ -203,7 +222,14 @@ function CharacterEditor({ doc, draft, status, isNew, dirty, editing, edit, save
         {tab === 'profile' &&
           (editing ? <ProfileTab profile={view.profile} onChange={(profile) => update({ profile })} /> : <ProfileView profile={view.profile} />)}
         {tab === 'sheet' && (
-          <SheetTab sheets={view.sheets} profile={view.profile} editing={editing} onChange={(sheets) => update({ sheets })} onToast={show} />
+          <SheetTab
+            documentId={isNew ? null : doc.id}
+            sheets={view.sheets}
+            profile={view.profile}
+            editing={editing}
+            onChange={(sheets) => update({ sheets })}
+            onToast={show}
+          />
         )}
         {tab === 'scenario' && (
           <ScenarioTab
