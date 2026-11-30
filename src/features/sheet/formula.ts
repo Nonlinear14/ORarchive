@@ -5,8 +5,10 @@
  * - 값: 숫자 · 글자 · 참/거짓 (목록 칸 모음은 값의 배열)
  * - 이름: `STR` (시트 칸 · 계산 칸 이름), `@name` (목록 한 줄 안의 칸), `weapons.dmg` (목록의 그 칸 모두)
  * - 연산: + - * / %  ·  = == != <> < <= > >=  ·  && || !  ·  & (글자 잇기)  ·  ( )
- * - 함수: IF AND OR NOT MIN MAX SUM AVG ROUND FLOOR CEIL TRUNC ABS COUNT CONCAT JOIN LOOKUP INDEX INLIST
+ * - 함수: IF AND OR NOT MIN MAX SUM AVG ROUND FLOOR CEIL TRUNC ABS COUNT CONCAT JOIN LOOKUP INDEX INLIST PICK NUM
  *   INLIST(글, 이름): 쉼표(, ， 、)로 나눈 글에 이름이 있으면 참 (앞뒤 · 사이 띄어쓰기 무시)
+ *   PICK(글, 목록): "1+3" 처럼 적은 줄 번호(1부터, + , 띄어쓰기로 나눔)의 값들 (2026-11-30)
+ *   NUM(값, 기본값): 숫자로 읽을 수 없으면 기본값(없으면 0) — 목록이면 하나씩
  */
 
 export type Scalar = number | string | boolean
@@ -178,6 +180,8 @@ export const FUNCTIONS = new Set([
   'LOOKUP',
   'INDEX',
   'INLIST',
+  'PICK',
+  'NUM',
 ])
 
 /** 식이 쓰는 이름 (검사용) */
@@ -471,6 +475,30 @@ function call(node: Extract<Node, { t: 'call' }>, env: FormulaEnv): Value {
           .split(/[,，、]/)
           .some((part) => norm(part) === target),
       )
+    }
+    case 'PICK': {
+      need(2)
+      const v = ev(1)
+      const arr = Array.isArray(v) ? v : [v]
+      return toText(ev(0))
+        .split(/[+,，\s]+/)
+        .filter((t) => /^\d+$/.test(t))
+        .map((t) => Number(t) - 1)
+        .filter((i) => i >= 0 && i < arr.length)
+        .map((i) => arr[i])
+    }
+    case 'NUM': {
+      need(1, 2)
+      const fallback = args[1] ? toNumber(ev(1)) : 0
+      const one = (x: Scalar): number => {
+        if (typeof x === 'number') return x
+        if (typeof x === 'boolean') return x ? 1 : 0
+        const t = x.trim()
+        const n = Number(t)
+        return t === '' || Number.isNaN(n) ? fallback : n
+      }
+      const v = ev(0)
+      return Array.isArray(v) ? v.map(one) : one(v)
     }
     default:
       throw new FormulaError(`모르는 함수: ${fn}`)

@@ -3,7 +3,7 @@
  *
  *   "copy": [{
  *     "label": "코코포 API 복사",
- *     "name": "{식}" (없으면 캐릭터 이름),  "memo": "글",  "initiative": "식",
+ *     "name": "{식}" (없으면 캐릭터 이름),  "nameSuffix": "의 종자" (캐릭터 이름 뒤에 붙임, 2026-11-30),  "memo": "글",  "initiative": "식",
  *     "status": [{ "label": "HP", "value": "식", "max": "식" }],
  *     "params": [{ "label": "DB", "value": "식", "if": "식" }],     ← status · params 도 "if" 가 참일 때만 (2026-11-30)
  *     "commands": [
@@ -34,6 +34,7 @@ export interface CopyLine {
 export interface CopyDef {
   label: string
   name?: string
+  nameSuffix?: string
   memo?: string
   initiative?: string
   status: { label: string; value: string; max?: string; if?: string }[]
@@ -79,6 +80,7 @@ export function readCopyDefs(raw: unknown, problems: string[]): CopyDef[] {
     return {
       label: label || `코코포리아 복사 ${i + 1}`,
       ...(typeof o.name === 'string' ? { name: o.name } : {}),
+      ...(typeof o.nameSuffix === 'string' ? { nameSuffix: o.nameSuffix } : {}),
       ...(typeof o.memo === 'string' ? { memo: o.memo } : {}),
       ...(typeof o.initiative === 'string' ? { initiative: o.initiative } : {}),
       status,
@@ -232,7 +234,7 @@ export function buildCcfolia(def: CopyDef, results: SheetResults, who: { name: s
   return {
     kind: 'character',
     data: {
-      name: def.name ? fill(results, def.name) : who.name,
+      name: def.name ? fill(results, def.name) : who.name + (def.nameSuffix ?? ''),
       memo: def.memo ? fill(results, def.memo) : '',
       initiative: def.initiative ? num(run(results, def.initiative)) : 0,
       status: def.status.filter((s) => !s.if || truthy(run(results, s.if))).map((s) => {

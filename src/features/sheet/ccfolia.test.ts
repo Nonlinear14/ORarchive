@@ -66,6 +66,8 @@ describe('코코포리아 복사 (4-3)', () => {
     const off = buildCcfolia(def, computeSheet(spec, {}, pkg.manifest.tables), { name: 'x', color: '#000000' })
     expect(off.data.status).toEqual([])
     expect(off.data.params.map((x) => x.label)).toEqual(['항상'])
+    const [sv] = readCopyDefs([{ label: '종자', nameSuffix: '의 종자', commands: [] }], problems)
+    expect(buildCcfolia(sv, computeSheet(spec, {}, pkg.manifest.tables), { name: '한서윤', color: '#000000' }).data.name).toBe('한서윤의 종자')
     const bad = readCopyDefs([{ label: 'b', params: [{ label: 'p', value: '1', if: 'nope' }] }], problems)
     expect(validateCopyDefs(bad, specScope(spec, pkg.manifest.tables)).join('\n')).toMatch(/모르는 이름 nope/)
   })

@@ -63,6 +63,15 @@ describe('계산식', () => {
     expect(run('TRUNC(-1.7)')).toBe(-1)
   })
 
+  it('PICK · NUM: 줄 번호로 고르고, 숫자가 아닌 값은 기본값', () => {
+    const e = env({ sel: '1+3, 9 2', bad: '' }, { fx: [{ name: '가', d: '2' }, { name: '나', d: '효과' }, { name: '다', d: '3' }] })
+    expect(run('JOIN(PICK(sel, fx.name), "+")', e)).toBe('가+다+나')
+    expect(run('SUM(NUM(PICK(sel, fx.d)))', e)).toBe(5)
+    expect(run('COUNT(PICK(bad, fx.name))', e)).toBe(0)
+    expect(run('NUM("x", 7)', e)).toBe(7)
+    expect(run('NUM(" 4 ")', e)).toBe(4)
+  })
+
   it('INLIST: 쉼표로 나눈 글에 이름이 있는지', () => {
     const e = env({ fear: '소각, 연심 ，죽 음、꿈', none: '' })
     expect(run('INLIST(fear, "소각")', e)).toBe(true)
