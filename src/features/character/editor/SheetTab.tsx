@@ -140,25 +140,15 @@ export function SheetTab({
   return (
     <div className="sheet-tab">
       <div className="sheet-bar">
-        <div className="sheet-rules" role="tablist" aria-label="룰 시트">
-          {sheets.map((s) => {
+        <RulePicker
+          options={sheets.map((s) => {
             const m = ruleFiles.rules.find((r) => r.key === s.ruleKey)
             const name = m?.name ?? s.rule
-            return (
-              <button
-                key={s.id}
-                type="button"
-                role="tab"
-                aria-selected={s.id === selected.id}
-                className={`sheet-rule-tab${s.id === selected.id ? ' is-on' : ''}`}
-                onClick={() => setPicked(s.id)}
-              >
-                <span className={`tone-dot rule-tone-${m?.color ?? toneFor(name, ruleFiles.rules)}`} aria-hidden="true" />
-                {name}
-              </button>
-            )
+            return { id: s.id, name, tone: m?.color ?? toneFor(name, ruleFiles.rules) }
           })}
-        </div>
+          value={selected.id}
+          onPick={setPicked}
+        />
         <div className="sheet-versions">
           <select
             className="field-input sheet-version-pick"
@@ -370,6 +360,102 @@ function AddRule({
           >
             새 룰 파일 등록…
           </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/**
+ * 룰 고르기 (2026-11-30): 룰이 여럿이면 지금 룰 칩을 누르면 아래로 룰 목록이 열린다 (화살표 없음).
+ * 목록 안에 색 점을 넣으려고 select 대신 버튼 + listbox. ↑↓ 이동 · Enter 고르기 · Esc 닫기. 룰이 하나면 칩만
+ */
+function RulePicker({ options, value, onPick }: { options: { id: string; name: string; tone: number }[]; value: string; onPick(id: string): void }) {
+  const [open, setOpen] = useState(false)
+  const [active, setActive] = useState(0)
+  const boxRef = useRef<HTMLDivElement>(null)
+  const btnRef = useRef<HTMLButtonElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
+  const current = options.find((o) => o.id === value) ?? options[0]
+  useEffect(() => {
+    if (!open) return
+    const close = (e: MouseEvent) => {
+      if (!boxRef.current?.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener('mousedown', close)
+    return () => document.removeEventListener('mousedown', close)
+  }, [open])
+  useEffect(() => {
+    if (open) listRef.current?.querySelectorAll<HTMLElement>('[role="option"]')[active]?.focus()
+  }, [open, active])
+  const chip = (o: { name: string; tone: number }) => (
+    <>
+      <span className={`tone-dot rule-tone-${o.tone}`} aria-hidden="true" />
+      {o.name}
+    </>
+  )
+  if (options.length <= 1) {
+    return (
+      <div className="sheet-rule-pick single" aria-label="룰">
+        {current && chip(current)}
+      </div>
+    )
+  }
+  const openList = () => {
+    setActive(Math.max(0, options.findIndex((o) => o.id === value)))
+    setOpen(true)
+  }
+  const pick = (id: string) => {
+    setOpen(false)
+    onPick(id)
+    btnRef.current?.focus()
+  }
+  const onListKey = (e: React.KeyboardEvent) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      setActive((i) => (i + (e.key === 'ArrowDown' ? 1 : options.length - 1)) % options.length)
+    } else if (e.key === 'Escape') {
+      e.preventDefault()
+      setOpen(false)
+      btnRef.current?.focus()
+    } else if (e.key === 'Tab') setOpen(false)
+  }
+  return (
+    <div className="sheet-rule-box" ref={boxRef}>
+      <button
+        ref={btnRef}
+        type="button"
+        className="sheet-rule-pick"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={`룰: ${current?.name ?? ''}`}
+        title="룰 바꾸기"
+        onClick={() => (open ? setOpen(false) : openList())}
+        onKeyDown={(e) => {
+          if (!open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+            e.preventDefault()
+            openList()
+          }
+        }}
+      >
+        {current && chip(current)}
+      </button>
+      {open && (
+        <div className="sheet-rule-list" role="listbox" aria-label="룰" ref={listRef} onKeyDown={onListKey}>
+          {options.map((o, i) => (
+            <button
+              key={o.id}
+              type="button"
+              role="option"
+              aria-selected={o.id === value}
+              tabIndex={i === active ? 0 : -1}
+              className={o.id === value ? 'is-on' : undefined}
+              onClick={() => pick(o.id)}
+              onMouseEnter={() => setActive(i)}
+            >
+              {chip(o)}
+            </button>
+          ))}
         </div>
       )}
     </div>

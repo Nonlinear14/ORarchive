@@ -70,7 +70,9 @@ describe('캐릭터 시트 (4-2)', () => {
     fireEvent.click(await screen.findByRole('button', { name: /룰 추가/ }))
     fireEvent.click(screen.getByRole('menuitem', { name: '테스트 룰' }))
     await waitFor(() => expect(document.querySelector('.sheet-frame')?.shadowRoot?.querySelector('[data-field="str"]')).toBeTruthy())
-    expect(screen.getByRole('tab', { name: '테스트 룰' })).toHaveAttribute('aria-selected', 'true')
+    // 룰이 하나면 고르기 목록 없이 칩만
+    expect(document.querySelector('.sheet-rule-pick.single')?.textContent).toBe('테스트 룰')
+    expect(screen.queryByRole('button', { name: /^룰:/ })).toBeNull()
 
     // 시작값 5 · 5 · 5 → 체력 20, 직업 점수(재주×4) 20
     expect(q('[data-key="hp"]').textContent).toBe('20')
@@ -126,6 +128,34 @@ describe('캐릭터 시트 (4-2)', () => {
     expect(q<HTMLElement>('.memo').hidden).toBe(true)
     expect(q<HTMLElement>('.side').hidden).toBe(true)
     expect([...sheetRoot().querySelectorAll<HTMLElement>('[data-row-index]')].map((r) => r.hidden)).toEqual([true, true, false])
+  })
+
+  it('룰이 여럿이면 룰 칩을 눌러 목록에서 고른다 (↑↓ · Enter · Esc)', async () => {
+    const fake = createFakeSupabase()
+    withRule(fake)
+    const a = { id: 'sh-a', ruleKey: 'test-rule', rule: '테스트 룰', versions: [{ id: 'va', name: '기본', values: {} }], current: 'va' }
+    const b = { id: 'sh-b', ruleKey: 'gone-rule', rule: '사라진 룰', versions: [{ id: 'vb', name: '기본', values: {} }], current: 'vb' }
+    await openSheetTab(fake, character('한서윤', { sheets: [a, b] }))
+    const pick = await screen.findByRole('button', { name: '룰: 테스트 룰' })
+    expect(pick).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(pick)
+    const list = screen.getByRole('listbox', { name: '룰' })
+    const opts = within(list).getAllByRole('option')
+    expect(opts.map((o) => o.textContent)).toEqual(['테스트 룰', '사라진 룰'])
+    expect(opts[0]).toHaveAttribute('aria-selected', 'true')
+    fireEvent.click(opts[1])
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(await screen.findByRole('button', { name: '룰: 사라진 룰' })).toBeInTheDocument()
+    expect(await screen.findByText(/다시 등록하면 보여요/)).toBeInTheDocument()
+    // 키보드: ↓ 로 열고 ↓ · Enter 로 고르기, Esc 로 닫기
+    fireEvent.keyDown(screen.getByRole('button', { name: '룰: 사라진 룰' }), { key: 'ArrowDown' })
+    const list2 = screen.getByRole('listbox', { name: '룰' })
+    fireEvent.keyDown(list2, { key: 'Escape' })
+    expect(screen.queryByRole('listbox')).toBeNull()
+    fireEvent.keyDown(screen.getByRole('button', { name: '룰: 사라진 룰' }), { key: 'ArrowDown' })
+    fireEvent.keyDown(screen.getByRole('listbox', { name: '룰' }), { key: 'ArrowDown' })
+    fireEvent.click(within(screen.getByRole('listbox', { name: '룰' })).getAllByRole('option')[0])
+    expect(await screen.findByRole('button', { name: '룰: 테스트 룰' })).toBeInTheDocument()
   })
 
   it('보기 화면에서는 고쳐도 값이 바뀌지 않는다 · 인적사항을 고쳐도 시트 저장 값은 그대로', async () => {

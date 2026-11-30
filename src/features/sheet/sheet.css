@@ -224,28 +224,73 @@
   margin-bottom: 12px;
 }
 
-.sheet-rules {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+.sheet-rule-box {
+  position: relative;
 }
 
-.sheet-rule-tab {
+/* 룰 고르기: 지금 룰 칩 (화살표 없음) — 누르면 아래로 룰 목록 */
+.sheet-rule-pick {
   display: inline-flex;
   align-items: center;
   gap: 7px;
   border: 1px solid var(--line);
-  background: var(--surface);
-  color: var(--text-muted);
-  border-radius: var(--radius);
-  padding: 7px 12px;
+  background: var(--surface-3);
+  color: var(--text);
+  font: inherit;
   font-size: 13px;
+  font-weight: 700;
+  padding: 7px 12px;
+  border-radius: var(--radius);
+  white-space: nowrap;
+}
+
+button.sheet-rule-pick {
   cursor: pointer;
 }
 
-.sheet-rule-tab.is-on {
-  background: var(--surface-3);
+button.sheet-rule-pick:hover,
+button.sheet-rule-pick[aria-expanded='true'] {
+  border-color: var(--text-muted);
+}
+
+.sheet-rule-list {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  left: 0;
+  min-width: 100%;
+  max-height: 320px;
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 4px;
+  display: grid;
+}
+
+.sheet-rule-list button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: none;
   color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  padding: 8px 10px;
+  text-align: left;
+  white-space: nowrap;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.sheet-rule-list button:hover,
+.sheet-rule-list button:focus-visible {
+  background: var(--surface-2);
+  outline: none;
+}
+
+.sheet-rule-list button.is-on {
   font-weight: 700;
 }
 
