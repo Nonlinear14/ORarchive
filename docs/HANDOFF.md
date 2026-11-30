@@ -9,7 +9,7 @@
 | 1 | Google 로그인, 문서 자동 저장, 기기 간 동기화(오프라인·충돌·삭제 복구) | ✅ 완료, 사용자 테스트 통과 |
 | 2 | 핸드아웃 스튜디오(블록 편집, 디자인 패널, 롤꾸 복사, JPG 저장) | ✅ 완료, 배포됨. 사용자 확인은 아래 참고 |
 | 3 | 로그 에디터 (사이드바: 로그 아카이브 › 로그 목록 / Roll20 로그 편집 / 코코포리아 로그 편집) | ✅ Roll20 배포(2026-11-26), 코코포리아 배포(2026-11-29) |
-| 4 | 캐릭터 시트 | 진행 중 (4-1 · 4-2 배포, 다음 4-3) |
+| 4 | 캐릭터 시트 | 진행 중 (4-1 · 4-2 · 4-3 배포, 다음 4-4 공유) |
 | 5 | 공개 베타(보안 점검, 약관·개인정보 처리방침, 신고) | 대기. 이 단계가 끝나야 공개. **보안 점검 할 일은 아래 목록** |
 | 6 | 확장(EPUB, 룰 팩, 이미지 업로드 등) | 대기 |
 
@@ -151,13 +151,20 @@
 - 실제 샘플(HTML 3개 · JSON 1개)은 다른 사람의 대화라 저장소에 넣지 않는다. 확인용 `*.local.test.ts`(저장소 제외)로 읽어 봄: JSON 과 같은 세션의 HTML 이 1840개 메시지 모두 같게 읽힌다.
 - 목업: Claude 아티팩트 "코코포리아 로그 편집 — 실제 화면 목업"(지어낸 데이터).
 
+## 5-7. 4단계 캐릭터 시트 — 4-3 버전 · 시트 지우기 · 코코포리아 복사 · 성장 반영 (2026-11-30 배포)
+- DB 변경 없음. 결정 내용은 CLAUDE.md 캐릭터 시트 줄의 "4-3".
+- 코드: `character/model.ts`(copyVersion · renameVersion · removeVersion · setCurrentVersion · removeSheet · DELETE_SHEET_TEXT · applyGrowth, ScenarioRecord.sheetGrowth · applied, resolveScenario 는 모르는 키 보존), `editor/SheetTab.tsx`(한 줄 막대 · 룰 파일 불러오기 useRuleFull · 복사), `editor/useGrowthTargets.ts`(시트마다 반영할 칸), `editor/ScenarioTab.tsx`(EditRow 아래 "시트에 반영" 줄), `sheet/ccfolia.ts`(copy 읽기 · 검사 · buildCcfolia), `sheetSpec.ts`(data-label · growthTargets · specScope · checkExpression, computeSheet 결과에 evaluate · rowCount).
+- 테스트: `ccfolia.test.ts`, `sheetUi.test.tsx`(버전 · 시트 지우기 · 복사 · 성장 반영).
+- 크툴루 룰 파일은 저장소 밖 `gen_coc7.py` 로 만든다(버전 6). 원본은 사용자에게 "크툴루의 부름 7판 원본(버전 n).zip" 으로 전달.
+- 다음 4-4: 공유(그 룰 · 그 버전만 · 지금 내용 · 비로그인 열람 · "공유하기 / 공유 해제", 마이그레이션 필요).
+
 ## 5-6. 4단계 캐릭터 시트 — 4-2 시트 엔진 · 룰 파일 (2026-11-30 배포)
 - DB: `supabase/migrations/0003_rule_files.sql`(사용자가 SQL Editor 에서 실행함, 2026-11-30). 타입은 `database.types.ts` 의 `rule_files`.
 - 코드: `src/features/sheet/` — `formula.ts`(계산식), `sheetSpec.ts`(틀 약속 · 분석 analyzeTemplate · 검사 validateSpec · 계산 computeSheet), `sanitize.ts`(틀 · CSS 정리), `ruleFile.ts`(ZIP 읽기 readRulePackage · buildRulePackage, zip.js 는 등록할 때만 불러옴), `ruleStore.ts`(rule_files 접근 + 화면 사이 공유 목록 `useRuleFiles`, 사용자마다 따로, `toneFor`), `SheetFrame.tsx`(Shadow DOM 그리기 · 칸 채우기 fillSheet · 입력), `RuleRegisterDialog.tsx`, `ToneSwatches.tsx`, `pages/RulesPage.tsx`, `sheet.css`. 캐릭터 쪽은 `character/editor/SheetTab.tsx`, `model.ts` 의 sheets(addSheet · setSheetValues · currentVersion · sheetColors, 저장은 mergeSheets — 예전 항목 · 모르는 키 보존).
 - 운영자 도구 `scripts/rule-pack.mjs`(Vite ssrLoadModule + jsdom 으로 사이트와 같은 검사). 크툴루 7판 원본은 저장소 밖(사용자에게 ZIP 으로 전달).
 - 테스트: `formula.test.ts`, `sheetSpec.test.ts`, `ruleFile.test.ts`(암호 ZIP), `sheetUi.test.tsx`(시트 탭 · 내 룰 · 등록). jsdom 은 `.css?raw` 를 비워 주므로 테스트 CSS 는 직접 적는다.
 - 알아 둘 점: DOMPurify 의 `ALLOWED_URI_REGEXP` 를 좁히면 모든 속성 값(type 등)에 적용돼 지워진다 — 그림 주소는 `uponSanitizeAttribute` 훅에서 data URI 로 바꾸는 방식으로만 막는다.
-- 다음 4-3: 버전(새 버전 = 복사, "버전 이름 (사본)") · 시트 지우기(`delete sheet`) · 코코포리아 복사(룰 파일 `copy` 설정, 여러 버튼) · 성장 자동 반영.
+- 4-3 에서 버전 · 시트 지우기 · 코코포리아 복사 · 성장 반영을 끝냄(5-7).
 
 ## 5-5. 4단계 캐릭터 시트 — 4-1 (2026-11-29 배포)
 - 코드: `src/features/character/` — `model.ts`(형식 · 보기 resolveCharacter · 저장 characterContent(모르는 키 · 예전 text 보존) · 칸 옮기기 moveField · 팔레트 · 시나리오 정렬 · summary), `CharacterCard.tsx`(카드 · 저널 · 룰 칩), `pages/CharacterArchivePage.tsx`, `editor/`(CharacterEditorPage · ProfileTab · ScenarioTab), `character.css`(클래스는 `cp-` · `char-` 접두 — 설정 화면 `.profile-row`, 로그 `.char-list` 와 겹치지 않게).
