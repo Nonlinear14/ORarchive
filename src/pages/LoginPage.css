@@ -72,3 +72,20 @@
   opacity: 0.8;
   word-break: break-word;
 }
+
+/* 약관 동의 안내 (5단계) */
+.login-consent {
+  margin: 14px 0 0;
+  font-size: 11px;
+  line-height: 1.7;
+  color: var(--text-muted);
+}
+
+.login-consent a {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.login-legal {
+  margin-top: 10px;
+}

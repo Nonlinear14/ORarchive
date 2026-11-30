@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { Avatar } from '../components/Avatar'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Icon } from '../components/Icon'
@@ -7,6 +7,7 @@ import { PageHeading } from '../components/PageHeading'
 import { useAuth } from '../lib/auth/context'
 import { setTheme, useTheme } from '../lib/theme'
 import { NICKNAME_MAX, avatarUrl, displayName, validateNickname } from '../lib/auth/helpers'
+import { CONTACT_EMAIL, REPORT_FORM_URL } from './legal/legalInfo'
 import './SettingsPage.css'
 
 function ProfileCard() {
@@ -144,6 +145,36 @@ function SyncCard() {
   )
 }
 
+/** 이용약관 · 개인정보 처리방침 (5단계) */
+function LegalCard() {
+  return (
+    <section className="settings-card">
+      <h3>약관 · 개인정보</h3>
+      <div className="connected">
+        <span>이용약관</span>
+        <Link className="btn small" to="/terms">
+          보기
+        </Link>
+      </div>
+      <div className="connected">
+        <span>개인정보 처리방침</span>
+        <Link className="btn small" to="/privacy">
+          보기
+        </Link>
+      </div>
+      <div className="connected">
+        <span>신고 · 오류 접수</span>
+        <a className="btn small" href={REPORT_FORM_URL} target="_blank" rel="noopener noreferrer">
+          폼 열기
+        </a>
+      </div>
+      <p>
+        문의 · 정보 삭제 요청: <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
+      </p>
+    </section>
+  )
+}
+
 function DangerCard() {
   const { signOut, deleteAccount } = useAuth()
   const navigate = useNavigate()
@@ -205,6 +236,7 @@ export function SettingsPage() {
         <AccountCard />
         <ThemeCard />
         <SyncCard />
+        <LegalCard />
         <DangerCard />
       </div>
     </>

@@ -552,6 +552,8 @@ describe('공유 (4-4)', () => {
     await waitFor(() => expect(q('[data-key="hp"]').textContent).toBe('34'))
     expect(q<HTMLInputElement>('[data-field="str"]').readOnly).toBe(true)
     expect(screen.queryByRole('button', { name: /편집|공유/ })).not.toBeInTheDocument()
+    // 신고 (5단계): 외부 구글 폼을 새 탭으로
+    expect(screen.getByRole('link', { name: '신고' })).toHaveAttribute('href', 'https://forms.gle/mSqzyNNxQTj9pho47')
     expect(sheetRoot().querySelector('[onerror], script, a.evil')).toBeNull()
     expect(sheetRoot().innerHTML).not.toContain('tracker.example')
     expect((window as unknown as { __pwned?: number }).__pwned).toBeUndefined()

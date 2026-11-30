@@ -522,3 +522,11 @@ button.sheet-rule-pick[aria-expanded='true'] {
   color: var(--text-muted);
   padding: 80px 0;
 }
+
+.shared-legal {
+  margin-top: 14px;
+}
+
+.shared-report {
+  margin-left: auto;
+}

@@ -1,0 +1,139 @@
+/* 이용약관 · 개인정보 처리방침 (/terms · /privacy, 5단계) — 공유 페이지와 같은 틀 */
+.legal-page {
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.legal-top {
+  display: flex;
+  align-items: center;
+  padding: 14px 24px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.legal-main {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 32px 24px 56px;
+}
+
+.legal-doc h1 {
+  font-size: 28px;
+  margin: 4px 0 8px;
+}
+
+.legal-meta {
+  margin: 0 0 24px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.legal-doc section {
+  margin-top: 26px;
+}
+
+.legal-doc h2 {
+  font-size: 16px;
+  margin: 0 0 8px;
+}
+
+.legal-doc p,
+.legal-doc li {
+  font-size: 14px;
+  line-height: 1.75;
+}
+
+.legal-doc p {
+  margin: 0 0 8px;
+}
+
+.legal-doc ol,
+.legal-doc ul {
+  margin: 0 0 8px;
+  padding-left: 22px;
+}
+
+.legal-doc a {
+  color: var(--point);
+  text-decoration: underline;
+}
+
+.legal-note {
+  font-size: 12px !important;
+  color: var(--text-muted);
+}
+
+.legal-table-wrap {
+  overflow-x: auto;
+  margin: 8px 0;
+}
+
+.legal-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.legal-table th,
+.legal-table td {
+  border: 1px solid var(--line);
+  padding: 7px 10px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.legal-table th {
+  background: var(--surface-2);
+  font-weight: 700;
+}
+
+.legal-foot {
+  margin-top: 40px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+/* 링크 한 줄 (약관 페이지 · 로그인 · 설정 · 공유 페이지) */
+.legal-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.legal-links a {
+  color: var(--text-muted);
+  text-decoration: underline;
+}
+
+.legal-links a:hover {
+  color: var(--text);
+}
+
+@media (max-width: 750px) {
+  .legal-main {
+    padding: 22px 17px 40px;
+  }
+
+  .legal-doc h1 {
+    font-size: 24px;
+  }
+}
+
+/* 로고 옆 "베타" 표시 (정식 공개 전) */
+.beta-chip {
+  display: inline-flex;
+  align-items: center;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 3px 6px;
+  border: 1px solid var(--point-line);
+  border-radius: var(--radius);
+  color: var(--point);
+  background: var(--point-weak);
+}

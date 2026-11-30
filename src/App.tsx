@@ -28,6 +28,8 @@ const CharacterArchivePage = lazy(() => import('./features/character/pages/Chara
 const CharacterEditorPage = lazy(() => import('./features/character/editor/CharacterEditorPage'))
 const RulesPage = lazy(() => import('./features/sheet/pages/RulesPage'))
 const SharedSheetPage = lazy(() => import('./features/sheet/pages/SharedSheetPage'))
+const TermsPage = lazy(() => import('./pages/legal/TermsPage'))
+const PrivacyPage = lazy(() => import('./pages/legal/PrivacyPage'))
 
 function Lazy({ children }: { children: ReactNode }) {
   return <Suspense fallback={<LoadingState label="화면을 불러오는 중…" />}>{children}</Suspense>
@@ -58,6 +60,23 @@ export function App() {
           element={
             <Lazy>
               <SharedSheetPage />
+            </Lazy>
+          }
+        />
+        {/* 이용약관 · 개인정보 처리방침: 로그인 없이, 사이드바 없이 (5단계) */}
+        <Route
+          path="/terms"
+          element={
+            <Lazy>
+              <TermsPage />
+            </Lazy>
+          }
+        />
+        <Route
+          path="/privacy"
+          element={
+            <Lazy>
+              <PrivacyPage />
             </Lazy>
           }
         />

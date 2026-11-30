@@ -14,6 +14,8 @@ import { ProfileView } from '../../character/editor/ProfileView'
 import { resolveCharacter, themeColor } from '../../character/model'
 import { fetchShared, type SharePayload } from '../shareStore'
 import { SheetFrame } from '../SheetFrame'
+import { LegalLinks } from '../../../pages/legal/LegalLayout'
+import { REPORT_FORM_URL } from '../../../pages/legal/legalInfo'
 import '../../character/character.css'
 import '../sheet.css'
 
@@ -46,6 +48,10 @@ export default function SharedSheetPage() {
     <div className="shared-page">
       <header className="shared-top">
         <TopBrand />
+        {/* 신고 (5단계): 외부 구글 폼, 새 탭 */}
+        <a className="btn small shared-report" href={REPORT_FORM_URL} target="_blank" rel="noopener noreferrer">
+          <Icon name="alert" /> 신고
+        </a>
       </header>
       <main className="shared-main">
         {!client || current === 'error' ? (
@@ -57,6 +63,7 @@ export default function SharedSheetPage() {
         ) : (
           <SharedView payload={current.payload} updatedAt={current.updatedAt} />
         )}
+        <LegalLinks className="shared-legal" />
       </main>
     </div>
   )

@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { Navigate, useSearchParams } from 'react-router'
+import { Link, Navigate, useSearchParams } from 'react-router'
 import { Icon } from '../components/Icon'
 import { useAuth } from '../lib/auth/context'
 import { safeNextPath } from '../lib/auth/helpers'
+import { LegalLinks } from './legal/LegalLayout'
 import './LoginPage.css'
 
 export function LoginPage() {
@@ -61,6 +62,10 @@ export function LoginPage() {
           <br />
           <span className="muted">작성한 문서는 내 계정에만 비공개로 저장돼요.</span>
         </div>
+        <p className="login-consent">
+          로그인하면 <Link to="/terms">이용약관</Link>과 <Link to="/privacy">개인정보 처리방침</Link>에 동의하는 것으로 봅니다. 만 14세 미만은 가입할 수 없어요.
+        </p>
+        <LegalLinks className="login-legal" />
       </div>
     </section>
   )
