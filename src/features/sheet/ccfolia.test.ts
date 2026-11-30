@@ -52,6 +52,24 @@ describe('코코포리아 복사 (4-3)', () => {
     expect(out.data.commands.split('\n')).toContain('CC<=30 검술 두 번째 줄 셋')
   })
 
+  it('status · params 의 if: 참일 때만 넣는다', () => {
+    const problems: string[] = []
+    const [def] = readCopyDefs(
+      [{ label: 'a', status: [{ label: '상처', value: '1', if: 'hurt' }], params: [{ label: '부상', value: '1', if: 'hurt' }, { label: '항상', value: '2' }], commands: [] }],
+      problems,
+    )
+    expect(problems).toEqual([])
+    expect(validateCopyDefs([def], specScope(spec, pkg.manifest.tables))).toEqual([])
+    const on = buildCcfolia(def, computeSheet(spec, { hurt: true }, pkg.manifest.tables), { name: 'x', color: '#000000' })
+    expect(on.data.status.map((x) => x.label)).toEqual(['상처'])
+    expect(on.data.params.map((x) => x.label)).toEqual(['부상', '항상'])
+    const off = buildCcfolia(def, computeSheet(spec, {}, pkg.manifest.tables), { name: 'x', color: '#000000' })
+    expect(off.data.status).toEqual([])
+    expect(off.data.params.map((x) => x.label)).toEqual(['항상'])
+    const bad = readCopyDefs([{ label: 'b', params: [{ label: 'p', value: '1', if: 'nope' }] }], problems)
+    expect(validateCopyDefs(bad, specScope(spec, pkg.manifest.tables)).join('\n')).toMatch(/모르는 이름 nope/)
+  })
+
   it('검사: 모르는 이름 · 목록 · @칸 을 바깥에서', () => {
     const problems: string[] = []
     const defs = readCopyDefs([{ label: 'a', status: [{ label: 'x', value: 'nope' }], commands: [{ each: 'none', text: 'x' }, '{@name}'] }], problems)

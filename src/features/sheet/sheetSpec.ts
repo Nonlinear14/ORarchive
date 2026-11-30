@@ -144,6 +144,22 @@ export function growthTargets(spec: SheetSpec): { key: string; label: string; in
     .map((f) => ({ key: f.key, label: f.label!, initial: typeof f.initial === 'string' ? f.initial : '' }))
 }
 
+/**
+ * 성장 반영의 시작값 (2026-11-30): 사용자가 고치지 않은 칸은 시트에 보이는 값에서 더한다.
+ * 고칠 수 있는 계산 칸(data-field + data-calc)은 계산값, 그 밖은 틀 시작값. 계산하지 못하면 틀 시작값
+ */
+export function growthBase(spec: SheetSpec, values: SheetValues, tables: Record<string, RuleTable>, key: string): string {
+  const field = spec.fields.find((f) => f.key === key)
+  const initial = field && typeof field.initial === 'string' ? field.initial : ''
+  if (!spec.calcs.some((c) => c.override === key)) return initial
+  try {
+    const v = computeSheet(spec, values, tables).evaluate({ t: 'ref', name: key, local: false })
+    return Array.isArray(v) ? initial : String(v)
+  } catch {
+    return initial
+  }
+}
+
 /** 틀 검사: 문제 목록 (비면 통과) */
 export function validateSpec(spec: SheetSpec, tables: Record<string, RuleTable>): string[] {
   const problems: string[] = []

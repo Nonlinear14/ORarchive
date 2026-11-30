@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useRuleFiles } from '../../sheet/ruleStore'
-import { analyzeTemplate, growthTargets } from '../../sheet/sheetSpec'
+import type { RuleTable } from '../../sheet/formula'
+import { analyzeTemplate, growthBase, growthTargets, type SheetSpec, type SheetValues } from '../../sheet/sheetSpec'
 import type { CharacterSheet } from '../model'
 
 export interface GrowthTarget {
@@ -15,12 +16,16 @@ export interface SheetTargets {
   rule: string
   targets: GrowthTarget[] | null
   missing: boolean
+  /** 고치지 않은 칸의 시작값 — 시트에 보이는 값 (고칠 수 있는 계산 칸은 계산값) */
+  baseOf?: (values: Record<string, unknown>, key: string) => string
 }
+
+type Loaded = { targets: GrowthTarget[]; spec: SheetSpec; tables: Record<string, RuleTable> }
 
 /** 캐릭터 시트들의 성장 반영 칸 (4-3, 2026-11-30) */
 export function useGrowthTargets(sheets: CharacterSheet[]): SheetTargets[] {
   const { rules, getFull, status } = useRuleFiles()
-  const [byKey, setByKey] = useState<Record<string, GrowthTarget[] | 'missing'>>({})
+  const [byKey, setByKey] = useState<Record<string, Loaded | 'missing'>>({})
   const stamps = sheets
     .map((s) => {
       const meta = rules.find((r) => r.key === s.ruleKey)
@@ -37,7 +42,9 @@ export function useGrowthTargets(sheets: CharacterSheet[]): SheetTargets[] {
       getFull(key).then(
         (file) => {
           if (!alive) return
-          setByKey((cur) => ({ ...cur, [stamp]: file ? growthTargets(analyzeTemplate(file.template)) : 'missing' }))
+          if (!file) return setByKey((cur) => ({ ...cur, [stamp]: 'missing' }))
+          const spec = analyzeTemplate(file.template)
+          setByKey((cur) => ({ ...cur, [stamp]: { targets: growthTargets(spec), spec, tables: file.manifest.tables } }))
         },
         () => alive && setByKey((cur) => ({ ...cur, [stamp]: 'missing' })),
       )
@@ -53,6 +60,7 @@ export function useGrowthTargets(sheets: CharacterSheet[]): SheetTargets[] {
     if (!meta) return { sheetId: s.id, rule, targets: null, missing: status !== 'loading' }
     const got = byKey[`${meta.key}@${meta.updated_at}`]
     if (got === 'missing') return { sheetId: s.id, rule, targets: null, missing: true }
-    return { sheetId: s.id, rule, targets: got ?? null, missing: false }
+    if (!got) return { sheetId: s.id, rule, targets: null, missing: false }
+    return { sheetId: s.id, rule, targets: got.targets, missing: false, baseOf: (values, key) => growthBase(got.spec, values as SheetValues, got.tables, key) }
   })
 }

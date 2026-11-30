@@ -27,6 +27,7 @@ import {
   setFieldValue,
   themeColor,
   applyGrowth,
+  currentVersion,
   type CharacterSheet,
   type CharacterView,
   type GrowthItem,
@@ -96,13 +97,16 @@ function CharacterEditor({ doc, draft, status, isNew, dirty, editing, edit, save
   const growthSheets = useGrowthTargets(view.sheets)
   // 성장 반영 (4-3): 지금 버전을 복사해 값을 더한 새 버전 + 기록에 무엇을 얼마나 반영했는지
   const applyScenarioGrowth = (record: ScenarioRecord, sheetId: string, items: GrowthItem[]) => {
-    const targets = growthSheets.find((g) => g.sheetId === sheetId)?.targets ?? []
+    const g = growthSheets.find((x) => x.sheetId === sheetId)
+    const targets = g?.targets ?? []
+    const sheet = view.sheets.find((x) => x.id === sheetId)
+    const values = sheet ? currentVersion(sheet).values : {}
     const name = record.title || '시나리오 반영'
     const res = applyGrowth(
       view.sheets,
       sheetId,
       name,
-      items.map((i) => ({ key: i.key, delta: i.delta, initial: targets.find((t) => t.key === i.key)?.initial ?? '' })),
+      items.map((i) => ({ key: i.key, delta: i.delta, initial: g?.baseOf ? g.baseOf(values, i.key) : (targets.find((t) => t.key === i.key)?.initial ?? '') })),
     )
     if (!res) return
     const next: ScenarioRecord = {

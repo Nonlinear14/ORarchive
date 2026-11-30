@@ -5,7 +5,7 @@
  *     "label": "코코포 API 복사",
  *     "name": "{식}" (없으면 캐릭터 이름),  "memo": "글",  "initiative": "식",
  *     "status": [{ "label": "HP", "value": "식", "max": "식" }],
- *     "params": [{ "label": "DB", "value": "식" }],
+ *     "params": [{ "label": "DB", "value": "식", "if": "식" }],     ← status · params 도 "if" 가 참일 때만 (2026-11-30)
  *     "commands": [
  *       "특성치 판정",                                        ← 글 (안의 {식} 은 계산해 채움, {{이성}} 은 글자 {이성} 그대로)
  *       { "text": "CC<={t_computer} 컴퓨터 사용", "if": "era = 'modern'" },   ← 조건이 참일 때만
@@ -32,13 +32,14 @@ export interface CopyDef {
   name?: string
   memo?: string
   initiative?: string
-  status: { label: string; value: string; max?: string }[]
-  params: { label: string; value: string }[]
+  status: { label: string; value: string; max?: string; if?: string }[]
+  params: { label: string; value: string; if?: string }[]
   commands: CopyLine[]
 }
 
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {})
 const str = (v: unknown) => (typeof v === 'string' ? v : '')
+const cond = (x: unknown) => (typeof obj(x).if === 'string' ? { if: str(obj(x).if) } : {})
 
 /** rule.json 의 copy 읽기 (모양이 틀리면 problems 에 적는다) */
 export function readCopyDefs(raw: unknown, problems: string[]): CopyDef[] {
@@ -55,8 +56,9 @@ export function readCopyDefs(raw: unknown, problems: string[]): CopyDef[] {
       label: str(obj(x).label),
       value: str(obj(x).value),
       ...(typeof obj(x).max === 'string' ? { max: str(obj(x).max) } : {}),
+      ...cond(x),
     }))
-    const params = (Array.isArray(o.params) ? o.params : []).map((x) => ({ label: str(obj(x).label), value: str(obj(x).value) }))
+    const params = (Array.isArray(o.params) ? o.params : []).map((x) => ({ label: str(obj(x).label), value: str(obj(x).value), ...cond(x) }))
     const commands = (Array.isArray(o.commands) ? o.commands : []).map((c): CopyLine => {
       if (typeof c === 'string') return { text: c }
       const co = obj(c)
@@ -126,8 +128,12 @@ export function validateCopyDefs(defs: CopyDef[], scope: SpecScope): string[] {
     for (const s of d.status) {
       expr(s.value, `${where} status ${s.label}`)
       if (s.max) expr(s.max, `${where} status ${s.label}`)
+      if (s.if) expr(s.if, `${where} status ${s.label}`)
     }
-    for (const p of d.params) expr(p.value, `${where} params ${p.label}`)
+    for (const p of d.params) {
+      expr(p.value, `${where} params ${p.label}`)
+      if (p.if) expr(p.if, `${where} params ${p.label}`)
+    }
     for (const c of d.commands) {
       if (c.each && !scope.lists.has(c.each)) {
         problems.push(`${where}: 모르는 목록 ${c.each}`)
@@ -210,11 +216,11 @@ export function buildCcfolia(def: CopyDef, results: SheetResults, who: { name: s
       name: def.name ? fill(results, def.name) : who.name,
       memo: def.memo ? fill(results, def.memo) : '',
       initiative: def.initiative ? num(run(results, def.initiative)) : 0,
-      status: def.status.map((s) => {
+      status: def.status.filter((s) => !s.if || truthy(run(results, s.if))).map((s) => {
         const value = num(run(results, s.value))
         return { label: s.label, value, max: s.max ? num(run(results, s.max)) : value }
       }),
-      params: def.params.map((p) => ({ label: p.label, value: toText(run(results, p.value)) })),
+      params: def.params.filter((p) => !p.if || truthy(run(results, p.if))).map((p) => ({ label: p.label, value: toText(run(results, p.value)) })),
       commands: lines.join('\n'),
       color: who.color,
       secret: false,

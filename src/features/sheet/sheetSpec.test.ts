@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { analyzeTemplate, computeSheet, validateSpec, type SheetResults, type SheetValues } from './sheetSpec'
+import { analyzeTemplate, computeSheet, growthBase, validateSpec, type SheetResults, type SheetValues } from './sheetSpec'
 import { readManifest } from './ruleFile'
 import manifestText from './testRule/rule.json?raw'
 import html from './testRule/sheet.html?raw'
@@ -97,5 +97,15 @@ describe('시트 틀 읽기 · 계산 (테스트 룰)', () => {
     expect(problems.join('\n')).toMatch(/모르는 표 none/)
     expect(problems.join('\n')).toMatch(/@x 는 목록 줄 안에서만/)
     expect(problems.join('\n')).toMatch(/식 "1 \+"/)
+  })
+
+  it('growthBase: 고칠 수 있는 계산 칸은 보이는 계산값, 그 밖은 틀 시작값', () => {
+    const tpl = analyzeTemplate(
+      '<input type="number" data-field="a" value="3" data-label="가"><input type="number" data-field="b" data-calc="a * 2" data-label="나"><input type="number" data-field="c" data-label="다">',
+    )
+    expect(growthBase(tpl, {}, {}, 'b')).toBe('6')
+    expect(growthBase(tpl, { a: '5' }, {}, 'b')).toBe('10')
+    expect(growthBase(tpl, {}, {}, 'a')).toBe('3')
+    expect(growthBase(tpl, {}, {}, 'c')).toBe('')
   })
 })
