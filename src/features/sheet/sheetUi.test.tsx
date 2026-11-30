@@ -119,6 +119,7 @@ describe('캐릭터 시트 (4-2)', () => {
     expect(q<HTMLInputElement>('[data-field="hurt"]').disabled).toBe(true)
     // 보기 화면: 빈 칸 숨기기 (data-hide-empty) · 빈 목록 줄 숨기기
     expect(q<HTMLElement>('.memo').hidden).toBe(true)
+    expect(q<HTMLElement>('.side').hidden).toBe(true)
     expect([...sheetRoot().querySelectorAll<HTMLElement>('[data-row-index]')].map((r) => r.hidden)).toEqual([true, true, false])
   })
 
@@ -130,7 +131,7 @@ describe('캐릭터 시트 (4-2)', () => {
       id: 'sh-1',
       ruleKey: 'test-rule',
       rule: '테스트 룰',
-      versions: [{ id: 'v-1', name: '기본', values: { str: '8', memo: '비밀 메모' }, note: '모르는 키' }],
+      versions: [{ id: 'v-1', name: '기본', values: { str: '8', memo: '비밀 메모', side: '빛' }, note: '모르는 키' }],
       current: 'v-1',
       extra: 1,
     }
@@ -139,6 +140,8 @@ describe('캐릭터 시트 (4-2)', () => {
     fireEvent.input(q('[data-field="str"]'), { target: { value: '99' } })
     expect(q('[data-key="hp"]').textContent).toBe('26')
     expect(q<HTMLElement>('.memo').hidden).toBe(false)
+    // 고른 값이 있는 드롭다운은 보기 화면에서도 보인다
+    expect(q<HTMLElement>('.side').hidden).toBe(false)
 
     fireEvent.click(screen.getByRole('button', { name: /편집/ }))
     fireEvent.change(screen.getByLabelText('이름'), { target: { value: '한서윤2' } })
@@ -200,7 +203,7 @@ describe('내 룰 (설정)', () => {
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('암호가 맞지 않아요.')
     fireEvent.change(within(dialog).getByLabelText('암호'), { target: { value: 'book' } })
     fireEvent.click(within(dialog).getByRole('button', { name: '파일 읽기' }))
-    expect(await within(dialog).findByText('칸 10 · 계산 10 · 목록 1')).toBeInTheDocument()
+    expect(await within(dialog).findByText('칸 11 · 계산 10 · 목록 1')).toBeInTheDocument()
     expect(within(dialog).getByRole('radio', { name: '노랑' })).toHaveAttribute('aria-checked', 'true')
     fireEvent.click(within(dialog).getByRole('button', { name: '등록' }))
     await waitFor(() => expect(fake.control.tables.rule_files).toHaveLength(1))

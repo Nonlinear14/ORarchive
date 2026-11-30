@@ -135,6 +135,8 @@ describe('캐릭터 문서', () => {
     expect(ruleTone('Insane')).toBe(ruleTone('insane'))
     const tones = ['인세인', '크툴루의 부름 7판', '더블크로스 3rd', '마기카로기아', '시노비가미', '스트라토 샤우트'].map(ruleTone)
     expect(new Set(tones).size).toBe(6)
+    expect(ruleTone('인세인 구판')).toBe(ruleTone('인세인'))
+    expect(ruleTone('인세인 대형판')).toBe(ruleTone('인세인'))
     expect(ruleTone('알 수 없는 룰')).toBeGreaterThanOrEqual(1)
     expect(ruleTone('알 수 없는 룰')).toBeLessThanOrEqual(8)
   })

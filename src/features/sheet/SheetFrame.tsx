@@ -195,7 +195,7 @@ function isEmptyBox(el: Element): boolean {
   const fields = [...(el.matches('[data-field]') ? [el] : []), ...el.querySelectorAll('[data-field]')]
   return fields.every((f) => {
     if (f instanceof HTMLInputElement) return f.type === 'checkbox' ? !f.checked : f.value.trim() === ''
-    if (f instanceof HTMLTextAreaElement) return f.value.trim() === ''
+    if (f instanceof HTMLTextAreaElement || f instanceof HTMLSelectElement) return f.value.trim() === ''
     return true
   })
 }

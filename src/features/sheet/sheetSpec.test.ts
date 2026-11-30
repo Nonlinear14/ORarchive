@@ -17,7 +17,7 @@ describe('시트 틀 읽기 · 계산 (테스트 룰)', () => {
   const spec = analyzeTemplate(html)
 
   it('칸 · 계산 · 목록을 찾고 검사를 통과한다', () => {
-    expect(spec.fields.map((f) => f.key)).toEqual(['str', 'dex', 'mind', 'job', 'hurt', 'grow', 'elem', 'memo'])
+    expect(spec.fields.map((f) => f.key)).toEqual(['str', 'dex', 'mind', 'job', 'hurt', 'grow', 'elem', 'side', 'memo'])
     expect(spec.fields.find((f) => f.key === 'str')).toMatchObject({ kind: 'number', initial: '5' })
     expect(spec.fields.find((f) => f.key === 'hurt')).toMatchObject({ kind: 'bool', initial: false })
     expect(spec.fields.find((f) => f.key === 'elem')).toMatchObject({ initial: '불' })

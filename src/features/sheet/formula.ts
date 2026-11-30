@@ -5,7 +5,8 @@
  * - 값: 숫자 · 글자 · 참/거짓 (목록 칸 모음은 값의 배열)
  * - 이름: `STR` (시트 칸 · 계산 칸 이름), `@name` (목록 한 줄 안의 칸), `weapons.dmg` (목록의 그 칸 모두)
  * - 연산: + - * / %  ·  = == != <> < <= > >=  ·  && || !  ·  & (글자 잇기)  ·  ( )
- * - 함수: IF AND OR NOT MIN MAX SUM AVG ROUND FLOOR CEIL TRUNC ABS COUNT CONCAT JOIN LOOKUP INDEX
+ * - 함수: IF AND OR NOT MIN MAX SUM AVG ROUND FLOOR CEIL TRUNC ABS COUNT CONCAT JOIN LOOKUP INDEX INLIST
+ *   INLIST(글, 이름): 쉼표(, ， 、)로 나눈 글에 이름이 있으면 참 (앞뒤 · 사이 띄어쓰기 무시)
  */
 
 export type Scalar = number | string | boolean
@@ -176,6 +177,7 @@ export const FUNCTIONS = new Set([
   'JOIN',
   'LOOKUP',
   'INDEX',
+  'INLIST',
 ])
 
 /** 식이 쓰는 이름 (검사용) */
@@ -457,6 +459,18 @@ function call(node: Extract<Node, { t: 'call' }>, env: FormulaEnv): Value {
       const r = Math.trunc(toNumber(ev(1))) - 1
       if (r < 0 || r >= table.rows.length) throw new FormulaError('표의 줄 번호가 범위를 벗어났어요')
       return table.rows[r][column(table, ev(2))] ?? ''
+    }
+    case 'INLIST': {
+      need(2)
+      const norm = (x: string) => x.replace(/\s+/g, '')
+      const target = norm(toText(ev(1)))
+      if (!target) return false
+      const v = ev(0)
+      return (Array.isArray(v) ? v : [v]).some((item) =>
+        toText(item)
+          .split(/[,，、]/)
+          .some((part) => norm(part) === target),
+      )
     }
     default:
       throw new FormulaError(`모르는 함수: ${fn}`)

@@ -151,6 +151,11 @@
 - 실제 샘플(HTML 3개 · JSON 1개)은 다른 사람의 대화라 저장소에 넣지 않는다. 확인용 `*.local.test.ts`(저장소 제외)로 읽어 봄: JSON 과 같은 세션의 HTML 이 1840개 메시지 모두 같게 읽힌다.
 - 목업: Claude 아티팩트 "코코포리아 로그 편집 — 실제 화면 목업"(지어낸 데이터).
 
+## 5-9. 4단계 캐릭터 시트 — 4-5 나머지 룰 (진행 중)
+- 인세인 구판 룰 파일(버전 1) 완료, 2026-11-30. 결정 내용은 CLAUDE.md 캐릭터 시트 줄의 "4-5". 룰 파일은 저장소 밖(운영자 작업 폴더의 생성 스크립트)에서 만든다.
+- 이 단계의 사이트 변경: `formula.ts` INLIST, `ccfolia.ts` 명령 줄의 넣은 값 줄바꿈 → 띄어쓰기, `SheetFrame.tsx` isEmptyBox 가 select 값도 봄. 테스트 룰에 `side` 드롭다운(data-hide-empty) 추가.
+- 다음: 인세인 대형판(레퍼런스: 엑셀 `인세인 대형판` · 두 번째 엑셀의 `인세인` 시트), 마기카로기아 · 시노비가미 · 더블크로스 · 스트라토 샤우트.
+
 ## 5-8. 4단계 캐릭터 시트 — 4-4 공유 (2026-11-30 배포)
 - DB: `supabase/migrations/0004_shared_sheets.sql`(사용자가 SQL Editor 에서 실행함, 2026-11-30). 타입은 `database.types.ts` 의 `shared_sheets` · `get_shared_sheet`.
 - 코드: `sheet/shareStore.ts`(SharePayload · createShareRepository · fetchShared · shareUrl · useShares), `sheet/ShareDialog.tsx`, `sheet/pages/SharedSheetPage.tsx`(`/share/:id`, App.tsx 에서 AppShell 밖), `editor/SheetTab.tsx`(공유하기 버튼 · 사본 만들기), `editor/CharacterEditorPage.tsx`(저장 뒤 unshareRemoved — 지운 버전 · 시트의 공유 해제).

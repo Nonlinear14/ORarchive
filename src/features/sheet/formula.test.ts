@@ -63,6 +63,18 @@ describe('계산식', () => {
     expect(run('TRUNC(-1.7)')).toBe(-1)
   })
 
+  it('INLIST: 쉼표로 나눈 글에 이름이 있는지', () => {
+    const e = env({ fear: '소각, 연심 ，죽 음、꿈', none: '' })
+    expect(run('INLIST(fear, "소각")', e)).toBe(true)
+    expect(run('INLIST(fear, "연심")', e)).toBe(true)
+    expect(run('INLIST(fear, "죽음")', e)).toBe(true)
+    expect(run('INLIST(fear, "꿈")', e)).toBe(true)
+    expect(run('INLIST(fear, "소")', e)).toBe(false)
+    expect(run('INLIST(none, "소각")', e)).toBe(false)
+    expect(run('INLIST(fear, "")', e)).toBe(false)
+    expect(run('INLIST(w.name, "총")', env({}, { w: [{ name: '칼' }, { name: '총, 활' }] }))).toBe(true)
+  })
+
   it('글자 잇기 · CONCAT · JOIN', () => {
     expect(run('"CC<=" & skill', env({ skill: 55 }))).toBe('CC<=55')
     expect(run('CONCAT("a", 1, "b")')).toBe('a1b')

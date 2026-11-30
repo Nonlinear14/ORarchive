@@ -45,6 +45,13 @@ describe('코코포리아 복사 (4-3)', () => {
     expect(calm.data.commands).toBe('능력 판정\nCC<=25 힘 {체력}')
   })
 
+  it('명령 줄에 넣은 값의 줄바꿈은 띄어쓰기로 (한 줄이 갈라지지 않게)', () => {
+    const values: SheetValues = { skills: [{ _id: 'a', name: '검술\n  두 번째 줄\r\n셋', points: '20' }] }
+    const results = computeSheet(spec, values, pkg.manifest.tables)
+    const out = buildCcfolia(pkg.manifest.copy[0], results, { name: 'x', color: '#000000' })
+    expect(out.data.commands.split('\n')).toContain('CC<=30 검술 두 번째 줄 셋')
+  })
+
   it('검사: 모르는 이름 · 목록 · @칸 을 바깥에서', () => {
     const problems: string[] = []
     const defs = readCopyDefs([{ label: 'a', status: [{ label: 'x', value: 'nope' }], commands: [{ each: 'none', text: 'x' }, '{@name}'] }], problems)

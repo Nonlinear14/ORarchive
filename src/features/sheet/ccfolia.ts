@@ -167,13 +167,15 @@ function run(results: SheetResults, src: string, row?: Row): Value {
   }
 }
 
-function fill(results: SheetResults, text: string, row?: Row): string {
+/** oneLine: 채팅 팔레트 한 줄 — 넣은 값 속 줄바꿈은 띄어쓰기로 (한 줄이 여러 명령으로 갈라지지 않게) */
+function fill(results: SheetResults, text: string, row?: Row, oneLine = false): string {
   return parseTemplate(text)
     .map((p) => {
       if (typeof p === 'string') return p
       if (!p.ast) return ''
       try {
-        return toText(results.evaluate(p.ast, row))
+        const v = toText(results.evaluate(p.ast, row))
+        return oneLine ? v.replace(/\s*\r?\n\s*/g, ' ') : v
       } catch {
         return ''
       }
@@ -199,7 +201,7 @@ export function buildCcfolia(def: CopyDef, results: SheetResults, who: { name: s
       : [undefined]
     for (const row of rows) {
       if (c.if && !truthy(run(results, c.if, row))) continue
-      lines.push(fill(results, c.text, row))
+      lines.push(fill(results, c.text, row, true))
     }
   }
   return {

@@ -28,7 +28,7 @@ describe('룰 파일 (암호 ZIP)', () => {
     const zip = await makeZip(ruleFiles, 'rulebook')
     const pkg = await readRulePackage(zip, 'rulebook')
     expect(pkg.manifest).toMatchObject({ key: 'test-rule', name: '테스트 룰', version: 1, color: 3 })
-    expect(pkg.stats).toEqual({ fields: 10, calcs: 10, lists: 1 })
+    expect(pkg.stats).toEqual({ fields: 11, calcs: 10, lists: 1 })
     expect(pkg.template).toContain('data-field="str"')
     expect(pkg.template).toMatch(/<input type="number" data-field="str" value="5" data-label="힘">/)
     expect(pkg.template).toMatch(/<input type="checkbox" data-field="hurt">/)
