@@ -262,7 +262,8 @@
   font-size: 26px;
 }
 
-.char-head .char-dot {
+.char-head .char-dot,
+.shared-name .char-dot {
   width: 16px;
   height: 16px;
   border-radius: 50%;
