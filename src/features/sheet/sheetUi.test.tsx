@@ -102,6 +102,8 @@ describe('캐릭터 시트 (4-2)', () => {
 
     // 편집 화면에서는 빈 메모 칸도 보인다
     expect(q<HTMLElement>('.memo').hidden).toBe(false)
+    // data-grow: 편집 화면에서도 글 길이만큼 높이를 맞춘다 (jsdom 은 scrollHeight 0 → 2px)
+    expect(q<HTMLTextAreaElement>('[data-field="memo"]').style.height).toBe('2px')
 
     // 체크 → data-show
     expect(q<HTMLElement>('[data-show]').hidden).toBe(true)

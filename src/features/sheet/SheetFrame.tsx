@@ -30,7 +30,8 @@ const BASE_CSS = `
 }
 :host([data-mode="view"]) select { appearance: none; -webkit-appearance: none; }
 :host([data-mode="view"]) ::placeholder { color: transparent !important; }
-:host([data-mode="view"]) textarea { overflow: hidden; }
+:host([data-mode="view"]) textarea, textarea[data-grow] { overflow: hidden; }
+textarea[data-grow] { resize: none; }
 :host([data-mode="view"]) [data-add-row], :host([data-mode="view"]) [data-remove-row] { display: none !important; }
 :host([data-mode="edit"]) [data-calc][data-field] { cursor: text; }
 [data-calc-error] { color: #c62828 !important; }
@@ -178,13 +179,10 @@ function fillSheet({ root, body, rows: rowSlots, host, spec, values, results, ed
     for (const rowEl of slot.box.children) if (rowEl instanceof HTMLElement) rowEl.hidden = !editing && isEmptyBox(rowEl)
   }
 
-  // 보기 화면: 여러 줄 칸은 글 길이만큼만 (빈 자리가 길게 남지 않게)
+  // 보기 화면: 여러 줄 칸은 글 길이만큼만 (빈 자리가 길게 남지 않게). data-grow 는 편집 화면에서도 (2026-11-30)
   for (const ta of body.querySelectorAll('textarea')) {
-    if (editing) ta.style.removeProperty('height')
-    else {
-      ta.style.height = '0px'
-      ta.style.height = `${ta.scrollHeight + 2}px`
-    }
+    if (editing && !ta.hasAttribute('data-grow')) ta.style.removeProperty('height')
+    else fitHeight(ta)
   }
 
   // data-hide-empty: 보기 화면에서 안의 입력 칸이 모두 비면 숨긴다 (data-show 로 숨긴 것은 그대로)
@@ -194,6 +192,11 @@ function fillSheet({ root, body, rows: rowSlots, host, spec, values, results, ed
       if (empty) el.hidden = true
     } else el.hidden = empty
   }
+}
+
+function fitHeight(ta: HTMLTextAreaElement) {
+  ta.style.height = '0px'
+  ta.style.height = `${ta.scrollHeight + 2}px`
 }
 
 /** 안(자신 포함)의 글 · 숫자 칸이 모두 비고 체크 상자가 모두 꺼져 있는가 (고르기 칸 · 계산 칸은 보지 않음) */
@@ -291,6 +294,7 @@ export function SheetFrame({ template, styles, tables, values, editing, colors, 
       send(next)
     }
     const onInput = (e: Event) => {
+      if (e.target instanceof HTMLTextAreaElement && e.target.hasAttribute('data-grow')) fitHeight(e.target)
       if (e.target instanceof Element) write(e.target)
     }
     const onClick = (e: Event) => {
