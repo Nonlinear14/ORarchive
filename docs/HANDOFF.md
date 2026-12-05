@@ -205,6 +205,11 @@
 - **목록 쪽 나누기:** `lib/pagination.ts`(`PAGE_SIZE` 12 · `pageItems` 번호 규칙) · `lib/usePage.ts`(주소 `?page=` 읽고 범위 밖이면 가까운 쪽, replace 로 바꿈) · `components/Pagination.tsx`. 로그 목록 · 템플릿 목록에서 검색 · 선택을 바꿀 때 `setPage(1)`.
 - **코드 정렬 설정:** `.prettierrc`(작은따옴표 · 세미콜론 없음 · 150자 · 끝 쉼표). 기존 파일을 한꺼번에 다시 정렬하지는 않았다 — 고친 부분만 맞춘다.
 
+**계정 설정 개편 (2026-12-05, 마이그레이션 0006 실행 완료)**
+- 내 클라우드 공간 50MB(`storage_usage` · `track_storage` 트리거 · `my_storage_usage(detail)` · `empty_my_trash()`), 저장이 막히면 `QuotaDialog`(AppShell), 사이드바 사용량.
+- 그동안 휴지통 화면이 없어 지운 문서가 서버에 계속 남았다 → 공간 카드의 "휴지통 비우기"로 영구 삭제. 문서 1,000개 제한도 휴지통을 세므로 함께 풀린다.
+- 화면 색은 `profiles.prefs.colors`(계정), 시작 때 `folio-colors`(이 기기)로 먼저 칠한다.
+
 **룰 파일 암호 (사용자 요청, 2026-12-05)**
 - 룰 파일 · 암호 목록은 claude.ai 프로젝트 "ORarchive" 문서 `claude/rule-files.md` 에 있다(공개 저장소에는 적지 않음). 사용자가 물어보면 그 목록을 알려 주고, 룰 파일을 새로 만들거나 암호 · 버전을 바꾸면 그 문서도 고친다.
 

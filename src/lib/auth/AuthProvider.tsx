@@ -2,6 +2,8 @@ import type { Session, User } from '@supabase/supabase-js'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { supabase, type FolioClient } from '../supabase'
 import { AuthContext, type AuthContextValue, type Profile } from './context'
+import { applyColors, readColors } from '../themeColors'
+import type { Json } from '../database.types'
 import { displayName, avatarUrl, readCallbackError, rememberNextPath, validateNickname } from './helpers'
 
 interface AuthProviderProps {
@@ -95,6 +97,16 @@ export function AuthProvider({ client = supabase, children }: AuthProviderProps)
 
   const profile = profileState && profileState.userId === userId ? profileState.profile : null
 
+  // 계정에 저장한 화면 색 (2026-12-05). 로그아웃하면 기본 색으로
+  const prefs = profile?.prefs
+  useEffect(() => {
+    if (!userId) {
+      if (!loading) applyColors({})
+      return
+    }
+    if (profileState?.userId === userId && profileState.profile) applyColors(readColors(prefs))
+  }, [userId, loading, profileState, prefs])
+
   const signInWithGoogle = useCallback(
     async (next?: string) => {
       if (!client) throw new Error('서버 연결 설정이 없어 로그인할 수 없습니다.')
@@ -134,6 +146,22 @@ export function AuthProvider({ client = supabase, children }: AuthProviderProps)
     [client, userId],
   )
 
+  const updatePrefs = useCallback(
+    async (patch: Record<string, Json | undefined>) => {
+      if (!client || !userId) throw new Error('로그인이 필요합니다.')
+      const current = profile?.prefs && typeof profile.prefs === 'object' && !Array.isArray(profile.prefs) ? profile.prefs : {}
+      const next = { ...current, ...patch }
+      const { data, error } = await client.from('profiles').update({ prefs: next }).eq('id', userId).select('*').single()
+      if (error) {
+        // 0006 마이그레이션 전 (prefs 칸이 없음)
+        if (error.code === 'PGRST204' || error.code === '42703') throw new Error('서버 준비가 아직 끝나지 않아 저장하지 못했어요. 잠시 뒤 다시 해 주세요.')
+        throw new Error(error.message)
+      }
+      setProfileState({ userId, profile: data })
+    },
+    [client, userId, profile],
+  )
+
   const deleteAccount = useCallback(async () => {
     if (!client) throw new Error('서버 연결 설정이 없습니다.')
     const { error } = await client.rpc('delete_my_account')
@@ -158,6 +186,7 @@ export function AuthProvider({ client = supabase, children }: AuthProviderProps)
       signInWithGoogle,
       signOut,
       updateNickname,
+      updatePrefs,
       deleteAccount,
     }),
     [
@@ -171,6 +200,7 @@ export function AuthProvider({ client = supabase, children }: AuthProviderProps)
       signInWithGoogle,
       signOut,
       updateNickname,
+      updatePrefs,
       deleteAccount,
     ],
   )

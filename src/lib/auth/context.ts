@@ -1,6 +1,6 @@
 import type { Session, User } from '@supabase/supabase-js'
 import { createContext, useContext } from 'react'
-import type { Tables } from '../database.types'
+import type { Json, Tables } from '../database.types'
 import type { FolioClient } from '../supabase'
 
 export type Profile = Tables<'profiles'>
@@ -21,6 +21,8 @@ export interface AuthContextValue {
   signInWithGoogle(next?: string): Promise<void>
   signOut(): Promise<void>
   updateNickname(nickname: string): Promise<void>
+  /** 계정에 남기는 화면 설정 (profiles.prefs, 0006) — 주어진 키만 바꾸고 나머지는 그대로 */
+  updatePrefs(patch: Record<string, Json | undefined>): Promise<void>
   deleteAccount(): Promise<void>
 }
 

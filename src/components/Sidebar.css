@@ -208,6 +208,46 @@
   font-size: 10px;
 }
 
+/* 내 클라우드 공간 (2026-12-05): 누르면 계정 설정으로 · 80% 넘으면 안내색 · 가득 차면 경고색 */
+.quota-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  border: 1px solid transparent;
+}
+
+.quota-link:hover {
+  border-color: var(--line-strong);
+}
+
+.quota-link.is-warn {
+  background: var(--warn-weak);
+  border-color: var(--warn);
+}
+
+.quota-link.is-warn .progress div {
+  background: var(--warn-ink);
+}
+
+.quota-link.is-warn .quota-foot {
+  color: var(--warn-ink);
+  font-weight: 700;
+}
+
+.quota-link.is-full {
+  background: var(--danger-weak);
+  border-color: var(--danger);
+}
+
+.quota-link.is-full .progress div {
+  background: var(--danger);
+}
+
+.quota-link.is-full .quota-foot {
+  color: var(--danger);
+  font-weight: 700;
+}
+
 
 .avatar {
   width: 34px;

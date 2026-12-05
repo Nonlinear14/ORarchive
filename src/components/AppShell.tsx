@@ -1,4 +1,5 @@
 import { Outlet } from 'react-router'
+import { QuotaDialog } from './QuotaDialog'
 import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
 import './AppShell.css'
@@ -15,6 +16,7 @@ export function AppShell() {
           </main>
         </div>
       </div>
+      <QuotaDialog />
     </div>
   )
 }

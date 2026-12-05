@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { useAuth } from '../../lib/auth/context'
 import { useRepository } from '../../lib/useRepository'
 import { sampleHandoutDocument } from './templates/sample'
 
@@ -13,13 +14,17 @@ const checked = new WeakSet<object>()
  */
 export function useSeedSampleHandout(ready: boolean, handoutCount: number, onSeeded: () => void) {
   const repo = useRepository()
+  // 휴지통을 비웠어도 핸드아웃을 만든 적이 있으면 다시 만들지 않는다 (0006 empty_my_trash 가 남기는 표시)
+  const { profile } = useAuth()
+  const prefs = profile?.prefs
+  const seededBefore = !!prefs && typeof prefs === 'object' && !Array.isArray(prefs) && prefs.sampleSeeded === true
   const onSeededRef = useRef(onSeeded)
   useEffect(() => {
     onSeededRef.current = onSeeded
   })
 
   useEffect(() => {
-    if (!ready || handoutCount > 0 || !repo.hasEver || checked.has(repo)) return
+    if (!ready || handoutCount > 0 || seededBefore || !repo.hasEver || checked.has(repo)) return
     checked.add(repo)
     const run = async () => {
       try {
@@ -33,5 +38,5 @@ export function useSeedSampleHandout(ready: boolean, handoutCount: number, onSee
     const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined
     // 같은 기기의 여러 탭이 동시에 만들지 않게 잠근다
     void (locks ? locks.request('folio-seed-sample-handout', run) : run())
-  }, [ready, handoutCount, repo])
+  }, [ready, handoutCount, repo, seededBefore])
 }

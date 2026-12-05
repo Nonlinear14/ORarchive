@@ -9,6 +9,7 @@ import { RepositoryError } from '../../lib/documents'
 import type { FolioClient } from '../../lib/supabase'
 import { ruleTone } from '../character/model'
 import type { RuleManifest, RulePackage } from './ruleFile'
+import { QUOTA_MESSAGE, isQuotaError, notifyQuotaFull } from '../../lib/storageQuota'
 
 export interface RuleFileMeta {
   id: string
@@ -40,6 +41,10 @@ const toMeta = (r: MetaRow): RuleFileMeta => ({
 })
 
 function fail(error: { message: string; code?: string }): never {
+  if (isQuotaError(error)) {
+    notifyQuotaFull()
+    throw new RepositoryError(QUOTA_MESSAGE, error.code)
+  }
   if (error.code === '54000') throw new RepositoryError('룰 파일은 50개까지 등록할 수 있어요.', error.code)
   throw new RepositoryError(error.message, error.code)
 }

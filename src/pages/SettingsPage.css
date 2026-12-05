@@ -47,13 +47,237 @@
 
 .profile-row {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 18px 0;
+  align-items: flex-start;
+  gap: 14px;
+  margin: 18px 0 20px;
 }
 
-.profile-row p {
-  margin: 4px 0 0;
+.profile-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.profile-name .field-label label {
+  cursor: pointer;
+}
+
+.profile-name .field-label small {
+  font-weight: 400;
+  color: var(--text-muted);
+  margin-left: 6px;
+}
+
+.profile-name .field-help,
+.profile-name .field-error {
+  margin: 6px 0 0;
+}
+
+.settings-sub {
+  font-size: 12px;
+  margin: 0 0 4px;
+}
+
+/* 내 클라우드 공간 (2026-12-05) */
+.cloud-total {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 4px 0 10px;
+}
+
+.cloud-total b {
+  font-size: 26px;
+}
+
+.cloud-total span {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.cloud-bar {
+  display: flex;
+  height: 12px;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--surface-3);
+}
+
+.cloud-bar .seg {
+  height: 100%;
+  min-width: 2px;
+}
+
+.cloud-alert {
+  margin-top: 12px;
+  padding: 9px 11px;
+  border-radius: var(--radius);
+  background: var(--warn-weak);
+  border: 1px solid var(--warn);
+  color: var(--warn-ink);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+.cloud-alert.is-full {
+  background: var(--danger-weak);
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.cloud-legend {
+  list-style: none;
+  margin: 14px 0 4px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 20px;
+}
+
+.cloud-legend li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  min-height: 26px;
+}
+
+.cloud-legend li > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.cloud-legend small {
+  color: var(--text-muted);
+}
+
+.cloud-legend li:last-child {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+
+.cloud-legend .dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  flex: none;
+}
+
+.tone-r7 {
+  background: var(--chip-r7-text);
+}
+.tone-r6 {
+  background: var(--chip-r6-text);
+}
+.tone-r5 {
+  background: var(--chip-r5-text);
+}
+.tone-r4 {
+  background: var(--chip-r4-text);
+}
+.tone-r2 {
+  background: var(--chip-r2-text);
+}
+.tone-r8 {
+  background: var(--chip-r8-text);
+}
+.tone-trash {
+  background: var(--text-faint);
+}
+
+/* 화면 색 (2026-12-05): 라이트 · 다크 버튼 아래 2열 × 3행 */
+.theme-colors {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 12px;
+  margin-top: 8px;
+}
+
+.theme-col {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+}
+
+.theme-color {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 4px;
+  font-size: 12px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.theme-color .round {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--surface);
+  box-shadow: 0 0 0 1px var(--line-strong);
+  padding: 0;
+  cursor: pointer;
+  flex: none;
+}
+
+.theme-color .round:focus-visible {
+  outline: 2px solid var(--point);
+  outline-offset: 2px;
+}
+
+.theme-color-name {
+  flex: 1;
+}
+
+.theme-color code {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.theme-color .color-pop {
+  position: absolute;
+  top: 34px;
+  left: 0;
+  z-index: 20;
+  display: grid;
+  gap: 6px;
+  min-width: 140px;
+  padding: 8px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.theme-color .color-pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.theme-color .color-pick input {
+  width: 30px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: none;
+  cursor: pointer;
+}
+
+.settings-card p.theme-warn {
+  margin: 6px 0 0;
+  padding: 6px 8px;
+  border-radius: var(--radius);
+  background: var(--warn-weak);
+  color: var(--warn-ink);
+  font-size: 11px;
+  line-height: 1.5;
 }
 
 .avatar.large {

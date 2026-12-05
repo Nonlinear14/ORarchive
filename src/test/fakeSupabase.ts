@@ -60,6 +60,10 @@ export function createFakeSupabase(options: FakeSupabaseOptions = {}) {
     calls: [] as { table: string; op: string; filters: [string, string, unknown][] }[],
     signInWithOAuth: { error: null as { message: string } | null, calls: [] as unknown[] },
     rpcCalls: [] as string[],
+    /** 내 클라우드 공간 사용량을 이 값으로 (없으면 실제로 셈) */
+    storageUsed: undefined as number | undefined,
+    /** true 면 0006 마이그레이션 전처럼 사용량 함수가 없음 */
+    storageMissing: false,
     tables,
     setUser(user: User | null) {
       currentUser = user
@@ -279,6 +283,37 @@ export function createFakeSupabase(options: FakeSupabaseOptions = {}) {
       const row = tables.shared_sheets.find((r) => r.id === args?.share_id)
       const doc = row && tables.documents.find((d) => d.id === row.document_id && !d.deleted_at)
       return { data: row && doc ? { payload: row.payload, updated_at: row.updated_at } : null, error: null }
+    }
+    // 내 클라우드 공간 (0006): 실제 서버처럼 문서 · 룰 파일 · 공유 크기를 센다 (control.storageUsed 가 있으면 그 값)
+    if (name === 'my_storage_usage') {
+      if (!currentUser) return { data: null, error: pgError('not signed in', '42501') }
+      if (control.storageMissing) return { data: null, error: pgError('Could not find the function public.my_storage_usage', 'PGRST202') }
+      const size = (v: unknown) => new TextEncoder().encode(JSON.stringify(v ?? {})).length
+      const docs = visible('documents')
+      const sum = (rows: Row[], f: (r: Row) => number) => rows.reduce((n, r) => n + f(r), 0)
+      const live = (type: string) => sum(docs.filter((d) => !d.deleted_at && d.type === type), (d) => size(d.content))
+      const detail = {
+        character: live('character'),
+        log: live('log'),
+        handout: live('handout'),
+        roll20code: live('roll20code'),
+        trash: sum(docs.filter((d) => d.deleted_at), (d) => size(d.content)),
+        trashCount: docs.filter((d) => d.deleted_at).length,
+        rules: sum(visible('rule_files'), (r) => size(r.manifest) + String(r.template ?? '').length + String(r.styles ?? '').length),
+        shares: sum(visible('shared_sheets'), (r) => size(r.payload)),
+      }
+      const used = control.storageUsed ?? Object.entries(detail).reduce((n, [k, v]) => (k === 'trashCount' ? n : n + v), 0)
+      return { data: { limit: 52428800, used, detail: args?.detail ? detail : null }, error: null }
+    }
+    if (name === 'empty_my_trash' && currentUser) {
+      const uid = currentUser.id
+      const before = tables.documents.length
+      if (tables.documents.some((d) => d.owner_id === uid && d.type === 'handout')) {
+        const p = tables.profiles.find((r) => r.id === uid)
+        if (p) p.prefs = { ...((p.prefs as Row) ?? {}), sampleSeeded: true }
+      }
+      tables.documents = tables.documents.filter((d) => !(d.owner_id === uid && d.deleted_at))
+      return { data: before - tables.documents.length, error: null }
     }
     if (name === 'delete_my_account' && currentUser) {
       const uid = currentUser.id

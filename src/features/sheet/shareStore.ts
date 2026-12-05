@@ -12,6 +12,7 @@ import type { CharacterProfile } from '../character/model'
 import type { CopyDef } from './ccfolia'
 import type { RuleTable } from './formula'
 import type { SheetValues } from './sheetSpec'
+import { QUOTA_MESSAGE, isQuotaError, notifyQuotaFull } from '../../lib/storageQuota'
 
 export const SHARE_FORMAT = 'orarchive-shared-sheet'
 
@@ -46,6 +47,10 @@ export interface ShareRow {
 const META = 'id, document_id, sheet_id, version_id, created_at, updated_at'
 
 function fail(error: { message: string; code?: string }): never {
+  if (isQuotaError(error)) {
+    notifyQuotaFull()
+    throw new RepositoryError(QUOTA_MESSAGE, error.code)
+  }
   if (error.code === '54000') throw new RepositoryError('공유는 100개까지 만들 수 있어요. 쓰지 않는 공유를 해제해 주세요.', error.code)
   if (error.code === '23514') throw new RepositoryError('시트가 너무 커서 공유할 수 없어요 (3MB 까지).', error.code)
   throw new RepositoryError(error.message, error.code)

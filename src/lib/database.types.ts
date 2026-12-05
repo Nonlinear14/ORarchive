@@ -20,6 +20,8 @@ export type Database = {
           id: string
           nickname: string
           avatar_url: string | null
+          /** 계정에 남기는 화면 설정 (0006, 2026-12-05 — 마이그레이션 전에는 없음) */
+          prefs?: Json
           created_at: string
           updated_at: string
         }
@@ -33,7 +35,14 @@ export type Database = {
         Update: {
           nickname?: string
           avatar_url?: string | null
+          prefs?: Json
         }
+        Relationships: []
+      }
+      storage_usage: {
+        Row: { owner_id: string; bytes: number; updated_at: string }
+        Insert: never
+        Update: never
         Relationships: []
       }
       projects: {
@@ -179,6 +188,14 @@ export type Database = {
       get_shared_sheet: {
         Args: { share_id: string }
         Returns: Json
+      }
+      my_storage_usage: {
+        Args: { detail?: boolean }
+        Returns: Json
+      }
+      empty_my_trash: {
+        Args: Record<PropertyKey, never>
+        Returns: number
       }
     }
     Enums: { [_ in never]: never }

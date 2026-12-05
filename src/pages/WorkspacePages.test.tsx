@@ -149,7 +149,7 @@ describe('계정 설정', () => {
     fireEvent.click(confirm)
 
     expect(await screen.findByRole('heading', { level: 1, name: '이야기를 이어갈 시간' })).toBeInTheDocument()
-    expect(fake.control.rpcCalls).toEqual(['delete_my_account'])
+    expect(fake.control.rpcCalls.filter((n) => n !== 'my_storage_usage')).toEqual(['delete_my_account'])
     expect(fake.control.tables.documents).toHaveLength(0)
   })
 

@@ -1,6 +1,8 @@
 import { useEffect } from 'react'
 import { closeMobileSidebar, useSidebarCollapsed } from '../lib/sidebar'
-import { NavLink, useLocation } from 'react-router'
+import { Link, NavLink, useLocation } from 'react-router'
+import { useAuth } from '../lib/auth/context'
+import { QUOTA_WARN_RATIO, formatBytes, usageRatio, useStorageUsage } from '../lib/storageQuota'
 import { toggleTheme, useTheme } from '../lib/theme'
 import { navSections, type NavSection } from '../routes'
 import { Icon } from './Icon'
@@ -93,18 +95,46 @@ export function Sidebar() {
           ))}
         </nav>
         <div className="side-footer">
-          <div className="quota">
-            <div className="quota-title">
-              <span>내 클라우드 공간</span>
-              <small>준비 중</small>
-            </div>
-            <div className="progress" aria-hidden="true">
-              <div />
-            </div>
-            <div className="quota-foot">사용량 표시는 준비 중입니다</div>
-          </div>
+          <QuotaCard />
         </div>
       </aside>
     </>
+  )
+}
+
+/** 내 클라우드 공간 (2026-12-05): 계정당 50MB 중 쓰는 양. 80% 넘으면 안내색, 가득 차면 경고색. 누르면 계정 설정의 공간 카드로 */
+function QuotaCard() {
+  const { client } = useAuth()
+  const state = useStorageUsage(client, false)
+  if (state.status !== 'ready') {
+    return (
+      <div className="quota">
+        <div className="quota-title">
+          <span>내 클라우드 공간</span>
+          <small>{state.status === 'loading' ? '불러오는 중' : '준비 중'}</small>
+        </div>
+        <div className="progress" aria-hidden="true">
+          <div />
+        </div>
+        <div className="quota-foot">{state.status === 'loading' ? '사용량을 확인하고 있어요' : '사용량 표시는 준비 중입니다'}</div>
+      </div>
+    )
+  }
+  const ratio = usageRatio(state.usage)
+  const tone = ratio >= 1 ? 'is-full' : ratio >= QUOTA_WARN_RATIO ? 'is-warn' : ''
+  const pct = Math.min(100, Math.round(ratio * 100))
+  return (
+    <Link to="/settings#cloud" className={`quota quota-link ${tone}`} aria-label={`내 클라우드 공간 ${formatBytes(state.usage.used)} / ${formatBytes(state.usage.limit)} 사용 (${pct}%)`}>
+      <div className="quota-title">
+        <span>내 클라우드 공간</span>
+        <small>
+          {formatBytes(state.usage.used)} / {formatBytes(state.usage.limit)}
+        </small>
+      </div>
+      <div className="progress" aria-hidden="true">
+        <div style={{ width: `${Math.max(ratio > 0 ? 2 : 0, pct)}%` }} />
+      </div>
+      <div className="quota-foot">{ratio >= 1 ? '가득 찼어요 · 용량을 정리해 주세요' : ratio >= QUOTA_WARN_RATIO ? `${pct}% 사용 · 용량이 거의 찼어요` : `${pct}% 사용 중`}</div>
+    </Link>
   )
 }
