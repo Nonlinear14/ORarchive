@@ -1,3 +1,4 @@
+import { CodeBox } from './CodeBox'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { DeletedRecovery } from '../../../components/document/DeletedRecovery'
@@ -563,12 +564,16 @@ function CodeEditor({ doc, draft, content, status, offlineCopy, edit, flush, chi
             <label className="sr-only" htmlFor="r20-code">
               롤꾸 코드
             </label>
-            <textarea
-              id="r20-code"
-              className="field-input r20-code"
-              spellCheck={false}
-              value={code}
-              onChange={(e) => apply(withCode(e.target.value.replace(/[“”]/g, '"')), 'raw')}
+            <CodeBox
+              code={code}
+              onChange={(value) => apply(withCode(value.replace(/[“”]/g, '"')), 'raw')}
+              highlight={sel !== null ? messages[sel] : null}
+              onCaret={(pos) => {
+                // 코드 → 미리보기 (2026-12-05): 커서가 놓인 메시지를 고른다 (메시지 사이 빈 줄이면 그대로)
+                if (!multi) return
+                const hit = messages.find((m) => pos >= m.start && pos <= m.end)
+                if (hit && hit.index !== selected) setSelected(hit.index)
+              }}
             />
             <small className="field-help">한 줄이 메시지 하나예요. 붙여 넣을 때 섞여 들어온 “ ” 둥근 따옴표는 " 로 바꿔요.</small>
           </details>

@@ -250,6 +250,37 @@ describe('롤꾸코드 편집', () => {
     expect(within(card).getByText('수정할 열을 선택해 주세요')).toBeInTheDocument()
   })
 
+  it('여러 메시지: 고른 메시지의 코드 줄을 코드 상자에서도 강조 · 코드 상자에서 커서를 옮기면 그 메시지를 고른다 (2026-12-05)', async () => {
+    const fake = createFakeSupabase()
+    const code = '/desc 하나\n\n/desc 둘 ?{고르기|가,\n나}\n/desc 셋'
+    const row = fake.control.insertDocument({ type: 'roll20code', title: '세 줄', content: roll20CodeContent(code) })
+    renderApp(`/studio/roll20code/${row.id}`, { client: fake.client })
+    const card = await screen.findByRole('region', { name: '꾸미기' })
+    const shadow = screen.getByTestId('roll20-chat').shadowRoot!
+    const box = screen.getByLabelText('롤꾸 코드') as HTMLTextAreaElement
+    const mark = () => document.querySelector('.r20-code-mark')
+    expect(mark()).toBeNull()
+
+    // 미리보기 → 코드: 질문 안 줄바꿈까지 그 메시지 줄 전체
+    fireEvent.click(shadow.querySelector('.message[data-msg="1"]')!)
+    expect(mark()?.textContent).toBe('/desc 둘 ?{고르기|가,\n나}')
+    fireEvent.click(shadow.querySelector('.message[data-msg="2"]')!)
+    expect(mark()?.textContent).toBe('/desc 셋')
+    // 뒤 층의 글자는 코드와 똑같다 (줄 위치가 어긋나지 않게)
+    expect(document.querySelector('.r20-code-back')!.textContent!.replace(/\n$/, '')).toBe(code.replace('\n/desc 셋', '/desc 셋').replace('나}\n', '나}'))
+
+    // 코드 → 미리보기: 커서를 첫 메시지에 두면 메시지 1
+    box.focus()
+    box.setSelectionRange(3, 3)
+    fireEvent.click(box)
+    expect(within(card).getByText('메시지 1 편집 중')).toBeInTheDocument()
+    expect(mark()?.textContent).toBe('/desc 하나')
+    // 메시지 사이 빈 줄이면 그대로
+    box.setSelectionRange(code.indexOf('\n') + 1, code.indexOf('\n') + 1)
+    fireEvent.keyUp(box, { key: 'ArrowDown' })
+    expect(within(card).getByText('메시지 1 편집 중')).toBeInTheDocument()
+  })
+
   it('여러 메시지: 미리보기에서 메시지를 누르면 그 메시지만 · 글꼴 칸 · 색은 그 메시지 안에서만', async () => {
     const fake = createFakeSupabase()
     const row = fake.control.insertDocument({ type: 'roll20code', title: '세션 카드', content: roll20CodeContent(MULTI_MIXED) })

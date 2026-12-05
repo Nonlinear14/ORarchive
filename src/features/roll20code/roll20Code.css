@@ -282,11 +282,48 @@
 .r20-code {
   width: 100%;
   min-height: 180px;
-  margin-top: 10px;
   font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   resize: vertical;
   white-space: pre-wrap;
   word-break: break-all;
+}
+
+/* 고른 메시지의 코드 줄 강조 (2026-12-05): 같은 글꼴 · 줄바꿈의 층을 상자 뒤에 겹친다 */
+.r20-code-wrap {
+  position: relative;
+  margin-top: 10px;
+}
+
+.r20-code-wrap .r20-code {
+  position: relative;
+  display: block;
+  background: transparent;
+  scrollbar-gutter: stable;
+}
+
+.r20-code-back {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  scrollbar-gutter: stable;
+  padding: 10px 11px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: transparent;
+  font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: pre-wrap;
+  word-break: break-all;
+  pointer-events: none;
+}
+
+.r20-code-mark {
+  display: block;
+  color: transparent;
+  background: var(--point-weak);
+  box-shadow: inset 2px 0 0 var(--point);
+  margin: 0 -11px;
+  padding: 0 11px;
 }
 
 /* 카드 안 작은 미리보기 */
