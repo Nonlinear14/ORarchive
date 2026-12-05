@@ -19,7 +19,7 @@ export function LegalLayout({ title, eyebrow, children }: { title: string; eyebr
         <article className="legal-doc">
           <div className="eyebrow">{eyebrow}</div>
           <h1>{title}</h1>
-          <p className="legal-meta">시행일 {EFFECTIVE_DATE} · 공개 베타 기간에도 같은 내용을 적용합니다.</p>
+          <p className="legal-meta">시행일 {EFFECTIVE_DATE}</p>
           {children}
         </article>
         <LegalLinks className="legal-foot" />

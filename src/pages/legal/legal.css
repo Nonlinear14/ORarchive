@@ -123,17 +123,3 @@
     font-size: 24px;
   }
 }
-
-/* 로고 옆 "베타" 표시 (정식 공개 전) */
-.beta-chip {
-  display: inline-flex;
-  align-items: center;
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 1;
-  padding: 3px 6px;
-  border: 1px solid var(--point-line);
-  border-radius: var(--radius);
-  color: var(--point);
-  background: var(--point-weak);
-}

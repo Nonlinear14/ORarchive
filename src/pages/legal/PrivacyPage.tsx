@@ -5,7 +5,7 @@ import { EFFECTIVE_DATE } from './legalInfo'
 export default function PrivacyPage() {
   return (
     <LegalLayout title="개인정보 처리방침" eyebrow="PRIVACY POLICY">
-      <p>ORarchive 운영자(이하 &ldquo;운영자&rdquo;)는 서비스에 꼭 필요한 정보만 받고, 광고나 판매에 쓰지 않습니다.</p>
+      <p>ORarchive 관리자(이하 &ldquo;관리자&rdquo;)는 서비스에 꼭 필요한 정보만 받고, 광고나 판매에 쓰지 않습니다.</p>
       <section>
         <h2>1. 처리하는 정보</h2>
         <ul>
@@ -125,7 +125,7 @@ export default function PrivacyPage() {
       <section>
         <h2>10. 개인정보 보호책임자</h2>
         <p>
-          ORarchive 운영자 · <Mail />
+          ORarchive 관리자 · <Mail />
         </p>
         <p className="legal-note">
           개인정보 침해에 관한 상담은 개인정보침해신고센터(국번 없이 118, privacy.kisa.or.kr)나 개인정보분쟁조정위원회(1833-6972, www.kopico.go.kr)에도 할 수 있습니다.

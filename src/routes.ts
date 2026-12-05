@@ -113,7 +113,7 @@ export const navSections: NavSection[] = [
         label: '내 룰 관리',
         icon: 'library',
         eyebrow: 'SETTING / RULES',
-        description: '운영자에게 받은 룰 파일을 등록하고 칩 색을 정하세요.',
+        description: '관리자에게 받은 룰 파일을 등록하고 칩 색을 정하세요.',
       },
     ],
   },

@@ -81,7 +81,7 @@ export function SheetTab({
         {none ? (
           <>
             <strong>아직 보유한 룰이 없어요. 룰을 등록해 주세요.</strong>
-            <span>운영자에게 받은 룰 파일(.zip)을 등록하면 룰마다 캐릭터 시트를 만들 수 있어요.</span>
+            <span>관리자에게 받은 룰 파일(.zip)을 등록하면 룰마다 캐릭터 시트를 만들 수 있어요.</span>
             <button type="button" className="btn" onClick={() => setRegistering(true)}>
               <Icon name="plus" /> 룰 등록
             </button>

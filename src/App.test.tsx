@@ -66,7 +66,7 @@ describe('사이드바 접고 펴기 버튼', () => {
     const toggle = screen.getByRole('button', { name: '사이드바 접기' })
     expect(toggle.closest('.top-brand')).not.toBeNull()
     expect(toggle.querySelector('.brandmark')).not.toBeNull()
-    expect(screen.getByRole('link', { name: 'ORarchive 홈으로 이동' })).toHaveTextContent('ORarchive베타ORPG를 위한 툴 아카이브')
+    expect(screen.getByRole('link', { name: 'ORarchive 홈으로 이동' })).toHaveTextContent('ORarchiveORPG를 위한 툴 아카이브')
     expect(screen.getByRole('link', { name: 'ORarchive 홈으로 이동' }).querySelector('.brandmark')).toBeNull()
     fireEvent.click(toggle)
     try {

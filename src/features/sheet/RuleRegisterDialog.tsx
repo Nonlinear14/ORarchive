@@ -7,7 +7,7 @@ import { ToneSwatches } from './ToneSwatches'
 import './sheet.css'
 
 /**
- * 룰 등록 창 (4-2, 2026-11-29): 운영자에게 받은 룰 파일(ZIP) + 암호 → 브라우저에서 풀고 검사 →
+ * 룰 등록 창 (4-2, 2026-11-29): 관리자에게 받은 룰 파일(ZIP) + 암호 → 브라우저에서 풀고 검사 →
  * 이름 · 버전 확인, 칩 색 고르기 → 등록. 같은 룰 키가 이미 있으면 "바꿔서 등록" (캐릭터 값은 그대로).
  */
 export function RuleRegisterDialog({ onClose, onDone }: { onClose(): void; onDone?(rule: RuleFileMeta): void }) {
@@ -34,7 +34,7 @@ export function RuleRegisterDialog({ onClose, onDone }: { onClose(): void; onDon
       setError(
         e instanceof RuleFileError
           ? { message: e.message, problems: e.problems }
-          : { message: '룰 파일을 읽지 못했어요. 운영자에게 받은 파일이 맞는지 확인해 주세요.', problems: [] },
+          : { message: '룰 파일을 읽지 못했어요. 관리자에게 받은 파일이 맞는지 확인해 주세요.', problems: [] },
       )
     } finally {
       setReading(false)
@@ -59,7 +59,7 @@ export function RuleRegisterDialog({ onClose, onDone }: { onClose(): void; onDon
     <Modal title="룰 등록" eyebrow="캐릭터 시트" onClose={saving ? () => {} : onClose} className="rule-register">
       {!pkg ? (
         <form onSubmit={read} className="rule-register-form" noValidate>
-          <p className="rule-register-lead">운영자에게 받은 룰 파일(.zip)과 암호를 넣어 주세요. 한 번 등록하면 이 계정에 계속 남아요.</p>
+          <p className="rule-register-lead">관리자에게 받은 룰 파일(.zip)과 암호를 넣어 주세요. 한 번 등록하면 이 계정에 계속 남아요.</p>
           <label className="field-label" htmlFor="rule-file">
             룰 파일
           </label>

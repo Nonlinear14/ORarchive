@@ -1,5 +1,5 @@
 /**
- * 룰 파일 (4-2, 2026-11-29): 운영자가 만든 (암호) ZIP.
+ * 룰 파일 (4-2, 2026-11-29): 관리자가 만든 (암호) ZIP.
  *
  *   rule.json   { "format": "orarchive-rule", "v": 1, "key": "coc7", "name": "…", "version": 1, "color": 6,
  *                 "tables": { "이름": { "match": "exact"|"range", "columns": [...], "rows": [[...]] } },
@@ -153,7 +153,7 @@ export async function readRulePackage(file: Blob, password: string): Promise<Rul
     try {
       entries = await reader.getEntries()
     } catch {
-      throw new RuleFileError('ZIP 파일이 아니에요. 운영자에게 받은 룰 파일(.zip)을 골라 주세요.')
+      throw new RuleFileError('ZIP 파일이 아니에요. 관리자에게 받은 룰 파일(.zip)을 골라 주세요.')
     }
     const files = entries.filter((e): e is FileEntry => !e.directory && !/(^|\/)(__MACOSX|\.)/.test(e.filename))
     if (files.length > MAX_ENTRIES) throw new RuleFileError('룰 파일 안의 파일이 너무 많아요.')

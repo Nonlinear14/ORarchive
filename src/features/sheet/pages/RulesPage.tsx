@@ -36,7 +36,7 @@ export default function RulesPage() {
       <PageHeading
         eyebrow="SETTING / RULES"
         title="내 룰 관리"
-        description="운영자에게 받은 룰 파일을 등록하면 캐릭터마다 그 룰의 시트를 만들 수 있어요."
+        description="관리자에게 받은 룰 파일을 등록하면 캐릭터마다 그 룰의 시트를 만들 수 있어요."
         action={
           <button type="button" className="btn primary" onClick={() => setRegistering(true)}>
             <Icon name="plus" /> 룰 등록
@@ -58,7 +58,7 @@ export default function RulesPage() {
       ) : ruleFiles.rules.length === 0 ? (
         <div className="rules-empty">
           <strong>아직 등록한 룰이 없어요.</strong>
-          <span>운영자에게 받은 룰 파일(.zip)과 암호로 등록해 주세요.</span>
+          <span>관리자에게 받은 룰 파일(.zip)과 암호로 등록해 주세요.</span>
           <button type="button" className="btn" onClick={() => setRegistering(true)}>
             <Icon name="plus" /> 룰 등록
           </button>

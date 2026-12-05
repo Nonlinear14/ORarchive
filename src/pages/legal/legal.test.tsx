@@ -14,7 +14,7 @@ describe('이용약관 · 개인정보 처리방침 (5단계)', () => {
     const links = screen.getByRole('navigation', { name: '약관과 정책' })
     expect(within(links).getByRole('link', { name: '개인정보 처리방침' })).toHaveAttribute('href', '/privacy')
     expect(screen.getAllByRole('link', { name: /nonlinear14@gmail\.com/ })[0]).toHaveAttribute('href', 'mailto:nonlinear14@gmail.com')
-    expect(screen.getByText('베타')).toBeInTheDocument()
+    expect(screen.queryByText('베타')).not.toBeInTheDocument()
     const report = within(links).getByRole('link', { name: '신고 · 오류 접수' })
     expect(report).toHaveAttribute('href', 'https://forms.gle/mSqzyNNxQTj9pho47')
     expect(report).toHaveAttribute('target', '_blank')
