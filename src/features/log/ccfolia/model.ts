@@ -38,8 +38,10 @@ export interface CcfOptions {
   hideRolls: boolean
   /** 같은 사람이 이어 말하면 이름 · 저널을 한 번만 */
   collapseNames: boolean
-  /** 메시지 사이 가는 선 */
+  /** 메시지 사이 가는 선 (켜기 / 끄기 — 예전 저장 값 그대로) */
   divider: boolean
+  /** 구분선 색 (2026-12-05): light = #ECECEC(패널 "흰색") · dark = #1A1A1A(패널 "검은색"). 없으면 light */
+  dividerTone: DividerTone
   /** 이름 앞에 탭 이름을 보인다 (2026-11-28, 기본 꺼짐) */
   showTabs: boolean
   avatarShape: AvatarShape
@@ -59,11 +61,17 @@ export interface CcfoliaLogContent {
   source?: { name?: string; importedAt: string }
 }
 
+export type DividerTone = 'light' | 'dark'
+/** 패널의 구분선 세 칸: 흰색 · 검은색 · 숨기기 */
+export type DividerChoice = DividerTone | 'none'
+export const dividerChoice = (o: CcfOptions): DividerChoice => (o.divider ? o.dividerTone : 'none')
+
 export const defaultCcfOptions: CcfOptions = {
   hideEmpty: true,
   hideRolls: false,
   collapseNames: true,
   divider: true,
+  dividerTone: 'light',
   showTabs: false,
   avatarShape: 'square',
 }
@@ -116,12 +124,13 @@ function readTab(raw: unknown): TabSetting {
 
 function readOptions(raw: unknown): CcfOptions {
   const o = isObject(raw) ? raw : {}
-  const bool = (key: Exclude<keyof CcfOptions, 'avatarShape'>) => (typeof o[key] === 'boolean' ? (o[key] as boolean) : defaultCcfOptions[key])
+  const bool = (key: Exclude<keyof CcfOptions, 'avatarShape' | 'dividerTone'>) => (typeof o[key] === 'boolean' ? (o[key] as boolean) : defaultCcfOptions[key])
   return {
     hideEmpty: bool('hideEmpty'),
     hideRolls: bool('hideRolls'),
     collapseNames: bool('collapseNames'),
     divider: bool('divider'),
+    dividerTone: o.dividerTone === 'dark' ? 'dark' : 'light',
     showTabs: bool('showTabs'),
     avatarShape: o.avatarShape === 'circle' || o.avatarShape === 'none' ? o.avatarShape : 'square',
   }

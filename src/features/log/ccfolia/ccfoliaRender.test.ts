@@ -23,7 +23,7 @@ function sample(patch: Partial<CcfoliaLogContent> = {}): CcfoliaLogContent {
       characters: {},
       tabs: {},
       narrators: [],
-      options: { hideEmpty: true, hideRolls: false, collapseNames: true, divider: true, showTabs: false, avatarShape: 'square' },
+      options: { hideEmpty: true, hideRolls: false, collapseNames: true, divider: true, dividerTone: 'light', showTabs: false, avatarShape: 'square' },
       ...patch,
     }),
   )

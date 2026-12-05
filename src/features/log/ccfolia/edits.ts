@@ -2,7 +2,7 @@ import type { Json } from '../../../lib/database.types'
 import type { DocumentContent } from '../../../lib/documents'
 import { newMessageId, type LogEdit } from '../roll20/edits'
 import { classifyMessage } from './classify'
-import type { CcfMessage, CcfOptions, TabSetting } from './model'
+import type { CcfMessage, CcfOptions, DividerChoice, TabSetting } from './model'
 
 /**
  * 코코포리아 로그 편집 연산 (Roll20 로그와 같은 원칙: 저장된 content 에 적용해 고친 경로만 바꾼다).
@@ -85,6 +85,16 @@ export const setCcfOption =
     const options = isObject(stored.options) ? stored.options : {}
     if (options[key] === value) return stored
     return { ...stored, options: { ...options, [key]: value } }
+  }
+
+/** 구분선 세 칸 (흰색 · 검은색 · 숨기기, 2026-12-05) — 되돌리기 한 번에 함께. 숨기기는 색을 그대로 둔다 */
+export const setCcfDivider =
+  (choice: DividerChoice): LogEdit =>
+  (stored) => {
+    const options = isObject(stored.options) ? stored.options : {}
+    const next: Record<string, Json | undefined> = choice === 'none' ? { ...options, divider: false } : { ...options, divider: true, dividerTone: choice }
+    if (next.divider === options.divider && next.dividerTone === options.dividerTone) return stored
+    return { ...stored, options: next }
   }
 
 /** 찾아 바꾸기: 고칠 수 있는 대사만 (system · 주사위 · 표 결과는 그대로) */

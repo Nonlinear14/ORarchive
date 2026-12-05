@@ -6,8 +6,8 @@ import { removeSpeakerMessages, setCharacter, type LogEdit } from '../../roll20/
 import { isUsableAvatar } from '../../roll20/model'
 import { AvatarDialog, ColorRound, Section, Toggle } from '../../roll20/editor/LogPanel'
 import { classifyMessage } from '../classify'
-import { countCcfMatches, replaceAllCcf, setCcfOption, setNarrator, setTab } from '../edits'
-import { ccfSpeakersOf, tabsOf, type CcfOptions, type CcfoliaLogContent } from '../model'
+import { countCcfMatches, replaceAllCcf, setCcfDivider, setCcfOption, setNarrator, setTab } from '../edits'
+import { ccfSpeakersOf, dividerChoice, tabsOf, type CcfOptions, type CcfoliaLogContent, type DividerChoice } from '../model'
 import { CCF_DEFAULT_BG, CCF_DEFAULT_TEXT } from '../render'
 
 interface PanelProps {
@@ -155,6 +155,10 @@ function TabRow({ tab, count, content, apply }: { tab: string; count: number; co
   )
 }
 
+/** 구분선 (2026-12-05): 버튼 하나를 누를 때마다 흰색(#ECECEC) → 검은색(#1A1A1A) → 숨기기 → 흰색 */
+const DIVIDER_LABEL: Record<DividerChoice, string> = { light: '흰색', dark: '검은색', none: '숨기기' }
+const DIVIDER_NEXT: Record<DividerChoice, DividerChoice> = { light: 'dark', dark: 'none', none: 'light' }
+
 export function CcfPanel({ content, apply, notify }: PanelProps) {
   const speakers = ccfSpeakersOf(content)
   const tabs = tabsOf(content)
@@ -168,6 +172,7 @@ export function CcfPanel({ content, apply, notify }: PanelProps) {
     const kind = classifyMessage(m).kind
     return kind === 'dice' || kind === 'table'
   }).length
+  const divider = dividerChoice(options)
   const shapes: [CcfOptions['avatarShape'], string][] = [
     ['square', '사각형'],
     ['circle', '원형'],
@@ -185,7 +190,22 @@ export function CcfPanel({ content, apply, notify }: PanelProps) {
         <Toggle label="빈 메시지 숨기기" sub="글이 없는 메시지" count={emptyCount} checked={options.hideEmpty} onChange={set('hideEmpty')} />
         <Toggle label="주사위 결과 숨기기" sub="판정 · 표 결과" count={rollCount} checked={options.hideRolls} onChange={set('hideRolls')} />
         <Toggle label="연속 이름 정리" sub="같은 사람이 이어 말하면 이름을 한 번만" checked={options.collapseNames} onChange={set('collapseNames')} />
-        <Toggle label="구분선 표시" sub="메시지 사이의 가는 선" checked={options.divider} onChange={set('divider')} />
+        <div className="opt-row ccf-divider-row">
+          <span>
+            <b>구분선</b>
+            <small>누르면 흰색 → 검은색 → 숨기기</small>
+          </span>
+          <button
+            type="button"
+            className="divider-cycle"
+            aria-label={`구분선: ${DIVIDER_LABEL[divider]}`}
+            title={`누르면 ${DIVIDER_LABEL[DIVIDER_NEXT[divider]]}`}
+            onClick={() => apply(setCcfDivider(DIVIDER_NEXT[divider]))}
+          >
+            <i className={`divider-swatch is-${divider}`} aria-hidden="true" />
+            {DIVIDER_LABEL[divider]}
+          </button>
+        </div>
         <Toggle label="탭 이름 표시" sub="메시지 오른쪽에 main · other 같은 탭 이름" checked={options.showTabs} onChange={set('showTabs')} />
         <div className="seg-label">저널 모양</div>
         <div className="segmented" role="radiogroup" aria-label="저널 모양">

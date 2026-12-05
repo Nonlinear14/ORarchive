@@ -27,6 +27,7 @@ export const CCF_LOG_CSS = `
 .ccf-log{background:#fff;color:#1a1a1a;font-family:Pretendard,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;font-size:14px;line-height:1.7;padding:12px 16px;word-break:keep-all;overflow-wrap:anywhere}
 .ccf-msg{display:flex;gap:10px;align-items:flex-start;padding:4px 6px;margin:0}
 .ccf-msg.ccf-divider{border-top:1px solid #ececec}
+.ccf-msg.ccf-divider.ccf-divider-dark{border-top-color:#1a1a1a}
 .ccf-msg.ccf-divider.ccf-first{border-top:0}
 .ccf-av{flex:none;width:36px;height:36px;margin-top:2px;overflow:hidden;display:flex;justify-content:center;border-radius:4px}
 .ccf-av:empty{height:0;margin-top:0}
@@ -145,7 +146,7 @@ export function ccfRowClass(content: CcfoliaLogContent, row: CcfRow, first: bool
   const cls = ['ccf-msg']
   if (row.narrator) cls.push('ccf-narr')
   if (row.kind.kind === 'system' && row.message.speaker === SYSTEM_SPEAKER) cls.push('ccf-system')
-  if (content.options.divider && row.showHeader) cls.push('ccf-divider')
+  if (content.options.divider && row.showHeader) cls.push(content.options.dividerTone === 'dark' ? 'ccf-divider ccf-divider-dark' : 'ccf-divider')
   if (first) cls.push('ccf-first')
   return cls.join(' ')
 }

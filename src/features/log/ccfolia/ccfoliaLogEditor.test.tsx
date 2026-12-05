@@ -185,6 +185,29 @@ describe('코코포리아 로그 편집', () => {
     await waitFor(() => expect(saved().messages[0].text).toBe('비가 짙은 밤입니다.'), { timeout: 3000 })
   })
 
+  it('구분선 버튼: 누를 때마다 흰색 → 검은색 → 숨기기 (예전 켜기/끄기 값을 그대로 읽고, 숨겨도 색은 기억)', async () => {
+    const { client, row: doc, saved } = seedLog()
+    renderApp(`/studio/log/ccfolia/${doc.id}`, { client })
+    const root = await stage()
+    const panel = screen.getByRole('complementary', { name: '로그 편집' })
+    // 구분선 버튼 하나 (2026-12-05): 누를 때마다 흰색(#ECECEC) → 검은색(#1A1A1A) → 숨기기 → 흰색 — 숨겨도 색은 기억
+    const btn = () => within(panel).getByRole('button', { name: /^구분선:/ })
+    expect(btn()).toHaveAccessibleName('구분선: 흰색')
+    const lined = () => root.querySelectorAll('.ccf-divider')
+    expect(lined().length).toBeGreaterThan(0)
+    fireEvent.click(btn())
+    expect(btn()).toHaveAccessibleName('구분선: 검은색')
+    await waitFor(() => expect(root.querySelectorAll('.ccf-divider-dark').length).toBe(lined().length))
+    await waitFor(() => expect(saved().options).toMatchObject({ divider: true, dividerTone: 'dark' }), { timeout: 3000 })
+    fireEvent.click(btn())
+    expect(btn()).toHaveAccessibleName('구분선: 숨기기')
+    await waitFor(() => expect(lined()).toHaveLength(0))
+    await waitFor(() => expect(saved().options).toMatchObject({ divider: false, dividerTone: 'dark' }), { timeout: 3000 })
+    fireEvent.click(btn())
+    expect(btn()).toHaveAccessibleName('구분선: 흰색')
+    await waitFor(() => expect(saved().options).toMatchObject({ divider: true, dividerTone: 'light' }), { timeout: 3000 })
+  }, 15000)
+
   it('탭 이름을 누르면 기존 탭 중에서 바꾸고, 이어진 메시지는 수정 중일 때만 탭 이름이 보인다', async () => {
     const fake = createFakeSupabase()
     const html = `<body>${p('#FFA500', 'main', '하늘', '첫 대사')}${p('#FFA500', 'main', '하늘', '이어진 대사')}${p('#d3004d', 'other', '유진', '잡담')}</body>`

@@ -74,3 +74,48 @@
 .tab-list .tab-row:last-child {
   margin-bottom: 0;
 }
+
+/* 구분선 버튼 (2026-12-05): 누를 때마다 흰색 → 검은색 → 숨기기. 견본 선은 출력 색 그대로 */
+.ccf-divider-row {
+  cursor: default;
+}
+
+.divider-cycle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 76px;
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.divider-cycle:hover {
+  border-color: var(--text-muted);
+}
+
+.divider-cycle:focus-visible {
+  outline: 2px solid var(--point);
+  outline-offset: 2px;
+}
+
+.divider-swatch {
+  width: 16px;
+  height: 0;
+  border-top: 2px solid #ececec;
+}
+
+.divider-swatch.is-dark {
+  border-top-color: #1a1a1a;
+}
+
+.divider-swatch.is-none {
+  border-top: 2px dashed var(--text-faint);
+  opacity: 0.6;
+}
