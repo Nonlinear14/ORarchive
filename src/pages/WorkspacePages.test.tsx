@@ -98,6 +98,8 @@ describe('홈', () => {
 describe('화면 모드', () => {
   it('사이드바 설정 > 계정 설정 아래 스위치로 다크모드를 켜고 끈다 (이 기기에 기억)', async () => {
     renderApp('/settings', { client: createFakeSupabase().client })
+    // 계정(프로필)을 읽은 뒤에 설정 화면이 그려진다 (0007 이용 암호 확인)
+    await screen.findByRole('radio', { name: '라이트모드' })
 
     const toggle = await within(screen.getByRole('navigation', { name: '주 메뉴' })).findByRole('switch', { name: /화면 전환/ })
     expect(toggle).toHaveAttribute('aria-checked', 'false')
@@ -149,7 +151,7 @@ describe('계정 설정', () => {
     fireEvent.click(confirm)
 
     expect(await screen.findByRole('heading', { level: 1, name: '이야기를 이어갈 시간' })).toBeInTheDocument()
-    expect(fake.control.rpcCalls.filter((n) => n !== 'my_storage_usage')).toEqual(['delete_my_account'])
+    expect(fake.control.rpcCalls.filter((n) => n !== 'my_storage_usage' && n !== 'check_access_code')).toEqual(['delete_my_account'])
     expect(fake.control.tables.documents).toHaveLength(0)
   })
 

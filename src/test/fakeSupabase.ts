@@ -64,6 +64,8 @@ export function createFakeSupabase(options: FakeSupabaseOptions = {}) {
     storageUsed: undefined as number | undefined,
     /** true 면 0006 마이그레이션 전처럼 사용량 함수가 없음 */
     storageMissing: false,
+    /** 이용 암호 (0007). 없으면 마이그레이션 전처럼 암호 함수가 없음 */
+    accessCode: undefined as string | undefined,
     tables,
     setUser(user: User | null) {
       currentUser = user
@@ -304,6 +306,18 @@ export function createFakeSupabase(options: FakeSupabaseOptions = {}) {
       }
       const used = control.storageUsed ?? Object.entries(detail).reduce((n, [k, v]) => (k === 'trashCount' ? n : n + v), 0)
       return { data: { limit: 52428800, used, detail: args?.detail ? detail : null }, error: null }
+    }
+    if (name === 'check_access_code' || name === 'redeem_access_code') {
+      if (control.accessCode === undefined) return { data: null, error: pgError('Could not find the function', 'PGRST202') }
+      const ok = typeof args?.code === 'string' && args.code !== '' && args.code === control.accessCode
+      if (name === 'check_access_code') return { data: ok, error: null }
+      if (!currentUser) return { data: null, error: pgError('permission denied', '42501') }
+      if (ok) {
+        const p = tables.profiles.find((r) => r.id === currentUser!.id)
+        if (p) p.access_granted = true
+        else tables.profiles.push({ id: currentUser.id, nickname: '기록자', avatar_url: null, access_granted: true, created_at: now(), updated_at: now() })
+      }
+      return { data: ok, error: null }
     }
     if (name === 'empty_my_trash' && currentUser) {
       const uid = currentUser.id

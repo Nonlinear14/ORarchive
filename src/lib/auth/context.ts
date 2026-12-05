@@ -15,6 +15,8 @@ export interface AuthContextValue {
   user: User | null
   /** profiles 행. 불러오기 전이거나 실패하면 null (표시 이름은 displayName 으로 대체) */
   profile: Profile | null
+  /** 이 사용자의 프로필을 한 번 읽어 봤는지 (실패해도 true — 그때 profile 은 null) */
+  profileReady: boolean
   /** OAuth 리디렉션 URL 에 담겨 온 오류 */
   callbackError: string | null
   clearCallbackError(): void
@@ -24,6 +26,8 @@ export interface AuthContextValue {
   /** 계정에 남기는 화면 설정 (profiles.prefs, 0006) — 주어진 키만 바꾸고 나머지는 그대로 */
   updatePrefs(patch: Record<string, Json | undefined>): Promise<void>
   deleteAccount(): Promise<void>
+  /** 이용 암호로 이 계정을 통과시킨다 (0007). 맞으면 'ok' */
+  redeemAccess(code: string): Promise<'ok' | 'wrong' | 'unavailable'>
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null)

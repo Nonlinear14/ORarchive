@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { supabase, type FolioClient } from '../supabase'
 import { AuthContext, type AuthContextValue, type Profile } from './context'
 import { applyColors, readColors } from '../themeColors'
+import { clearPass, redeemAccessCode } from '../access'
 import type { Json } from '../database.types'
 import { displayName, avatarUrl, readCallbackError, rememberNextPath, validateNickname } from './helpers'
 
@@ -96,6 +97,7 @@ export function AuthProvider({ client = supabase, children }: AuthProviderProps)
   }, [client, userId])
 
   const profile = profileState && profileState.userId === userId ? profileState.profile : null
+  const profileReady = !!userId && profileState?.userId === userId
 
   // 계정에 저장한 화면 색 (2026-12-05). 로그아웃하면 기본 색으로
   const prefs = profile?.prefs
@@ -123,6 +125,7 @@ export function AuthProvider({ client = supabase, children }: AuthProviderProps)
 
   const signOut = useCallback(async () => {
     if (!client) return
+    clearPass() // 로그아웃하면 다음 접속 때 이용 암호를 다시 묻는다
     const { error } = await client.auth.signOut()
     // 서버 호출이 실패해도(오프라인 등) 이 기기에서는 반드시 로그아웃한다.
     if (error) await client.auth.signOut({ scope: 'local' })
@@ -162,6 +165,19 @@ export function AuthProvider({ client = supabase, children }: AuthProviderProps)
     [client, userId, profile],
   )
 
+  const redeemAccess = useCallback(
+    async (code: string): Promise<'ok' | 'wrong' | 'unavailable'> => {
+      if (!client || !userId) throw new Error('로그인이 필요합니다.')
+      const result = await redeemAccessCode(client, code)
+      if (result === 'unavailable') return 'unavailable'
+      if (!result) return 'wrong'
+      clearPass()
+      setProfileState((prev) => (prev && prev.userId === userId && prev.profile ? { userId, profile: { ...prev.profile, access_granted: true } } : prev))
+      return 'ok'
+    },
+    [client, userId],
+  )
+
   const deleteAccount = useCallback(async () => {
     if (!client) throw new Error('서버 연결 설정이 없습니다.')
     const { error } = await client.rpc('delete_my_account')
@@ -181,6 +197,7 @@ export function AuthProvider({ client = supabase, children }: AuthProviderProps)
       session,
       user,
       profile,
+      profileReady,
       callbackError,
       clearCallbackError,
       signInWithGoogle,
@@ -188,6 +205,7 @@ export function AuthProvider({ client = supabase, children }: AuthProviderProps)
       updateNickname,
       updatePrefs,
       deleteAccount,
+      redeemAccess,
     }),
     [
       client,
@@ -195,6 +213,7 @@ export function AuthProvider({ client = supabase, children }: AuthProviderProps)
       session,
       user,
       profile,
+      profileReady,
       callbackError,
       clearCallbackError,
       signInWithGoogle,
@@ -202,6 +221,7 @@ export function AuthProvider({ client = supabase, children }: AuthProviderProps)
       updateNickname,
       updatePrefs,
       deleteAccount,
+      redeemAccess,
     ],
   )
 

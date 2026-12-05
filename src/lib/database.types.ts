@@ -22,6 +22,8 @@ export type Database = {
           avatar_url: string | null
           /** 계정에 남기는 화면 설정 (0006, 2026-12-05 — 마이그레이션 전에는 없음) */
           prefs?: Json
+          /** 이용 암호를 확인한 계정 (0007, 2026-12-05 — 마이그레이션 전에는 없음) */
+          access_granted?: boolean
           created_at: string
           updated_at: string
         }
@@ -192,6 +194,14 @@ export type Database = {
       my_storage_usage: {
         Args: { detail?: boolean }
         Returns: Json
+      }
+      check_access_code: {
+        Args: { code: string }
+        Returns: boolean
+      }
+      redeem_access_code: {
+        Args: { code: string }
+        Returns: boolean
       }
       empty_my_trash: {
         Args: Record<PropertyKey, never>

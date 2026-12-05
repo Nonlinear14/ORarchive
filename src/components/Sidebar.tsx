@@ -104,8 +104,19 @@ export function Sidebar() {
 
 /** 내 클라우드 공간 (2026-12-05): 계정당 50MB 중 쓰는 양. 80% 넘으면 안내색, 가득 차면 경고색. 누르면 계정 설정의 공간 카드로 */
 function QuotaCard() {
-  const { client } = useAuth()
-  const state = useStorageUsage(client, false)
+  const { client, user } = useAuth()
+  // 로그아웃 상태에서는 읽지 않는다 (2026-12-05)
+  const state = useStorageUsage(user ? client : null, false)
+  if (!user) {
+    return (
+      <div className="quota">
+        <div className="quota-title">
+          <span>내 클라우드 공간</span>
+        </div>
+        <div className="quota-foot">로그인하면 사용량이 보여요</div>
+      </div>
+    )
+  }
   if (state.status !== 'ready') {
     return (
       <div className="quota">

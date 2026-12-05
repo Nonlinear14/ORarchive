@@ -89,3 +89,34 @@
 .login-legal {
   margin-top: 10px;
 }
+
+/* 이용 암호 (2026-12-05, 비공개 운영) */
+.access-gate h1 {
+  font: 700 28px var(--font);
+  margin: 8px 0 10px;
+  color: var(--text);
+}
+
+.access-gate form {
+  margin-top: 18px;
+}
+
+.access-gate .inline-form {
+  display: flex;
+  gap: 8px;
+}
+
+.access-gate .inline-form .field-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.access-gate .login-alert {
+  margin-top: 12px;
+}
+
+.access-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 14px;
+}
