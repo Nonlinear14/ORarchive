@@ -77,6 +77,15 @@ interface FillInput {
 }
 
 /** 값 · 계산 결과 · 편집 여부를 틀에 채운다 (입력 중인 칸은 그대로) */
+/**
+ * data-show 적용. 드롭다운 선택지(<option>)는 숨기기만으로는 Safari 가 목록에 그대로 보여 주므로
+ * 고를 수도 없게 막는다 (2026-12-05, 더블크로스 서플 체크 — IC 를 켜야 우로보로스).
+ */
+function setShown(el: Element, shown: boolean) {
+  ;(el as HTMLElement).hidden = !shown
+  if (el instanceof HTMLOptionElement) el.disabled = !shown
+}
+
 function fillSheet({ root, body, rows: rowSlots, host, spec, values, results, editing, colors }: FillInput) {
   host.setAttribute('data-mode', editing ? 'edit' : 'view')
   colors.forEach((c, i) => host.style.setProperty(`--sheet-${i + 1}`, c))
@@ -129,7 +138,7 @@ function fillSheet({ root, body, rows: rowSlots, host, spec, values, results, ed
   }
   for (const el of outside(body, '[data-show-id]')) {
     const r = results.global[el.getAttribute('data-show-id')!]
-    ;(el as HTMLElement).hidden = !(r?.ok && truthy(r.value))
+    setShown(el, !!(r?.ok && truthy(r.value)))
   }
 
   // 목록
@@ -164,7 +173,7 @@ function fillSheet({ root, body, rows: rowSlots, host, spec, values, results, ed
       }
       for (const el of rowEl.querySelectorAll('[data-show-id]')) {
         const r = res[el.getAttribute('data-show-id')!]
-        ;(el as HTMLElement).hidden = !(r?.ok && truthy(r.value))
+        setShown(el, !!(r?.ok && truthy(r.value)))
       }
     })
   }

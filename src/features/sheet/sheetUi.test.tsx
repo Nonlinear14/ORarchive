@@ -105,10 +105,13 @@ describe('캐릭터 시트 (4-2)', () => {
     // data-grow: 편집 화면에서도 글 길이만큼 높이를 맞춘다 (jsdom 은 scrollHeight 0 → 2px)
     expect(q<HTMLTextAreaElement>('[data-field="memo"]').style.height).toBe('2px')
 
-    // 체크 → data-show
+    // 체크 → data-show. 드롭다운 선택지는 숨기고 고를 수도 없게 (Safari 대비, 2026-12-05)
     expect(q<HTMLElement>('[data-show]').hidden).toBe(true)
+    const dark = q<HTMLOptionElement>('option[value="어둠"]')
+    expect([dark.hidden, dark.disabled]).toEqual([true, true])
     fireEvent.click(q('[data-field="hurt"]'))
     await waitFor(() => expect(q<HTMLElement>('[data-show]').hidden).toBe(false))
+    expect([dark.hidden, dark.disabled]).toEqual([false, false])
 
     fireEvent.click(screen.getByRole('button', { name: /^저장/ }))
     await waitFor(() => {
