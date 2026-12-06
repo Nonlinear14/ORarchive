@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
   checkDiceInput,
+  checkPickInput,
   clampTrials,
   compare,
   cryptoRng,
@@ -9,6 +10,9 @@ import {
   HISTORY_MAX,
   loadHistory,
   multiLabel,
+  parseChoices,
+  pickLabel,
+  pickRandom,
   pushHistory,
   roll,
   rollCoc,
@@ -96,6 +100,31 @@ describe('주사위 굴리기', () => {
   })
 })
 
+describe('랜덤 선택하기', () => {
+  it('쉼표로 나누고 공백 · 빈 항목 정리, 같은 글자도 별개', () => {
+    expect(parseChoices(' 사과, 배 ,, 귤,사과, ')).toEqual(['사과', '배', '귤', '사과'])
+    expect(parseChoices('  ,  ')).toEqual([])
+  })
+
+  it('입력 검사', () => {
+    expect(checkPickInput([], 1, false)).toBe('선택지를 쉼표로 나눠 적어 주세요.')
+    expect(checkPickInput(['a'], 0, false)).toBe('선택 수는 1~100 사이로 적어 주세요.')
+    expect(checkPickInput(['a'], 101, true)).toBe('선택 수는 1~100 사이로 적어 주세요.')
+    expect(checkPickInput(['a', 'b', 'c'], 4, false)).toBe('선택지(3개)보다 많이 고를 수 없어요.')
+    expect(checkPickInput(['a', 'b', 'c'], 4, true)).toBeNull()
+    expect(checkPickInput(['a'], 1, false)).toBeNull()
+  })
+
+  it('독립시행이 아니면 중복 없이, 독립시행이면 중복 가능', () => {
+    const noRep = pickRandom(['a', 'b', 'c'], 3, false, seq([1, 1, 1]))
+    expect(noRep.picks).toEqual(['a', 'b', 'c'])
+    for (let i = 0; i < 50; i++) expect(new Set(pickRandom(['a', 'b', 'c', 'd'], 4, false).picks).size).toBe(4)
+    expect(pickRandom(['a', 'b', 'c'], 3, true, seq([2, 2, 3])).picks).toEqual(['b', 'b', 'c'])
+    expect(pickLabel({ count: 3, independent: true })).toBe('랜덤 선택 3개 (독립시행)')
+    expect(pickLabel({ count: 2, independent: false })).toBe('랜덤 선택 2개')
+  })
+})
+
 describe('최근 기록 (이 기기에만)', () => {
   beforeEach(() => localStorage.clear())
   const entry = (i: number): HistoryEntry => ({ id: `e${i}`, at: i, kind: 'dice', roll: { count: 1, sides: 6, rolls: [i % 6 + 1], total: i % 6 + 1 } })
@@ -110,8 +139,9 @@ describe('최근 기록 (이 기기에만)', () => {
 
   it('저장 · 읽기 · 지우기, 깨진 값은 버림', () => {
     const multi: HistoryEntry = { id: 'm', at: 3, kind: 'multi', rolls: rollTrials(2, 1, 6) }
-    saveHistory([entry(1), { id: 'c', at: 2, kind: 'coc', coc: rollCoc(1, false) }, multi])
-    expect(loadHistory().map((e) => e.id)).toEqual(['e1', 'c', 'm'])
+    const pick: HistoryEntry = { id: 'p', at: 4, kind: 'pick', pick: pickRandom(['a', 'b'], 1, false) }
+    saveHistory([entry(1), { id: 'c', at: 2, kind: 'coc', coc: rollCoc(1, false) }, multi, pick])
+    expect(loadHistory().map((e) => e.id)).toEqual(['e1', 'c', 'm', 'p'])
     localStorage.setItem(HISTORY_KEY, JSON.stringify([{ id: 'm2', at: 1, kind: 'multi', rolls: [] }, { id: 'm3', at: 1, kind: 'multi', rolls: [{ count: 1 }] }]))
     expect(loadHistory()).toEqual([])
     saveHistory([])

@@ -1,5 +1,5 @@
 /**
- * 주사위 굴리기 (2026-12-06): nDm · 비교(nDm>r) · CoC 탐사자 특성치 뽑기 · 최근 기록 10건(이 기기에만).
+ * 주사위 계산기 (2026-12-06): nDm · 비교(nDm>r) · CoC 탐사자 특성치 뽑기 · 최근 기록 10건(이 기기에만).
  * 난수는 crypto.getRandomValues (편향 없는 정수로 — 범위 밖 값은 버리고 다시 뽑음). 서버에는 아무것도 보내지 않는다.
  */
 
@@ -144,6 +144,49 @@ export function rowMarks(values: number[]): ('high' | 'low' | null)[] {
   return values.map((v) => (v === hi ? 'high' : v === lo ? 'low' : null))
 }
 
+// ---- 랜덤 선택하기 (2026-12-06) ----
+
+export const PICK_LIMITS = { min: 1, max: 100 } as const
+
+export interface PickResult {
+  /** 선택 수 */
+  count: number
+  /** 독립시행 — 같은 항목이 여러 번 나올 수 있음 */
+  independent: boolean
+  /** 뽑힌 순서대로 */
+  picks: string[]
+}
+
+/** 쉼표로 나눈 선택지 (앞뒤 공백 지움, 빈 항목 버림 — 같은 글자도 별개의 선택지) */
+export function parseChoices(text: string): string[] {
+  return text
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => s !== '')
+}
+
+export function checkPickInput(choices: string[], count: number, independent: boolean): string | null {
+  if (choices.length === 0) return '선택지를 쉼표로 나눠 적어 주세요.'
+  if (!Number.isInteger(count) || count < PICK_LIMITS.min || count > PICK_LIMITS.max) return `선택 수는 ${PICK_LIMITS.min}~${PICK_LIMITS.max} 사이로 적어 주세요.`
+  if (!independent && count > choices.length) return `선택지(${choices.length}개)보다 많이 고를 수 없어요.`
+  return null
+}
+
+/** 독립시행이면 매번 전체에서, 아니면 뽑은 것을 빼고 다음을 뽑음 */
+export function pickRandom(choices: string[], count: number, independent: boolean, rng: Rng = cryptoRng): PickResult {
+  const pool = [...choices]
+  const picks: string[] = []
+  for (let i = 0; i < count; i++) {
+    if (independent) picks.push(choices[rng(choices.length) - 1])
+    else picks.push(pool.splice(rng(pool.length) - 1, 1)[0])
+  }
+  return { count, independent, picks }
+}
+
+export function pickLabel(p: Pick<PickResult, 'count' | 'independent'>): string {
+  return `랜덤 선택 ${p.count}개${p.independent ? ' (독립시행)' : ''}`
+}
+
 // ---- 최근 기록 (이 기기에만) ----
 
 export type HistoryEntry =
@@ -151,6 +194,8 @@ export type HistoryEntry =
   | { id: string; at: number; kind: 'coc'; coc: CocResult }
   /** 직접 입력을 시행 횟수 2회 이상으로 굴린 것 (2026-12-06) */
   | { id: string; at: number; kind: 'multi'; rolls: DiceRoll[] }
+  /** 랜덤 선택하기 (2026-12-06) */
+  | { id: string; at: number; kind: 'pick'; pick: PickResult }
 
 export const HISTORY_KEY = 'folio-dice-history'
 export const HISTORY_MAX = 10
@@ -165,6 +210,10 @@ function isEntry(x: unknown): x is HistoryEntry {
   const e = x as Record<string, unknown>
   if (typeof e.id !== 'string' || typeof e.at !== 'number') return false
   if (e.kind === 'dice') return isRoll(e.roll)
+  if (e.kind === 'pick') {
+    const p = e.pick as Record<string, unknown> | undefined
+    return !!p && typeof p.count === 'number' && typeof p.independent === 'boolean' && Array.isArray(p.picks) && p.picks.every((x) => typeof x === 'string')
+  }
   if (e.kind === 'multi') return Array.isArray(e.rolls) && e.rolls.length > 0 && e.rolls.every(isRoll)
   if (e.kind === 'coc') {
     const c = e.coc as Record<string, unknown> | undefined

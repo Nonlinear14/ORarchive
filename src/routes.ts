@@ -44,10 +44,10 @@ export const navSections: NavSection[] = [
       },
       {
         path: '/dice',
-        label: '주사위 굴리기',
+        label: '주사위 계산기',
         icon: 'characters',
         eyebrow: 'CHARACTER ARCHIVE / DICE',
-        description: 'nDm 주사위를 굴리거나 CoC 탐사자 특성치를 한 번에 뽑아 보세요.',
+        description: 'nDm 주사위를 굴리거나 CoC 탐사자 특성치를 뽑거나, 선택지 중에서 무작위로 골라 보세요.',
       },
     ],
   },

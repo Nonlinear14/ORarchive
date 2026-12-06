@@ -27,7 +27,7 @@ describe('앱 셸', () => {
       ['Roll20 로그 편집', '/studio/log/roll20'],
       ['코코포리아 로그 편집', '/studio/log/ccfolia'],
       ['캐릭터 목록', '/characters'],
-      ['주사위 굴리기', '/dice'],
+      ['주사위 계산기', '/dice'],
       ['계정 설정', '/settings'],
     ]) {
       expect(within(sidebar).getByRole('link', { name })).toHaveAttribute('href', href)
@@ -155,7 +155,7 @@ describe('라우트 (로그인 상태)', () => {
     ['/studio/log/roll20', 'Roll20 로그 편집', 'Roll20 로그 편집', 'Roll20 로그 편집'],
     ['/studio/log/ccfolia', '코코포리아 로그 편집', '코코포리아 로그 편집', '코코포리아 로그 편집'],
     ['/characters', '캐릭터 목록', '캐릭터 목록', '캐릭터 목록'],
-    ['/dice', '주사위 굴리기', '주사위 굴리기', '주사위 굴리기'],
+    ['/dice', '주사위 계산기', '주사위 계산기', '주사위 계산기'],
     ['/settings', '계정 설정', '계정 설정', '계정 설정'],
   ]
 

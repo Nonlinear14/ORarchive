@@ -1,4 +1,4 @@
-/* 주사위 굴리기 (2026-12-06) — 사이트 토큰만 사용 */
+/* 주사위 계산기 (2026-12-06) — 사이트 토큰만 사용 */
 .dice-page {
   display: grid;
   gap: 16px;
@@ -178,6 +178,61 @@
   color: var(--danger);
 }
 
+.pick-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pick-choices {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 280px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.pick-choices input {
+  flex: 1;
+  min-width: 0;
+}
+
+.pick-independent {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 4px 0 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.pick-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.pick-list li {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+
+.pick-list .dice-multi-n {
+  min-width: 0;
+}
+
 .coc-actions {
   display: flex;
   flex-wrap: wrap;
@@ -347,6 +402,10 @@
   }
 
   .coc-trials {
+    margin-left: 0;
+  }
+
+  .pick-independent {
     margin-left: 0;
   }
 }

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { PageHeading } from '../../components/PageHeading'
 import {
   checkDiceInput,
+  checkPickInput,
   clampTrials,
   cocLabel,
   COMPARE_OPS,
@@ -9,6 +10,10 @@ import {
   DICE_LIMITS,
   loadHistory,
   multiLabel,
+  parseChoices,
+  PICK_LIMITS,
+  pickLabel,
+  pickRandom,
   PRESETS,
   pushHistory,
   rollCoc,
@@ -19,6 +24,7 @@ import {
   type CompareOp,
   type DiceRoll,
   type HistoryEntry,
+  type PickResult,
 } from './dice'
 import './dice.css'
 
@@ -26,6 +32,7 @@ const newId = () => (typeof crypto.randomUUID === 'function' ? crypto.randomUUID
 /** 기록 한 건 (시각 · id 는 누른 순간 — 컴포넌트 밖에서 만든다) */
 const diceEntry = (roll: DiceRoll): HistoryEntry => ({ id: newId(), at: Date.now(), kind: 'dice', roll })
 const multiEntry = (rolls: DiceRoll[]): HistoryEntry => ({ id: newId(), at: Date.now(), kind: 'multi', rolls })
+const pickEntry = (pick: PickResult): HistoryEntry => ({ id: newId(), at: Date.now(), kind: 'pick', pick })
 const cocEntry = (coc: CocResult): HistoryEntry => ({ id: newId(), at: Date.now(), kind: 'coc', coc })
 const timeText = (at: number) => new Date(at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
 
@@ -53,6 +60,22 @@ function MultiResult({ rs }: { rs: DiceRoll[] }) {
             <b className="dice-multi-total">{r.total}</b>
             {r.compare && <span className="dice-result-verdict">{r.compare.ok ? '성공' : '실패'}</span>}
             {r.rolls.length > 1 && <span className="dice-result-rolls">({r.rolls.join(', ')})</span>}
+          </li>
+        ))}
+      </ol>
+    </div>
+  )
+}
+
+function PickView({ p }: { p: PickResult }) {
+  return (
+    <div className="dice-result dice-multi" aria-live="polite">
+      <span className="dice-result-label">{pickLabel(p)}</span>
+      <ol className="pick-list">
+        {p.picks.map((v, i) => (
+          <li key={i}>
+            <span className="dice-multi-n">{i + 1}</span>
+            <b>{v}</b>
           </li>
         ))}
       </ol>
@@ -104,7 +127,7 @@ function CocTable({ c }: { c: CocResult }) {
   )
 }
 
-/** /dice — 주사위 굴리기 (2026-12-06, 캐릭터 아카이브 하위 메뉴) */
+/** /dice — 주사위 계산기 (2026-12-06, 캐릭터 아카이브 하위 메뉴) */
 export default function DicePage() {
   const [count, setCount] = useState('1')
   const [sides, setSides] = useState('6')
@@ -115,6 +138,11 @@ export default function DicePage() {
   const [diceTrials, setDiceTrials] = useState('1')
   const [trials, setTrials] = useState('3')
   const [coc, setCoc] = useState<CocResult | null>(null)
+  const [choices, setChoices] = useState('')
+  const [pickCount, setPickCount] = useState('1')
+  const [independent, setIndependent] = useState(false)
+  const [pickError, setPickError] = useState<string | null>(null)
+  const [pick, setPick] = useState<PickResult | null>(null)
   const [history, setHistory] = useState<HistoryEntry[]>(() => loadHistory())
 
   const remember = (entry: HistoryEntry) => {
@@ -155,6 +183,21 @@ export default function DicePage() {
     remember(cocEntry(c))
   }
 
+  const submitPick = (e: FormEvent) => {
+    e.preventDefault()
+    const list = parseChoices(choices)
+    const n = Number(pickCount)
+    const problem = checkPickInput(list, n, independent)
+    if (problem) {
+      setPickError(problem)
+      return
+    }
+    const p = pickRandom(list, n, independent)
+    setPickError(null)
+    setPick(p)
+    remember(pickEntry(p))
+  }
+
   const clearHistory = () => {
     setHistory([])
     saveHistory([])
@@ -162,7 +205,7 @@ export default function DicePage() {
 
   return (
     <>
-      <PageHeading eyebrow="CHARACTER ARCHIVE / DICE" title="주사위 굴리기" description="nDm 주사위를 굴리거나 CoC 탐사자 특성치를 한 번에 뽑아 보세요." />
+      <PageHeading eyebrow="CHARACTER ARCHIVE / DICE" title="주사위 계산기" description="nDm 주사위를 굴리거나 CoC 탐사자 특성치를 뽑거나, 선택지 중에서 무작위로 골라 보세요." />
 
       <div className="dice-page">
         <section className="dice-card" aria-labelledby="dice-roll-title">
@@ -266,6 +309,41 @@ export default function DicePage() {
           {coc && <CocTable c={coc} />}
         </section>
 
+        <section className="dice-card" aria-labelledby="dice-pick-title">
+          <h3 id="dice-pick-title">랜덤 선택하기</h3>
+          <form className="pick-form" onSubmit={submitPick} noValidate>
+            <label className="pick-choices">
+              <span>선택지</span>
+              <input className="field-input" type="text" value={choices} onChange={(e) => setChoices(e.target.value)} placeholder="사과, 배, 귤" />
+            </label>
+            <label className="coc-trials">
+              <span>선택 수</span>
+              <input
+                className="field-input dice-num"
+                type="number"
+                inputMode="numeric"
+                min={PICK_LIMITS.min}
+                max={PICK_LIMITS.max}
+                value={pickCount}
+                onChange={(e) => setPickCount(e.target.value)}
+              />
+            </label>
+            <label className="pick-independent">
+              <input type="checkbox" checked={independent} onChange={(e) => setIndependent(e.target.checked)} />
+              <span>독립시행</span>
+            </label>
+            <button type="submit" className="btn primary">
+              고르기
+            </button>
+          </form>
+          {pickError && (
+            <p className="field-error" role="alert">
+              {pickError}
+            </p>
+          )}
+          {pick && <PickView p={pick} />}
+        </section>
+
         <section className="dice-card" aria-labelledby="dice-history-title">
           <div className="dice-card-head">
             <h3 id="dice-history-title">최근 기록</h3>
@@ -286,6 +364,11 @@ export default function DicePage() {
                       <b className={`h-total${h.roll.compare ? (h.roll.compare.ok ? ' ok' : ' fail') : ''}`}>{h.roll.total}</b>
                       {h.roll.compare && <span className={`h-verdict ${h.roll.compare.ok ? 'ok' : 'fail'}`}>{h.roll.compare.ok ? '성공' : '실패'}</span>}
                       {h.roll.rolls.length > 1 && <span className="h-rolls">({h.roll.rolls.join(', ')})</span>}
+                    </>
+                  ) : h.kind === 'pick' ? (
+                    <>
+                      <span className="h-label">{pickLabel(h.pick)}</span>
+                      <span className="h-rolls">{h.pick.picks.join(', ')}</span>
                     </>
                   ) : h.kind === 'multi' ? (
                     <>

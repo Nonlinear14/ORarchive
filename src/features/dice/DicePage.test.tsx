@@ -3,12 +3,12 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { createFakeSupabase } from '../../test/fakeSupabase'
 import { renderApp } from '../../test/renderApp'
 
-describe('주사위 굴리기 화면 (/dice)', () => {
+describe('주사위 계산기 화면 (/dice)', () => {
   beforeEach(() => localStorage.clear())
 
   it('빠른 굴림 · 직접 입력(비교) · CoC 표 · 최근 기록', async () => {
     renderApp('/dice', { client: createFakeSupabase().client })
-    expect(await screen.findByRole('heading', { level: 1, name: '주사위 굴리기' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: '주사위 계산기' })).toBeInTheDocument()
     for (const m of [4, 6, 8, 10, 12, 20, 100]) expect(screen.getByRole('button', { name: `1D${m}` })).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: '1D20' }))
@@ -39,8 +39,21 @@ describe('주사위 굴리기 화면 (/dice)', () => {
     expect(within(table).getAllByRole('row')).toHaveLength(9 + 1 + 5)
     expect(within(history).getByText('탐사자 만들기 2회 · 백스토리 포함')).toBeInTheDocument()
 
+    // 랜덤 선택하기: 중복 없이 / 독립시행 / 오류
+    const pickCard = screen.getByRole('region', { name: '랜덤 선택하기' })
+    fireEvent.change(within(pickCard).getByLabelText('선택지'), { target: { value: '사과, 배' } })
+    fireEvent.change(within(pickCard).getByLabelText('선택 수'), { target: { value: '3' } })
+    fireEvent.click(within(pickCard).getByRole('button', { name: '고르기' }))
+    expect(within(pickCard).getByRole('alert')).toHaveTextContent('선택지(2개)보다 많이 고를 수 없어요.')
+    fireEvent.click(within(pickCard).getByLabelText('독립시행'))
+    fireEvent.click(within(pickCard).getByRole('button', { name: '고르기' }))
+    expect(within(pickCard).queryByRole('alert')).not.toBeInTheDocument()
+    expect(within(pickCard).getByText('랜덤 선택 3개 (독립시행)')).toBeInTheDocument()
+    expect(within(pickCard).getAllByRole('listitem')).toHaveLength(3)
+    expect(within(history).getByText('랜덤 선택 3개 (독립시행)')).toBeInTheDocument()
+
     // 이 기기에 남고, 지우기
-    expect(JSON.parse(localStorage.getItem('folio-dice-history') ?? '[]')).toHaveLength(3)
+    expect(JSON.parse(localStorage.getItem('folio-dice-history') ?? '[]')).toHaveLength(4)
     fireEvent.click(within(history).getByRole('button', { name: '기록 지우기' }))
     expect(within(history).queryAllByRole('listitem')).toHaveLength(0)
     expect(localStorage.getItem('folio-dice-history')).toBeNull()
