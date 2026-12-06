@@ -69,6 +69,22 @@ export function diceLabel(r: Pick<DiceRoll, 'count' | 'sides' | 'compare'>): str
   return `${r.count}D${r.sides}${r.compare ? `${r.compare.op}${r.compare.target}` : ''}`
 }
 
+/** 시행 횟수 칸 값 → 1~10 정수 (숫자가 아니면 fallback) */
+export function clampTrials(raw: number, fallback: number): number {
+  const { trialsMin, trialsMax } = DICE_LIMITS
+  return Number.isInteger(raw) ? Math.min(trialsMax, Math.max(trialsMin, raw)) : fallback
+}
+
+/** 같은 식을 시행 횟수만큼 (2026-12-06) */
+export function rollTrials(trials: number, count: number, sides: number, cmp?: { op: CompareOp; target: number }, rng: Rng = cryptoRng): DiceRoll[] {
+  return Array.from({ length: trials }, () => roll(count, sides, cmp, rng))
+}
+
+/** 여러 번 굴린 기록 한 줄: "3D6≥10 × 3회" */
+export function multiLabel(rolls: DiceRoll[]): string {
+  return `${diceLabel(rolls[0])} × ${rolls.length}회`
+}
+
 // ---- CoC 7판 탐사자 특성치 ----
 
 export interface CocRow {
@@ -133,18 +149,23 @@ export function rowMarks(values: number[]): ('high' | 'low' | null)[] {
 export type HistoryEntry =
   | { id: string; at: number; kind: 'dice'; roll: DiceRoll }
   | { id: string; at: number; kind: 'coc'; coc: CocResult }
+  /** 직접 입력을 시행 횟수 2회 이상으로 굴린 것 (2026-12-06) */
+  | { id: string; at: number; kind: 'multi'; rolls: DiceRoll[] }
 
 export const HISTORY_KEY = 'folio-dice-history'
 export const HISTORY_MAX = 10
+
+function isRoll(x: unknown): x is DiceRoll {
+  const r = x as Record<string, unknown> | undefined
+  return !!r && typeof r === 'object' && typeof r.count === 'number' && typeof r.sides === 'number' && typeof r.total === 'number' && Array.isArray(r.rolls)
+}
 
 function isEntry(x: unknown): x is HistoryEntry {
   if (!x || typeof x !== 'object') return false
   const e = x as Record<string, unknown>
   if (typeof e.id !== 'string' || typeof e.at !== 'number') return false
-  if (e.kind === 'dice') {
-    const r = e.roll as Record<string, unknown> | undefined
-    return !!r && typeof r.count === 'number' && typeof r.sides === 'number' && typeof r.total === 'number' && Array.isArray(r.rolls)
-  }
+  if (e.kind === 'dice') return isRoll(e.roll)
+  if (e.kind === 'multi') return Array.isArray(e.rolls) && e.rolls.length > 0 && e.rolls.every(isRoll)
   if (e.kind === 'coc') {
     const c = e.coc as Record<string, unknown> | undefined
     return !!c && typeof c.trials === 'number' && Array.isArray(c.rows) && Array.isArray(c.extra)

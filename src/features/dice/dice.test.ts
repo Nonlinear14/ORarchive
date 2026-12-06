@@ -1,15 +1,18 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
   checkDiceInput,
+  clampTrials,
   compare,
   cryptoRng,
   diceLabel,
   HISTORY_KEY,
   HISTORY_MAX,
   loadHistory,
+  multiLabel,
   pushHistory,
   roll,
   rollCoc,
+  rollTrials,
   rowMarks,
   saveHistory,
   type HistoryEntry,
@@ -78,6 +81,19 @@ describe('주사위 굴리기', () => {
     expect(rowMarks([60])).toEqual([null])
     expect(rowMarks([50, 50])).toEqual([null, null])
   })
+
+  it('직접 입력 시행 횟수: 1~10 으로 맞추고, 같은 식을 횟수만큼', () => {
+    expect(clampTrials(0, 1)).toBe(1)
+    expect(clampTrials(15, 1)).toBe(10)
+    expect(clampTrials(4, 1)).toBe(4)
+    expect(clampTrials(2.5, 1)).toBe(1)
+    expect(clampTrials(NaN, 3)).toBe(3)
+    const rs = rollTrials(3, 2, 6, { op: '≥', target: 7 }, seq([1, 2, 6, 6, 3, 4]))
+    expect(rs.map((r) => r.total)).toEqual([3, 12, 7])
+    expect(rs.map((r) => r.compare?.ok)).toEqual([false, true, true])
+    expect(rs.map((r) => r.rolls)).toEqual([[1, 2], [6, 6], [3, 4]])
+    expect(multiLabel(rs)).toBe('2D6≥7 × 3회')
+  })
 })
 
 describe('최근 기록 (이 기기에만)', () => {
@@ -93,8 +109,11 @@ describe('최근 기록 (이 기기에만)', () => {
   })
 
   it('저장 · 읽기 · 지우기, 깨진 값은 버림', () => {
-    saveHistory([entry(1), { id: 'c', at: 2, kind: 'coc', coc: rollCoc(1, false) }])
-    expect(loadHistory().map((e) => e.id)).toEqual(['e1', 'c'])
+    const multi: HistoryEntry = { id: 'm', at: 3, kind: 'multi', rolls: rollTrials(2, 1, 6) }
+    saveHistory([entry(1), { id: 'c', at: 2, kind: 'coc', coc: rollCoc(1, false) }, multi])
+    expect(loadHistory().map((e) => e.id)).toEqual(['e1', 'c', 'm'])
+    localStorage.setItem(HISTORY_KEY, JSON.stringify([{ id: 'm2', at: 1, kind: 'multi', rolls: [] }, { id: 'm3', at: 1, kind: 'multi', rolls: [{ count: 1 }] }]))
+    expect(loadHistory()).toEqual([])
     saveHistory([])
     expect(localStorage.getItem(HISTORY_KEY)).toBeNull()
     localStorage.setItem(HISTORY_KEY, JSON.stringify([{ id: 'x' }, entry(2), 'nope']))

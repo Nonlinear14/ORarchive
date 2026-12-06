@@ -2,15 +2,17 @@ import { useState, type FormEvent } from 'react'
 import { PageHeading } from '../../components/PageHeading'
 import {
   checkDiceInput,
+  clampTrials,
   cocLabel,
   COMPARE_OPS,
   diceLabel,
   DICE_LIMITS,
   loadHistory,
+  multiLabel,
   PRESETS,
   pushHistory,
-  roll,
   rollCoc,
+  rollTrials,
   rowMarks,
   saveHistory,
   type CocResult,
@@ -23,6 +25,7 @@ import './dice.css'
 const newId = () => (typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`)
 /** 기록 한 건 (시각 · id 는 누른 순간 — 컴포넌트 밖에서 만든다) */
 const diceEntry = (roll: DiceRoll): HistoryEntry => ({ id: newId(), at: Date.now(), kind: 'dice', roll })
+const multiEntry = (rolls: DiceRoll[]): HistoryEntry => ({ id: newId(), at: Date.now(), kind: 'multi', rolls })
 const cocEntry = (coc: CocResult): HistoryEntry => ({ id: newId(), at: Date.now(), kind: 'coc', coc })
 const timeText = (at: number) => new Date(at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
 
@@ -36,6 +39,31 @@ function RollResult({ r }: { r: DiceRoll }) {
       {r.rolls.length > 1 && <span className="dice-result-rolls">({r.rolls.join(', ')})</span>}
     </div>
   )
+}
+
+/** 시행 횟수 2회 이상: 상자 하나에 굴린 식 한 번 + 시행마다 한 줄 (높음 · 낮음 표시 없음) */
+function MultiResult({ rs }: { rs: DiceRoll[] }) {
+  return (
+    <div className="dice-result dice-multi" aria-live="polite">
+      <span className="dice-result-label">{multiLabel(rs)}</span>
+      <ol className="dice-multi-list">
+        {rs.map((r, i) => (
+          <li key={i} className={r.compare ? (r.compare.ok ? 'ok' : 'fail') : undefined}>
+            <span className="dice-multi-n">{i + 1}회</span>
+            <b className="dice-multi-total">{r.total}</b>
+            {r.compare && <span className="dice-result-verdict">{r.compare.ok ? '성공' : '실패'}</span>}
+            {r.rolls.length > 1 && <span className="dice-result-rolls">({r.rolls.join(', ')})</span>}
+          </li>
+        ))}
+      </ol>
+    </div>
+  )
+}
+
+/** 최근 기록 한 줄의 합계 나열: "12, 8, 15 (성공 2)" */
+const multiSummary = (rs: DiceRoll[]) => {
+  const totals = rs.map((r) => r.total).join(', ')
+  return rs[0].compare ? `${totals} (성공 ${rs.filter((r) => r.compare?.ok).length})` : totals
 }
 
 function CocTable({ c }: { c: CocResult }) {
@@ -83,7 +111,8 @@ export default function DicePage() {
   const [op, setOp] = useState<CompareOp | ''>('')
   const [target, setTarget] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const [last, setLast] = useState<DiceRoll | null>(null)
+  const [last, setLast] = useState<DiceRoll[] | null>(null)
+  const [diceTrials, setDiceTrials] = useState('1')
   const [trials, setTrials] = useState('3')
   const [coc, setCoc] = useState<CocResult | null>(null)
   const [history, setHistory] = useState<HistoryEntry[]>(() => loadHistory())
@@ -96,11 +125,11 @@ export default function DicePage() {
     })
   }
 
-  const doRoll = (n: number, m: number, cmp?: { op: CompareOp; target: number }) => {
-    const r = roll(n, m, cmp)
-    setLast(r)
+  const doRoll = (n: number, m: number, cmp?: { op: CompareOp; target: number }, times = 1) => {
+    const rs = rollTrials(times, n, m, cmp)
+    setLast(rs)
     setError(null)
-    remember(diceEntry(r))
+    remember(rs.length === 1 ? diceEntry(rs[0]) : multiEntry(rs))
   }
 
   const submitCustom = (e: FormEvent) => {
@@ -113,12 +142,13 @@ export default function DicePage() {
       setError(problem)
       return
     }
-    doRoll(n, m, op && t !== undefined ? { op, target: t } : undefined)
+    const times = clampTrials(Number(diceTrials), 1)
+    setDiceTrials(String(times))
+    doRoll(n, m, op && t !== undefined ? { op, target: t } : undefined, times)
   }
 
   const doCoc = (backstory: boolean) => {
-    const raw = Number(trials)
-    const n = Number.isInteger(raw) ? Math.min(DICE_LIMITS.trialsMax, Math.max(DICE_LIMITS.trialsMin, raw)) : 3
+    const n = clampTrials(Number(trials), 3)
     setTrials(String(n))
     const c = rollCoc(n, backstory)
     setCoc(c)
@@ -184,6 +214,18 @@ export default function DicePage() {
               disabled={!op}
               aria-label="비교할 숫자"
             />
+            <label className="coc-trials">
+              <span>시행 횟수</span>
+              <input
+                className="field-input dice-num"
+                type="number"
+                inputMode="numeric"
+                min={DICE_LIMITS.trialsMin}
+                max={DICE_LIMITS.trialsMax}
+                value={diceTrials}
+                onChange={(e) => setDiceTrials(e.target.value)}
+              />
+            </label>
             <button type="submit" className="btn primary">
               굴리기
             </button>
@@ -193,7 +235,7 @@ export default function DicePage() {
               {error}
             </p>
           )}
-          {last ? <RollResult r={last} /> : <p className="dice-hint">버튼을 누르거나 직접 입력해 굴려 보세요.</p>}
+          {last ? last.length === 1 ? <RollResult r={last[0]} /> : <MultiResult rs={last} /> : <p className="dice-hint">버튼을 누르거나 직접 입력해 굴려 보세요.</p>}
         </section>
 
         <section className="dice-card" aria-labelledby="dice-coc-title">
@@ -244,6 +286,11 @@ export default function DicePage() {
                       <b className={`h-total${h.roll.compare ? (h.roll.compare.ok ? ' ok' : ' fail') : ''}`}>{h.roll.total}</b>
                       {h.roll.compare && <span className={`h-verdict ${h.roll.compare.ok ? 'ok' : 'fail'}`}>{h.roll.compare.ok ? '성공' : '실패'}</span>}
                       {h.roll.rolls.length > 1 && <span className="h-rolls">({h.roll.rolls.join(', ')})</span>}
+                    </>
+                  ) : h.kind === 'multi' ? (
+                    <>
+                      <span className="h-label">{multiLabel(h.rolls)}</span>
+                      <span className="h-rolls">{multiSummary(h.rolls)}</span>
                     </>
                   ) : (
                     <>
