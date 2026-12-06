@@ -6,6 +6,8 @@
  *     "name": "{식}" (없으면 캐릭터 이름),  "nameSuffix": "의 종자" (캐릭터 이름 뒤에 붙임, 2026-11-30),  "memo": "글",  "initiative": "식",
  *     "status": [{ "label": "HP", "value": "식", "max": "식" }],
  *     "params": [{ "label": "DB", "value": "식", "if": "식" }],     ← status · params 도 "if" 가 참일 때만 (2026-11-30)
+ *     status 에 "each" 를 주면 목록 줄마다 하나씩, label 은 글 ({@name} 처럼 그 줄 값을 채움, 2026-12-06):
+ *       { "each": "specials", "label": "{@name}", "value": "@now", "max": "@max", "if": "@name != ''" }
  *     "commands": [
  *       "특성치 판정",                                        ← 글 (안의 {식} 은 계산해 채움, {{이성}} 은 글자 {이성} 그대로)
  *       { "text": "CC<={t_computer} 컴퓨터 사용", "if": "era = 'modern'" },   ← 조건이 참일 때만
@@ -37,7 +39,7 @@ export interface CopyDef {
   nameSuffix?: string
   memo?: string
   initiative?: string
-  status: { label: string; value: string; max?: string; if?: string }[]
+  status: { label: string; value: string; max?: string; if?: string; each?: string }[]
   params: { label: string; value: string; if?: string }[]
   commands: CopyLine[]
 }
@@ -62,6 +64,7 @@ export function readCopyDefs(raw: unknown, problems: string[]): CopyDef[] {
       value: str(obj(x).value),
       ...(typeof obj(x).max === 'string' ? { max: str(obj(x).max) } : {}),
       ...cond(x),
+      ...(typeof obj(x).each === 'string' ? { each: str(obj(x).each) } : {}),
     }))
     const params = (Array.isArray(o.params) ? o.params : []).map((x) => ({ label: str(obj(x).label), value: str(obj(x).value), ...cond(x) }))
     const commands = (Array.isArray(o.commands) ? o.commands : []).map((c): CopyLine => {
@@ -140,9 +143,14 @@ export function validateCopyDefs(defs: CopyDef[], scope: SpecScope): string[] {
     for (const t of [d.name, d.memo]) if (t) templateExprs(t).forEach((s) => expr(s, where))
     if (d.initiative) expr(d.initiative, where)
     for (const s of d.status) {
-      expr(s.value, `${where} status ${s.label}`)
-      if (s.max) expr(s.max, `${where} status ${s.label}`)
-      if (s.if) expr(s.if, `${where} status ${s.label}`)
+      if (s.each && !scope.lists.has(s.each)) {
+        problems.push(`${where} status: 모르는 목록 ${s.each}`)
+        continue
+      }
+      expr(s.value, `${where} status ${s.label}`, s.each)
+      if (s.max) expr(s.max, `${where} status ${s.label}`, s.each)
+      if (s.if) expr(s.if, `${where} status ${s.label}`, s.each)
+      if (s.each) templateExprs(s.label).forEach((t) => expr(t, `${where} status`, s.each))
     }
     for (const p of d.params) {
       expr(p.value, `${where} params ${p.label}`)
@@ -237,9 +245,16 @@ export function buildCcfolia(def: CopyDef, results: SheetResults, who: { name: s
       name: def.name ? fill(results, def.name) : who.name + (def.nameSuffix ?? ''),
       memo: def.memo ? fill(results, def.memo) : '',
       initiative: def.initiative ? num(run(results, def.initiative)) : 0,
-      status: def.status.filter((s) => !s.if || truthy(run(results, s.if))).map((s) => {
-        const value = num(run(results, s.value))
-        return { label: s.label, value, max: s.max ? num(run(results, s.max)) : value }
+      status: def.status.flatMap((s) => {
+        const rows: (Row | undefined)[] = s.each
+          ? Array.from({ length: results.rowCount(s.each) }, (_, index) => ({ list: s.each!, index }))
+          : [undefined]
+        return rows
+          .filter((row) => !s.if || truthy(run(results, s.if, row)))
+          .map((row) => {
+            const value = num(run(results, s.value, row))
+            return { label: row ? fill(results, s.label, row, true) : s.label, value, max: s.max ? num(run(results, s.max, row)) : value }
+          })
       }),
       params: def.params.filter((p) => !p.if || truthy(run(results, p.if))).map((p) => ({ label: p.label, value: toText(run(results, p.value)) })),
       commands: lines.join('\n'),

@@ -72,6 +72,25 @@ describe('코코포리아 복사 (4-3)', () => {
     expect(validateCopyDefs(bad, specScope(spec, pkg.manifest.tables)).join('\n')).toMatch(/모르는 이름 nope/)
   })
 
+  it('status 의 each: 목록 줄마다 하나씩, label 은 그 줄 값으로', () => {
+    const problems: string[] = []
+    const [def] = readCopyDefs(
+      [{ label: 'a', status: [{ label: '체력', value: '3' }, { each: 'skills', label: '{@name}', value: '@points', max: '@points + 1', if: "@name != ''" }], commands: [] }],
+      problems,
+    )
+    expect(problems).toEqual([])
+    expect(validateCopyDefs([def], specScope(spec, pkg.manifest.tables))).toEqual([])
+    const values: SheetValues = { skills: [{ _id: 'a', name: '검술', points: '20' }, { _id: 'b', name: '', points: '5' }, { _id: 'c', name: '요리', points: '' }] }
+    const out = buildCcfolia(def, computeSheet(spec, values, pkg.manifest.tables), { name: 'x', color: '#000000' })
+    expect(out.data.status).toEqual([
+      { label: '체력', value: 3, max: 3 },
+      { label: '검술', value: 20, max: 21 },
+      { label: '요리', value: 0, max: 1 },
+    ])
+    const bad = readCopyDefs([{ label: 'b', status: [{ each: 'none', label: 'x', value: '1' }] }], problems)
+    expect(validateCopyDefs(bad, specScope(spec, pkg.manifest.tables)).join('\n')).toMatch(/모르는 목록 none/)
+  })
+
   it('lines: 목록 한 줄마다 여러 줄을 차례로 (줄마다 if)', () => {
     const problems: string[] = []
     const [def] = readCopyDefs(
