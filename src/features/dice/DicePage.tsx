@@ -221,7 +221,7 @@ export default function DicePage() {
               <span className="coc-val high">높음</span> 줄마다 가장 높은 값 · <span className="coc-val low">낮음</span> 가장 낮은 값
             </span>
           </div>
-          {coc ? <CocTable c={coc} /> : <p className="dice-hint">근력 · 건강 · 민첩성 · 외모 · 정신력 · 운은 3D6×5, 크기 · 지능 · 교육은 (2D6+6)×5, 백스토리는 1D10이에요.</p>}
+          {coc && <CocTable c={coc} />}
         </section>
 
         <section className="dice-card" aria-labelledby="dice-history-title">
