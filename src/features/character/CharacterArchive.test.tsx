@@ -126,7 +126,7 @@ describe('캐릭터 화면 (4-1)', () => {
     await screen.findByRole('heading', { level: 1, name: /도윤재/ })
     expect(screen.getByRole('button', { name: /캐릭터 삭제/ })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^저장$/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: '캐릭터 목록' })).not.toBeInTheDocument()
+    expect(screen.queryAllByRole('link', { name: '캐릭터 목록' }).filter((el) => !el.closest('nav'))).toHaveLength(0) // 사이드바 메뉴 말고는 없다
     expect(screen.queryByText('국적')).not.toBeInTheDocument()
     expect(document.querySelector('blockquote.cp-saying')).toBeNull()
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()

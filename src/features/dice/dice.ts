@@ -1,0 +1,181 @@
+/**
+ * 주사위 굴리기 (2026-12-06): nDm · 비교(nDm>r) · CoC 탐사자 특성치 뽑기 · 최근 기록 10건(이 기기에만).
+ * 난수는 crypto.getRandomValues (편향 없는 정수로 — 범위 밖 값은 버리고 다시 뽑음). 서버에는 아무것도 보내지 않는다.
+ */
+
+export type Rng = (sides: number) => number
+
+/** 1 ~ sides 사이 정수 하나 (crypto, 모듈로 편향 없음) */
+export const cryptoRng: Rng = (sides) => {
+  const limit = Math.floor(0x100000000 / sides) * sides
+  const buf = new Uint32Array(1)
+  for (;;) {
+    crypto.getRandomValues(buf)
+    if (buf[0] < limit) return (buf[0] % sides) + 1
+  }
+}
+
+export const DICE_LIMITS = { countMin: 1, countMax: 100, sidesMin: 2, sidesMax: 1000, trialsMin: 1, trialsMax: 10 } as const
+
+export const PRESETS = [4, 6, 8, 10, 12, 20, 100] as const
+
+export type CompareOp = '<' | '>' | '=' | '≤' | '≥'
+export const COMPARE_OPS: CompareOp[] = ['<', '>', '=', '≤', '≥']
+
+export interface DiceRoll {
+  count: number
+  sides: number
+  rolls: number[]
+  total: number
+  /** 비교가 있으면 */
+  compare?: { op: CompareOp; target: number; ok: boolean }
+}
+
+export function rollDice(count: number, sides: number, rng: Rng = cryptoRng): number[] {
+  return Array.from({ length: count }, () => rng(sides))
+}
+
+export function compare(value: number, op: CompareOp, target: number): boolean {
+  switch (op) {
+    case '<':
+      return value < target
+    case '>':
+      return value > target
+    case '=':
+      return value === target
+    case '≤':
+      return value <= target
+    case '≥':
+      return value >= target
+  }
+}
+
+/** 입력 칸 값 검사: 범위 밖이면 오류 문구 */
+export function checkDiceInput(count: number, sides: number, target?: number): string | null {
+  const { countMin, countMax, sidesMin, sidesMax } = DICE_LIMITS
+  if (!Number.isInteger(count) || count < countMin || count > countMax) return `주사위 수는 ${countMin}~${countMax} 사이로 적어 주세요.`
+  if (!Number.isInteger(sides) || sides < sidesMin || sides > sidesMax) return `면 수는 ${sidesMin}~${sidesMax} 사이로 적어 주세요.`
+  if (target !== undefined && !Number.isFinite(target)) return '비교할 숫자를 적어 주세요.'
+  return null
+}
+
+export function roll(count: number, sides: number, cmp?: { op: CompareOp; target: number }, rng: Rng = cryptoRng): DiceRoll {
+  const rolls = rollDice(count, sides, rng)
+  const total = rolls.reduce((a, b) => a + b, 0)
+  return { count, sides, rolls, total, ...(cmp ? { compare: { ...cmp, ok: compare(total, cmp.op, cmp.target) } } : {}) }
+}
+
+export function diceLabel(r: Pick<DiceRoll, 'count' | 'sides' | 'compare'>): string {
+  return `${r.count}D${r.sides}${r.compare ? `${r.compare.op}${r.compare.target}` : ''}`
+}
+
+// ---- CoC 7판 탐사자 특성치 ----
+
+export interface CocRow {
+  key: string
+  label: string
+  /** 3 = 3D6×5, 2 = (2D6+6)×5, 1 = 1D10 */
+  kind: '3d6x5' | '2d6p6x5' | '1d10'
+}
+
+export const COC_STATS: CocRow[] = [
+  { key: 'str', label: '근력', kind: '3d6x5' },
+  { key: 'con', label: '건강', kind: '3d6x5' },
+  { key: 'siz', label: '크기', kind: '2d6p6x5' },
+  { key: 'dex', label: '민첩성', kind: '3d6x5' },
+  { key: 'int', label: '지능', kind: '2d6p6x5' },
+  { key: 'app', label: '외모', kind: '3d6x5' },
+  { key: 'pow', label: '정신력', kind: '3d6x5' },
+  { key: 'edu', label: '교육', kind: '2d6p6x5' },
+  { key: 'luck', label: '운', kind: '3d6x5' },
+]
+
+export const COC_BACKSTORY: CocRow[] = [
+  { key: 'ideology', label: '사상·신념', kind: '1d10' },
+  { key: 'people', label: '중요한 사람', kind: '1d10' },
+  { key: 'places', label: '의미 있는 장소', kind: '1d10' },
+  { key: 'possessions', label: '소중한 물건', kind: '1d10' },
+  { key: 'traits', label: '성격', kind: '1d10' },
+]
+
+function rollCocValue(kind: CocRow['kind'], rng: Rng): number {
+  const sum = (n: number, m: number) => rollDice(n, m, rng).reduce((a, b) => a + b, 0)
+  if (kind === '3d6x5') return sum(3, 6) * 5
+  if (kind === '2d6p6x5') return (sum(2, 6) + 6) * 5
+  return sum(1, 10)
+}
+
+export interface CocResult {
+  trials: number
+  backstory: boolean
+  /** 줄마다 시행 수만큼의 값 */
+  rows: { key: string; label: string; values: number[] }[]
+  /** 백스토리 줄 (backstory 일 때만) */
+  extra: { key: string; label: string; values: number[] }[]
+}
+
+export function rollCoc(trials: number, backstory: boolean, rng: Rng = cryptoRng): CocResult {
+  const make = (rows: CocRow[]) => rows.map((r) => ({ key: r.key, label: r.label, values: Array.from({ length: trials }, () => rollCocValue(r.kind, rng)) }))
+  return { trials, backstory, rows: make(COC_STATS), extra: backstory ? make(COC_BACKSTORY) : [] }
+}
+
+/** 한 줄에서 가장 높은 값 · 낮은 값 표시 — 값이 하나뿐이거나 모두 같으면 표시하지 않음 (같은 값은 모두 표시) */
+export function rowMarks(values: number[]): ('high' | 'low' | null)[] {
+  if (values.length < 2) return values.map(() => null)
+  const hi = Math.max(...values)
+  const lo = Math.min(...values)
+  if (hi === lo) return values.map(() => null)
+  return values.map((v) => (v === hi ? 'high' : v === lo ? 'low' : null))
+}
+
+// ---- 최근 기록 (이 기기에만) ----
+
+export type HistoryEntry =
+  | { id: string; at: number; kind: 'dice'; roll: DiceRoll }
+  | { id: string; at: number; kind: 'coc'; coc: CocResult }
+
+export const HISTORY_KEY = 'folio-dice-history'
+export const HISTORY_MAX = 10
+
+function isEntry(x: unknown): x is HistoryEntry {
+  if (!x || typeof x !== 'object') return false
+  const e = x as Record<string, unknown>
+  if (typeof e.id !== 'string' || typeof e.at !== 'number') return false
+  if (e.kind === 'dice') {
+    const r = e.roll as Record<string, unknown> | undefined
+    return !!r && typeof r.count === 'number' && typeof r.sides === 'number' && typeof r.total === 'number' && Array.isArray(r.rolls)
+  }
+  if (e.kind === 'coc') {
+    const c = e.coc as Record<string, unknown> | undefined
+    return !!c && typeof c.trials === 'number' && Array.isArray(c.rows) && Array.isArray(c.extra)
+  }
+  return false
+}
+
+export function loadHistory(): HistoryEntry[] {
+  try {
+    const raw = localStorage.getItem(HISTORY_KEY)
+    if (!raw) return []
+    const list: unknown = JSON.parse(raw)
+    return Array.isArray(list) ? list.filter(isEntry).slice(0, HISTORY_MAX) : []
+  } catch {
+    return []
+  }
+}
+
+export function saveHistory(list: HistoryEntry[]): void {
+  try {
+    if (list.length === 0) localStorage.removeItem(HISTORY_KEY)
+    else localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, HISTORY_MAX)))
+  } catch {
+    // 저장 공간을 못 쓰면 이번 화면에서만 기억
+  }
+}
+
+export function pushHistory(list: HistoryEntry[], entry: HistoryEntry): HistoryEntry[] {
+  return [entry, ...list].slice(0, HISTORY_MAX)
+}
+
+export function cocLabel(c: Pick<CocResult, 'trials' | 'backstory'>): string {
+  return `탐사자 만들기 ${c.trials}회${c.backstory ? ' · 백스토리 포함' : ''}`
+}

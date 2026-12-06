@@ -26,6 +26,7 @@ const Roll20CodeStartPage = lazy(() => import('./features/roll20code/pages/Roll2
 const Roll20CodeEditorPage = lazy(() => import('./features/roll20code/editor/Roll20CodeEditorPage'))
 const CharacterArchivePage = lazy(() => import('./features/character/pages/CharacterArchivePage'))
 const CharacterEditorPage = lazy(() => import('./features/character/editor/CharacterEditorPage'))
+const DicePage = lazy(() => import('./features/dice/DicePage'))
 const RulesPage = lazy(() => import('./features/sheet/pages/RulesPage'))
 const SharedSheetPage = lazy(() => import('./features/sheet/pages/SharedSheetPage'))
 const TermsPage = lazy(() => import('./pages/legal/TermsPage'))
@@ -41,6 +42,7 @@ const implemented = new Set([
   '/settings',
   '/settings/rules',
   '/characters',
+  '/dice',
   '/templates',
   '/studio/handout',
   '/studio/roll20code',
@@ -131,6 +133,14 @@ export function App() {
               element={
                 <Lazy>
                   <Roll20CodeEditorPage />
+                </Lazy>
+              }
+            />
+            <Route
+              path="/dice"
+              element={
+                <Lazy>
+                  <DicePage />
                 </Lazy>
               }
             />

@@ -26,7 +26,8 @@ describe('앱 셸', () => {
       ['로그 목록', '/logs'],
       ['Roll20 로그 편집', '/studio/log/roll20'],
       ['코코포리아 로그 편집', '/studio/log/ccfolia'],
-      ['캐릭터 아카이브', '/characters'],
+      ['캐릭터 목록', '/characters'],
+      ['주사위 굴리기', '/dice'],
       ['계정 설정', '/settings'],
     ]) {
       expect(within(sidebar).getByRole('link', { name })).toHaveAttribute('href', href)
@@ -34,6 +35,7 @@ describe('앱 셸', () => {
     // 하위 메뉴가 있는 상위 메뉴 제목은 링크가 아니다
     expect(within(sidebar).queryByRole('link', { name: '템플릿 아카이브' })).not.toBeInTheDocument()
     expect(within(sidebar).queryByRole('link', { name: '로그 아카이브' })).not.toBeInTheDocument()
+    expect(within(sidebar).queryByRole('link', { name: '캐릭터 아카이브' })).not.toBeInTheDocument()
     // 예전 메뉴 이름은 없다
     for (const removed of ['템플릿 에디터', '로그 에디터', 'Roll20 코드']) expect(within(sidebar).queryByText(removed)).not.toBeInTheDocument()
     // 휴대폰 하단 메뉴는 없다 (사이드바 서랍)
@@ -152,7 +154,8 @@ describe('라우트 (로그인 상태)', () => {
     ['/logs', '로그 목록', '로그 목록', '로그 목록'],
     ['/studio/log/roll20', 'Roll20 로그 편집', 'Roll20 로그 편집', 'Roll20 로그 편집'],
     ['/studio/log/ccfolia', '코코포리아 로그 편집', '코코포리아 로그 편집', '코코포리아 로그 편집'],
-    ['/characters', '캐릭터 아카이브', '캐릭터 아카이브', '캐릭터 아카이브'],
+    ['/characters', '캐릭터 목록', '캐릭터 목록', '캐릭터 목록'],
+    ['/dice', '주사위 굴리기', '주사위 굴리기', '주사위 굴리기'],
     ['/settings', '계정 설정', '계정 설정', '계정 설정'],
   ]
 

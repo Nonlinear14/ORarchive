@@ -1,0 +1,105 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import {
+  checkDiceInput,
+  compare,
+  cryptoRng,
+  diceLabel,
+  HISTORY_KEY,
+  HISTORY_MAX,
+  loadHistory,
+  pushHistory,
+  roll,
+  rollCoc,
+  rowMarks,
+  saveHistory,
+  type HistoryEntry,
+  type Rng,
+} from './dice'
+
+/** 정해진 값을 차례로 돌려주는 주사위 */
+const seq = (values: number[]): Rng => {
+  let i = 0
+  return () => values[i++ % values.length]
+}
+
+describe('주사위 굴리기', () => {
+  it('crypto 주사위는 1 ~ 면 수 사이 정수', () => {
+    for (let i = 0; i < 500; i++) {
+      const v = cryptoRng(6)
+      expect(Number.isInteger(v) && v >= 1 && v <= 6).toBe(true)
+    }
+    const seen = new Set(Array.from({ length: 600 }, () => cryptoRng(4)))
+    expect([...seen].sort()).toEqual([1, 2, 3, 4])
+  })
+
+  it('nDm: 각 주사위와 합계', () => {
+    const r = roll(3, 6, undefined, seq([2, 4, 5]))
+    expect(r).toEqual({ count: 3, sides: 6, rolls: [2, 4, 5], total: 11 })
+    expect(diceLabel(r)).toBe('3D6')
+  })
+
+  it('비교 nDm>r: 합계와 비교해 성공/실패', () => {
+    expect(roll(2, 6, { op: '>', target: 7 }, seq([3, 5])).compare).toEqual({ op: '>', target: 7, ok: true })
+    expect(roll(2, 6, { op: '≤', target: 7 }, seq([3, 5])).compare?.ok).toBe(false)
+    expect(diceLabel(roll(1, 100, { op: '≤', target: 45 }, seq([12])))).toBe('1D100≤45')
+    expect([compare(5, '<', 6), compare(6, '=', 6), compare(6, '≥', 6), compare(5, '≥', 6), compare(7, '>', 7)]).toEqual([true, true, true, false, false])
+  })
+
+  it('입력 범위 검사', () => {
+    expect(checkDiceInput(1, 6)).toBeNull()
+    expect(checkDiceInput(0, 6)).toMatch(/주사위 수/)
+    expect(checkDiceInput(101, 6)).toMatch(/주사위 수/)
+    expect(checkDiceInput(2, 1)).toMatch(/면 수/)
+    expect(checkDiceInput(2, 1001)).toMatch(/면 수/)
+    expect(checkDiceInput(1.5, 6)).toMatch(/주사위 수/)
+    expect(checkDiceInput(1, 6, NaN)).toMatch(/비교할 숫자/)
+  })
+
+  it('CoC 탐사자: 3D6×5 · (2D6+6)×5 · 백스토리 1D10, 시행 수만큼', () => {
+    const c = rollCoc(2, false, seq([1]))
+    expect(c.rows.map((r) => r.label)).toEqual(['근력', '건강', '크기', '민첩성', '지능', '외모', '정신력', '교육', '운'])
+    expect(c.rows.find((r) => r.key === 'str')?.values).toEqual([15, 15]) // 1+1+1 = 3 → ×5
+    expect(c.rows.find((r) => r.key === 'siz')?.values).toEqual([40, 40]) // (2+6) ×5
+    expect(c.extra).toEqual([])
+    const b = rollCoc(3, true, seq([6]))
+    expect(b.rows.find((r) => r.key === 'luck')?.values).toEqual([90, 90, 90])
+    expect(b.rows.find((r) => r.key === 'edu')?.values).toEqual([90, 90, 90])
+    expect(b.extra.map((r) => r.label)).toEqual(['사상·신념', '중요한 사람', '의미 있는 장소', '소중한 물건', '성격'])
+    expect(b.extra[0].values).toEqual([6, 6, 6])
+    // 실제 주사위로도 범위 안
+    const real = rollCoc(10, true)
+    for (const r of real.rows) for (const v of r.values) expect(v % 5 === 0 && v >= 15 && v <= 90).toBe(true)
+    for (const r of real.extra) for (const v of r.values) expect(v >= 1 && v <= 10).toBe(true)
+  })
+
+  it('줄 표시: 가장 높은 값 · 낮은 값 (같은 값은 모두), 값이 하나거나 모두 같으면 없음', () => {
+    expect(rowMarks([40, 55, 80])).toEqual(['low', null, 'high'])
+    expect(rowMarks([35, 45, 35])).toEqual(['low', 'high', 'low'])
+    expect(rowMarks([60])).toEqual([null])
+    expect(rowMarks([50, 50])).toEqual([null, null])
+  })
+})
+
+describe('최근 기록 (이 기기에만)', () => {
+  beforeEach(() => localStorage.clear())
+  const entry = (i: number): HistoryEntry => ({ id: `e${i}`, at: i, kind: 'dice', roll: { count: 1, sides: 6, rolls: [i % 6 + 1], total: i % 6 + 1 } })
+
+  it('최근 10건, 새것부터', () => {
+    let list: HistoryEntry[] = []
+    for (let i = 0; i < 13; i++) list = pushHistory(list, entry(i))
+    expect(list).toHaveLength(HISTORY_MAX)
+    expect(list[0].id).toBe('e12')
+    expect(list[9].id).toBe('e3')
+  })
+
+  it('저장 · 읽기 · 지우기, 깨진 값은 버림', () => {
+    saveHistory([entry(1), { id: 'c', at: 2, kind: 'coc', coc: rollCoc(1, false) }])
+    expect(loadHistory().map((e) => e.id)).toEqual(['e1', 'c'])
+    saveHistory([])
+    expect(localStorage.getItem(HISTORY_KEY)).toBeNull()
+    localStorage.setItem(HISTORY_KEY, JSON.stringify([{ id: 'x' }, entry(2), 'nope']))
+    expect(loadHistory().map((e) => e.id)).toEqual(['e2'])
+    localStorage.setItem(HISTORY_KEY, '{not json')
+    expect(loadHistory()).toEqual([])
+  })
+})

@@ -109,7 +109,7 @@ export default function CharacterArchivePage() {
   return (
     <>
       <PageHeading
-        title="캐릭터 아카이브"
+        title="캐릭터 목록"
         eyebrow="CHARACTER ARCHIVE / LIST"
         description="만든 캐릭터를 모아 보고, 룰마다 시트와 다녀온 시나리오를 기록하세요."
         action={

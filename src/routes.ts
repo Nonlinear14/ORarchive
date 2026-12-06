@@ -34,13 +34,22 @@ export const navSections: NavSection[] = [
   {
     label: '캐릭터 아카이브',
     icon: 'characters',
-    route: {
-      path: '/characters',
-      label: '캐릭터 아카이브',
-      icon: 'characters',
-      eyebrow: 'CHARACTER ARCHIVE',
-      description: '룰별 캐릭터 자료를 기록하고 안전하게 보관하세요.',
-    },
+    children: [
+      {
+        path: '/characters',
+        label: '캐릭터 목록',
+        icon: 'characters',
+        eyebrow: 'CHARACTER ARCHIVE',
+        description: '룰별 캐릭터 자료를 기록하고 안전하게 보관하세요.',
+      },
+      {
+        path: '/dice',
+        label: '주사위 굴리기',
+        icon: 'characters',
+        eyebrow: 'CHARACTER ARCHIVE / DICE',
+        description: 'nDm 주사위를 굴리거나 CoC 탐사자 특성치를 한 번에 뽑아 보세요.',
+      },
+    ],
   },
   {
     label: '로그 아카이브',

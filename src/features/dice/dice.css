@@ -1,0 +1,304 @@
+/* 주사위 굴리기 (2026-12-06) — 사이트 토큰만 사용 */
+.dice-page {
+  display: grid;
+  gap: 16px;
+}
+
+.dice-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 22px;
+  min-width: 0;
+}
+
+.dice-card h3 {
+  font-size: 14px;
+  margin: 0 0 14px;
+}
+
+.dice-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.dice-card-head h3 {
+  margin: 0;
+}
+
+.dice-hint {
+  margin: 14px 0 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.dice-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dice-preset {
+  min-width: 72px;
+  justify-content: center;
+  font-weight: 700;
+}
+
+.dice-custom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.dice-custom-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-right: 4px;
+}
+
+.dice-num {
+  width: 72px;
+  text-align: center;
+}
+
+.dice-op {
+  width: 110px;
+}
+
+.dice-d {
+  font-size: 15px;
+}
+
+.dice-result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.dice-result-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.dice-result-total {
+  font-size: 30px;
+  line-height: 1;
+}
+
+.dice-result-rolls {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.dice-result-verdict {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.dice-result.ok {
+  border-color: var(--point);
+  background: var(--point-weak);
+}
+
+.dice-result.ok .dice-result-total,
+.dice-result.ok .dice-result-verdict {
+  color: var(--point);
+}
+
+.dice-result.fail {
+  border-color: var(--danger);
+  background: var(--danger-weak);
+}
+
+.dice-result.fail .dice-result-total,
+.dice-result.fail .dice-result-verdict {
+  color: var(--danger);
+}
+
+.coc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.coc-trials {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.coc-legend {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.coc-legend .coc-val {
+  min-width: 0;
+  padding: 0 6px;
+  font-size: 11px;
+}
+
+.coc-scroll {
+  margin-top: 16px;
+  overflow-x: auto;
+}
+
+.coc-table {
+  border-collapse: collapse;
+  min-width: 320px;
+}
+
+.coc-table caption {
+  text-align: left;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 8px 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+
+.coc-table th,
+.coc-table td {
+  border-top: 1px solid var(--line-soft);
+  padding: 6px 10px;
+}
+
+.coc-table tbody {
+  border: 1px solid var(--line);
+}
+
+.coc-table th[scope='row'] {
+  text-align: right;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  padding-right: 18px;
+  min-width: 110px;
+}
+
+.coc-table td {
+  text-align: center;
+}
+
+.coc-sub th {
+  text-align: left;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+  background: var(--surface-2);
+}
+
+.coc-val {
+  display: inline-block;
+  min-width: 40px;
+  padding: 3px 6px;
+  border: 2px solid transparent;
+  border-radius: var(--radius);
+  font-size: 15px;
+  font-weight: 700;
+  background: var(--surface-2);
+}
+
+.coc-val.high {
+  border-color: var(--point);
+  color: var(--point);
+}
+
+.coc-val.low {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.dice-history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.dice-history li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line-soft);
+  font-size: 13px;
+}
+
+.dice-history li:first-child {
+  border-top: 0;
+}
+
+.dice-history time {
+  font-size: 11px;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+  min-width: 62px;
+}
+
+.dice-history .h-label {
+  font-weight: 700;
+}
+
+.dice-history .h-total {
+  font-size: 15px;
+}
+
+.dice-history .h-rolls {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.dice-history .ok {
+  color: var(--point);
+}
+
+.dice-history .fail {
+  color: var(--danger);
+}
+
+.dice-history .h-verdict {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+@media (max-width: 760px) {
+  .dice-card {
+    padding: 16px;
+  }
+
+  .coc-legend {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .coc-trials {
+    margin-left: 0;
+  }
+}
