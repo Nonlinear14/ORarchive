@@ -104,6 +104,8 @@ describe('캐릭터 시트 (4-2)', () => {
     expect(q<HTMLElement>('.memo').hidden).toBe(false)
     // data-grow: 편집 화면에서도 글 길이만큼 높이를 맞춘다 (jsdom 은 scrollHeight 0 → 2px)
     expect(q<HTMLTextAreaElement>('[data-field="memo"]').style.height).toBe('2px')
+    // 룰 CSS 가 칸을 flex: 1 로 늘여도 줄이 잘리지 않게 min-height 도 같이 (2026-12-06, 인세인 사명)
+    expect(q<HTMLTextAreaElement>('[data-field="memo"]').style.minHeight).toBe('2px')
 
     // 체크 → data-show. 드롭다운 선택지는 숨기고 고를 수도 없게 (Safari 대비, 2026-12-05)
     expect(q<HTMLElement>('[data-show]').hidden).toBe(true)

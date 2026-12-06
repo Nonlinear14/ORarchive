@@ -189,12 +189,6 @@ function fillSheet({ root, body, rows: rowSlots, host, spec, values, results, ed
     for (const rowEl of slot.box.children) if (rowEl instanceof HTMLElement) rowEl.hidden = !editing && isEmptyBox(rowEl)
   }
 
-  // 보기 화면: 여러 줄 칸은 글 길이만큼만 (빈 자리가 길게 남지 않게). data-grow 는 편집 화면에서도 (2026-11-30)
-  for (const ta of body.querySelectorAll('textarea')) {
-    if (editing && !ta.hasAttribute('data-grow')) ta.style.removeProperty('height')
-    else fitHeight(ta)
-  }
-
   // data-hide-empty: 보기 화면에서 안의 입력 칸이 모두 비면 숨긴다 (data-show 로 숨긴 것은 그대로)
   for (const el of body.querySelectorAll<HTMLElement>('[data-hide-empty]')) {
     const empty = !editing && isEmptyBox(el)
@@ -202,11 +196,33 @@ function fillSheet({ root, body, rows: rowSlots, host, spec, values, results, ed
       if (empty) el.hidden = true
     } else el.hidden = empty
   }
+
+  // 보기 화면: 여러 줄 칸은 글 길이만큼만 (빈 자리가 길게 남지 않게). data-grow 는 편집 화면에서도 (2026-11-30)
+  // 숨김(data-show · data-hide-empty)이 다 정해진 뒤에 잰다 — 숨은 칸은 높이를 잴 수 없다 (2026-12-06)
+  fitTextareas(body, editing)
 }
 
+/** 여러 줄 칸 높이 맞추기. 폭이 바뀌면(스크롤 막대 · 글꼴 · 창 크기) 다시 부른다 */
+function fitTextareas(body: Element, editing: boolean) {
+  for (const ta of body.querySelectorAll('textarea')) {
+    if (editing && !ta.hasAttribute('data-grow')) {
+      ta.style.removeProperty('height')
+      ta.style.removeProperty('min-height')
+    } else fitHeight(ta)
+  }
+}
+
+/**
+ * 글 길이만큼 높이 (2026-12-06): height 와 함께 min-height 도 준다.
+ * 룰 CSS 가 칸을 flex: 1(기준 크기 0)로 늘이는 배치에서는 height 가 무시되어, 보기 화면에서 아래 줄이 잘렸다
+ * (인세인 사명 · 크툴루 장비 · 마기카로기아 메모 등). min-height 는 flex 에서도 지켜진다.
+ */
 function fitHeight(ta: HTMLTextAreaElement) {
   ta.style.height = '0px'
-  ta.style.height = `${ta.scrollHeight + 2}px`
+  ta.style.minHeight = '0px'
+  const h = `${ta.scrollHeight + 2}px`
+  ta.style.height = h
+  ta.style.minHeight = h
 }
 
 /** 안(자신 포함)의 글 · 숫자 칸이 모두 비고 체크 상자가 모두 꺼져 있는가 (고르기 칸 · 계산 칸은 보지 않음) */
@@ -274,6 +290,35 @@ export function SheetFrame({ template: rawTemplate, styles: rawStyles, tables, v
     const host = hostRef.current
     if (d && host) fillSheet({ ...d, host, spec, values, results, editing, colors })
   })
+
+  // 폭이 바뀌면 여러 줄 칸 높이를 다시 잰다 (시트 스크롤 막대가 생기거나 · 웹 글꼴이 늦게 오거나 · 창 크기, 2026-12-06)
+  useEffect(() => {
+    const host = hostRef.current
+    if (!host) return
+    let width = host.clientWidth
+    let frame = 0
+    const refit = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        const d = dom.current
+        if (d) fitTextareas(d.body, latest.current.editing)
+      })
+    }
+    const observer =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(() => {
+            if (host.clientWidth === width) return
+            width = host.clientWidth
+            refit()
+          })
+    observer?.observe(host)
+    document.fonts?.ready.then(refit).catch(() => {})
+    return () => {
+      cancelAnimationFrame(frame)
+      observer?.disconnect()
+    }
+  }, [])
 
   // 입력 · 버튼 (한 번만 붙이고 최신 값은 latest 로)
   useEffect(() => {
