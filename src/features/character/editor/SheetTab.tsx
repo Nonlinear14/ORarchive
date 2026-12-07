@@ -36,12 +36,15 @@ import {
  * (코코포리아, 룰 파일 copy) · 공유하기(4-4) · 룰 추가 · 시트 지우기(`delete sheet`) — 한 줄(좁으면 아래로 넘어감).
  * 내 룰 관리 링크는 시트 탭에 두지 않는다 (사이드바 설정 > 내 룰 관리, 2026-11-30).
  * 보기 화면에서 다른 버전을 고르면 열어 보기만 한다 (저장 값 current 는 편집 화면에서 고를 때만 바뀜).
+ * 새로 만들기 잠금 (2026-12-07, 0008 — `sheetPolicy.ts`): canCreate 가 false 면 룰 추가 · 버전 복사를 숨기고
+ * 룰 등록을 마쳐도 시트를 만들지 않는다. 이미 있는 시트의 수정 · 버전 이름 · 지우기 · 공유 · 코코포 복사는 그대로.
  */
 export function SheetTab({
   documentId,
   sheets,
   profile,
   editing,
+  canCreate,
   onChange,
   onToast,
 }: {
@@ -50,6 +53,8 @@ export function SheetTab({
   sheets: CharacterSheet[]
   profile: CharacterProfile
   editing: boolean
+  /** 새 룰의 시트 · 버전 사본을 만들 수 있는지 (잠금이 없거나 관리자, 0008) */
+  canCreate: boolean
   onChange(sheets: CharacterSheet[]): void
   /** 캐릭터 화면의 알림 (알림이 겹치지 않게 하나만 쓴다) */
   onToast(message: string, tone?: 'good' | 'error'): void
@@ -68,6 +73,7 @@ export function SheetTab({
   const [sharing, setSharing] = useState(false)
 
   const add = (rule: RuleFileMeta) => {
+    if (!canCreate) return
     const next = addSheet(sheets, rule.key, rule.name)
     onChange(next)
     setPicked(next.find((s) => s.ruleKey === rule.key)?.id ?? null)
@@ -78,7 +84,12 @@ export function SheetTab({
     const none = ruleFiles.rules.length === 0
     return (
       <div className="cp-sheet-empty">
-        {none ? (
+        {!canCreate ? (
+          <>
+            <strong>지금은 새 캐릭터 시트를 만들 수 없어요.</strong>
+            <span>캐릭터 시트 만들기를 잠시 막아 두었어요. 인적사항과 시나리오 기록은 그대로 쓸 수 있어요.</span>
+          </>
+        ) : none ? (
           <>
             <strong>아직 보유한 룰이 없어요. 룰을 등록해 주세요.</strong>
             <span>관리자에게 받은 룰 파일(.zip)을 등록하면 룰마다 캐릭터 시트를 만들 수 있어요.</span>
@@ -177,16 +188,18 @@ export function SheetTab({
                 maxLength={40}
                 onChange={(e) => onChange(renameVersion(sheets, selected.id, version.id, e.target.value))}
               />
-              <button
-                type="button"
-                className="btn small"
-                onClick={() => {
-                  onChange(copyVersion(sheets, selected.id, version.id))
-                  onToast('버전을 복사했어요. 저장하면 남아요.')
-                }}
-              >
-                <Icon name="copy" /> 버전 복사
-              </button>
+              {canCreate && (
+                <button
+                  type="button"
+                  className="btn small"
+                  onClick={() => {
+                    onChange(copyVersion(sheets, selected.id, version.id))
+                    onToast('버전을 복사했어요. 저장하면 남아요.')
+                  }}
+                >
+                  <Icon name="copy" /> 버전 복사
+                </button>
+              )}
               <button type="button" className="btn small danger" disabled={selected.versions.length <= 1} onClick={() => setRemovingVersion(true)}>
                 버전 지우기
               </button>
@@ -210,7 +223,7 @@ export function SheetTab({
               <Icon name="link" /> {share ? '공유 중' : '공유하기'}
             </button>
           )}
-          {editing && <AddRule rules={ruleFiles.rules} sheets={sheets} onAdd={add} onRegister={() => setRegistering(true)} compact />}
+          {editing && canCreate && <AddRule rules={ruleFiles.rules} sheets={sheets} onAdd={add} onRegister={() => setRegistering(true)} compact />}
           {editing && (
             <button type="button" className="btn small danger" onClick={() => setRemoving(true)}>
               <Icon name="trash" /> 시트 지우기

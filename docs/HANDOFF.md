@@ -218,6 +218,12 @@
 - 사이트 먼저 배포(0007 전에는 암호를 묻지 않음) → 사용자가 0007 + 암호 설정 한 줄을 SQL Editor 에서 실행하면 켜짐.
 - 코드: `src/lib/access.ts`(확인 · 통과 · 이 탭 기억 · 5번 틀리면 30초), `components/AccessGate.tsx`(카드), `LoginPage`(로그인 앞), `RequireAuth`(통과하지 않은 계정 · 프로필을 읽기 전에는 기다림). 이용 암호는 저장소 · 문서에 적지 않는다.
 
+**캐릭터 시트 새로 만들기 잠금 (2026-12-07, 마이그레이션 0008)**
+- 관리자가 아닌 계정은 새 룰의 시트 만들기(룰 추가) · 버전 복사(사본) · 시나리오 기록의 "시트에 반영"(새 버전)을 못 한다. 이미 있는 시트의 수정 · 버전 이름 · 버전 지우기 · 시트 지우기 · 공유 · 코코포 복사, 새 캐릭터 · 시나리오 기록 추가, 룰 파일 등록은 그대로.
+- 사이트 먼저 배포(0008 전에는 막지 않음) → 사용자가 0008 + 관리자 표시 한 줄(`update public.profiles set is_admin = true where id = '계정 id';`)을 SQL Editor 에서 실행하면 켜짐.
+- 잠금 풀기 · 다시 잠그기: `update public.app_settings set sheet_creation_locked = false;`(풀기) / `true`(잠그기) — 배포 없이 바뀜(열려 있던 화면은 새로고침 뒤).
+- 코드: `src/features/sheet/sheetPolicy.ts`(`my_sheet_policy()` → `{ locked, admin }`, 같은 계정이면 한 번만 읽음, 읽는 중 · 실패면 막아 둠, 함수가 없으면 막지 않음), `SheetTab` 의 `canCreate`, `CharacterEditorPage` 가 `onApply` 를 넘기지 않아 "시트에 반영"이 숨음. 화면에서만 막는다(시트는 캐릭터 문서 JSON 안). 테스트 `sheetUi.test.tsx` "새로 만들기 잠금".
+
 **룰 파일 암호 (사용자 요청, 2026-12-05)**
 - 룰 파일 · 암호 목록은 claude.ai 프로젝트 "ORarchive" 문서 `claude/rule-files.md` 에 있다(공개 저장소에는 적지 않음). 사용자가 물어보면 그 목록을 알려 주고, 룰 파일을 새로 만들거나 암호 · 버전을 바꾸면 그 문서도 고친다.
 

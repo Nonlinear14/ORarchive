@@ -24,6 +24,8 @@ export type Database = {
           prefs?: Json
           /** 이용 암호를 확인한 계정 (0007, 2026-12-05 — 마이그레이션 전에는 없음) */
           access_granted?: boolean
+          /** 관리자 (0008, 2026-12-07 — SQL Editor 에서만 켬, 마이그레이션 전에는 없음) */
+          is_admin?: boolean
           created_at: string
           updated_at: string
         }
@@ -206,6 +208,11 @@ export type Database = {
       empty_my_trash: {
         Args: Record<PropertyKey, never>
         Returns: number
+      }
+      /** 캐릭터 시트 새로 만들기 잠금 (0008) — { locked, admin } */
+      my_sheet_policy: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
       }
     }
     Enums: { [_ in never]: never }

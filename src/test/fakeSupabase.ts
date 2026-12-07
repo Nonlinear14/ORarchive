@@ -66,6 +66,8 @@ export function createFakeSupabase(options: FakeSupabaseOptions = {}) {
     storageMissing: false,
     /** 이용 암호 (0007). 없으면 마이그레이션 전처럼 암호 함수가 없음 */
     accessCode: undefined as string | undefined,
+    /** 캐릭터 시트 새로 만들기 잠금 (0008). 없으면 마이그레이션 전처럼 함수가 없음, 'error' 면 읽기 실패 */
+    sheetPolicy: undefined as { locked: boolean; admin: boolean } | 'error' | undefined,
     tables,
     setUser(user: User | null) {
       currentUser = user
@@ -318,6 +320,12 @@ export function createFakeSupabase(options: FakeSupabaseOptions = {}) {
         else tables.profiles.push({ id: currentUser.id, nickname: '기록자', avatar_url: null, access_granted: true, created_at: now(), updated_at: now() })
       }
       return { data: ok, error: null }
+    }
+    if (name === 'my_sheet_policy') {
+      if (!currentUser) return { data: null, error: pgError('permission denied', '42501') }
+      if (control.sheetPolicy === undefined) return { data: null, error: pgError('Could not find the function public.my_sheet_policy', 'PGRST202') }
+      if (control.sheetPolicy === 'error') return { data: null, error: pgError('TypeError: Failed to fetch') }
+      return { data: control.sheetPolicy, error: null }
     }
     if (name === 'empty_my_trash' && currentUser) {
       const uid = currentUser.id

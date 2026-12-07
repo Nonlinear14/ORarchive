@@ -36,6 +36,7 @@ import {
 import '../character.css'
 import { ProfileTab } from './ProfileTab'
 import { ProfileView } from './ProfileView'
+import { useCanCreateSheet } from '../../sheet/sheetPolicy'
 import { ScenarioTab } from './ScenarioTab'
 import { SheetTab } from './SheetTab'
 import { createShareRepository } from '../../sheet/shareStore'
@@ -95,6 +96,8 @@ function CharacterEditor({ doc, draft, status, isNew, dirty, editing, edit, save
     edit({ content: characterContent(draft.content, { ...merged, sheets: next.sheets }), title: characterTitle(merged.profile) })
   }
   const growthSheets = useGrowthTargets(view.sheets)
+  // 새로 만들기 잠금 (2026-12-07, 0008): 관리자가 아니면 시트 추가 · 버전 복사 · 성장 반영(새 버전)을 숨긴다
+  const { canCreate } = useCanCreateSheet()
   // 성장 반영 (4-3): 지금 버전을 복사해 값을 더한 새 버전 + 기록에 무엇을 얼마나 반영했는지
   const applyScenarioGrowth = (record: ScenarioRecord, sheetId: string, items: GrowthItem[]) => {
     const g = growthSheets.find((x) => x.sheetId === sheetId)
@@ -231,6 +234,7 @@ function CharacterEditor({ doc, draft, status, isNew, dirty, editing, edit, save
             sheets={view.sheets}
             profile={view.profile}
             editing={editing}
+            canCreate={canCreate}
             onChange={(sheets) => update({ sheets })}
             onToast={show}
           />
@@ -242,7 +246,7 @@ function CharacterEditor({ doc, draft, status, isNew, dirty, editing, edit, save
             readOnly={!editing}
             onChange={(scenarios) => update({ scenarios })}
             sheets={growthSheets}
-            onApply={applyScenarioGrowth}
+            onApply={canCreate ? applyScenarioGrowth : undefined}
           />
         )}
       </div>
