@@ -37,8 +37,10 @@ export const setCcfMessageSpeaker =
     const i = list.findIndex((m) => isObject(m) && m.id === id)
     if (i < 0 || list[i].speaker === speaker) return stored
     const sample = list.find((m) => isObject(m) && m.speaker === speaker && m.id !== id)
-    const { color: _c, ...rest } = list[i]
+    // 표정은 그 캐릭터의 것이라 화자를 바꾸면 뺀다
+    const { color: _c, face: _f, ...rest } = list[i]
     void _c
+    void _f
     const next: JsonObject = { ...rest, speaker }
     if (sample && typeof sample.color === 'string') next.color = sample.color
     list[i] = next

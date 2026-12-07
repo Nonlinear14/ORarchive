@@ -4,7 +4,7 @@ import { Icon } from '../../../../components/Icon'
 import type { ToastTone } from '../../../../lib/useToast'
 import { removeSpeakerMessages, setCharacter, type LogEdit } from '../../roll20/edits'
 import { isUsableAvatar } from '../../roll20/model'
-import { AvatarDialog, ColorRound, Section, Toggle } from '../../roll20/editor/LogPanel'
+import { AvatarDialog, ColorRound, FaceList, FaceToggle, Section, Toggle } from '../../roll20/editor/LogPanel'
 import { classifyMessage } from '../classify'
 import { countCcfMatches, replaceAllCcf, setCcfDivider, setCcfOption, setNarrator, setTab } from '../edits'
 import { ccfSpeakersOf, dividerChoice, tabsOf, type CcfOptions, type CcfoliaLogContent, type DividerChoice } from '../model'
@@ -35,6 +35,7 @@ function CharacterRow({
   const setting = content.characters[speaker] ?? {}
   const [avatarOpen, setAvatarOpen] = useState(false)
   const [confirming, setConfirming] = useState(false)
+  const [facesOpen, setFacesOpen] = useState(false)
   const avatar = setting.avatar?.trim()
   const shown = avatar && isUsableAvatar(avatar) ? avatar : undefined
   const narrator = content.narrators.includes(speaker)
@@ -74,7 +75,9 @@ function CharacterRow({
               ))}
           </div>
         </div>
+        <FaceToggle name={speaker} open={facesOpen} count={setting.faces?.length ?? 0} onToggle={() => setFacesOpen((v) => !v)} />
       </div>
+      {facesOpen && <FaceList speaker={speaker} name={speaker} setting={setting} apply={apply} />}
       <div className="char-foot">
         <label className="mini-toggle">
           <input

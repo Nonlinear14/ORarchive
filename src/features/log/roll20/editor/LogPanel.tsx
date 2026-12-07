@@ -3,7 +3,8 @@ import { ConfirmDialog } from '../../../../components/ConfirmDialog'
 import { Icon } from '../../../../components/Icon'
 import { Modal } from '../../../../components/Modal'
 import type { ToastTone } from '../../../../lib/useToast'
-import { countMatches, removeSpeakerMessages, replaceAll, setCharacter, setOption, type LogEdit } from '../edits'
+import { addFace, countMatches, removeFace, removeSpeakerMessages, replaceAll, setCharacter, setFace, setOption, type LogEdit } from '../edits'
+import { FACE_MAX, faceLabel, type Face } from '../../faces'
 import { type ColorKey, type DetectedColors } from '../detectColors'
 import { DESC_KEY, WHISPER_KEY, isUsableAvatar, isWhisperGroup, whispersHidden, isWebUrl, speakersOf, type CharacterSetting, type LogOptions, type Roll20LogContent } from '../model'
 import { displayName, extensionSetsDescItalic } from '../render'
@@ -114,6 +115,9 @@ export function AvatarDialog({
   original,
   apply,
   onClose,
+  set,
+  title,
+  resetLabel = '원래 저널로',
 }: {
   speaker: string
   name: string
@@ -121,7 +125,13 @@ export function AvatarDialog({
   original?: string
   apply(op: LogEdit): void
   onClose(): void
+  /** 캐릭터 기본 저널이 아닌 곳(표정)에 넣을 때: 저널 값 → 편집 연산 */
+  set?(value: string | undefined): LogEdit
+  /** 창 제목 (기본 "이름 저널") */
+  title?: string
+  resetLabel?: string
 }) {
+  const setAvatar = (value: string | undefined) => (set ? set(value) : setCharacter(speaker, 'avatar', value))
   const [url, setUrl] = useState(setting.avatar && isWebUrl(setting.avatar) ? setting.avatar : '')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -132,7 +142,7 @@ export function AvatarDialog({
     setBusy(true)
     setError(null)
     try {
-      apply(setCharacter(speaker, 'avatar', await imageFileToAvatar(file)))
+      apply(setAvatar(await imageFileToAvatar(file)))
       onClose()
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
@@ -141,7 +151,7 @@ export function AvatarDialog({
   }
 
   return (
-    <Modal title={`${name} 저널`} eyebrow="LOG EDITOR / CHARACTER" onClose={onClose}>
+    <Modal title={title ?? `${name} 저널`} eyebrow="LOG EDITOR / CHARACTER" onClose={onClose}>
       <div className="avatar-current">
         {current && isUsableAvatar(current) ? (
           <span className="char-av av-fit">
@@ -180,7 +190,7 @@ export function AvatarDialog({
               setError(PRIVATE_URL_MESSAGE)
               return
             }
-            apply(setCharacter(speaker, 'avatar', url.trim()))
+            apply(setAvatar(url.trim()))
             onClose()
           }}
         >
@@ -199,17 +209,117 @@ export function AvatarDialog({
           className="btn"
           disabled={!setting.avatar}
           onClick={() => {
-            apply(setCharacter(speaker, 'avatar', undefined))
+            apply(setAvatar(undefined))
             onClose()
           }}
         >
-          원래 저널로
+          {resetLabel}
         </button>
         <button type="button" className="btn" onClick={onClose}>
           닫기
         </button>
       </div>
     </Modal>
+  )
+}
+
+/** 캐릭터 카드 오른쪽 위 ▼/▲: 표정 칸 펼치기 (2026-12-07, 펼침은 기억하지 않는다) */
+export function FaceToggle({ name, open, count, onToggle }: { name: string; open: boolean; count: number; onToggle(): void }) {
+  return (
+    <button
+      type="button"
+      className="face-toggle"
+      aria-expanded={open}
+      aria-label={`${name} 표정 ${open ? '접기' : '펼치기'}`}
+      title={open ? '표정 접기' : count ? `표정 ${count}개` : '표정 추가하기'}
+      onClick={onToggle}
+    >
+      {count > 0 && <em>{count}</em>}
+      <span aria-hidden="true">{open ? '▲' : '▼'}</span>
+    </button>
+  )
+}
+
+function FaceItem({ speaker, name, face, index, apply }: { speaker: string; name: string; face: Face; index: number; apply(op: LogEdit): void }) {
+  const [draft, setDraft] = useState(face.name)
+  const [avatarOpen, setAvatarOpen] = useState(false)
+  // 되돌리기 등으로 저장 값이 바뀌면 입력 칸도 맞춘다
+  const [shownName, setShownName] = useState(face.name)
+  if (shownName !== face.name) {
+    setShownName(face.name)
+    setDraft(face.name)
+  }
+  const commit = () => {
+    if (draft !== face.name) apply(setFace(speaker, face.id, 'name', draft))
+  }
+  const label = faceLabel(face, index)
+  const shown = face.avatar?.trim()
+  return (
+    <div className="face-item">
+      <button type="button" className="char-av-btn" aria-label={`${label} 저널 바꾸기`} title="저널 바꾸기" onClick={() => setAvatarOpen(true)}>
+        {shown && isUsableAvatar(shown) ? (
+          <span className="char-av av-fit">
+            <img src={shown} alt="" />
+          </span>
+        ) : (
+          <span className={shown ? 'char-av broken' : 'char-av face-empty'} aria-hidden="true">
+            {shown ? '?' : '+'}
+          </span>
+        )}
+      </button>
+      <input
+        className="field-input face-name"
+        value={draft}
+        placeholder={`표정 ${index + 1}`}
+        aria-label={`${name} 표정 ${index + 1} 이름`}
+        maxLength={40}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
+          else if (e.key === 'Escape') {
+            setDraft(face.name)
+            ;(e.target as HTMLInputElement).blur()
+          }
+        }}
+      />
+      <button type="button" className="face-remove" aria-label={`${label} 지우기`} title="표정 지우기" onClick={() => apply(removeFace(speaker, face.id))}>
+        ×
+      </button>
+      {avatarOpen && (
+        <AvatarDialog
+          speaker={speaker}
+          name={name}
+          setting={{ avatar: face.avatar }}
+          title={`${name} · ${label} 저널`}
+          resetLabel="저널 지우기"
+          set={(value) => setFace(speaker, face.id, 'avatar', value)}
+          apply={apply}
+          onClose={() => setAvatarOpen(false)}
+        />
+      )}
+    </div>
+  )
+}
+
+/** 표정 칸 (Roll20 · 코코포리아 캐릭터 카드 공통): 표정마다 저널 + 이름, 맨 아래 표정 추가 */
+export function FaceList({ speaker, name, setting, apply }: { speaker: string; name: string; setting: CharacterSetting; apply(op: LogEdit): void }) {
+  const faces = setting.faces ?? []
+  return (
+    <div className="face-list" role="group" aria-label={`${name} 표정`}>
+      {faces.map((face, i) => (
+        <FaceItem key={face.id} speaker={speaker} name={name} face={face} index={i} apply={apply} />
+      ))}
+      <div className="face-foot">
+        <button type="button" className="btn small" disabled={faces.length >= FACE_MAX} onClick={() => apply(addFace(speaker))}>
+          <Icon name="plus" /> 표정 추가
+        </button>
+        <small>
+          {faces.length}/{FACE_MAX}
+        </small>
+      </div>
+      <p className="field-help">메시지를 더블 클릭해 수정할 때 이름 옆에서 표정을 고르면 그 메시지의 저널이 바뀌어요.</p>
+    </div>
   )
 }
 
@@ -232,6 +342,7 @@ function CharacterRow({
   const name = displayName(content, speaker)
   const [avatarOpen, setAvatarOpen] = useState(false)
   const [confirming, setConfirming] = useState(false)
+  const [facesOpen, setFacesOpen] = useState(false)
   const shown = setting.avatar?.trim() || avatar
   const broken = !!shown && !isUsableAvatar(shown)
   return (
@@ -256,7 +367,9 @@ function CharacterRow({
             ))}
           </div>
         </div>
+        <FaceToggle name={name} open={facesOpen} count={setting.faces?.length ?? 0} onToggle={() => setFacesOpen((v) => !v)} />
       </div>
+      {facesOpen && <FaceList speaker={speaker} name={name} setting={setting} apply={apply} />}
       <div className="char-foot">
         <label className="mini-toggle">
           <input

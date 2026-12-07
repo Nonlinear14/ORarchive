@@ -3,6 +3,7 @@ import type { DocumentContent } from '../../../lib/documents'
 import type { CharacterSetting, LogMessage, LogOptions } from './model'
 import { sanitizeMessageHtml } from './parse'
 import { countInHtml, isStyledEditable, replaceInHtml } from './styledText'
+import { newFaceId } from '../faces'
 
 /**
  * 로그 편집 연산. 저장된 content(DocumentContent)에 적용해, 고친 경로만 바뀐 새 content 를 돌려준다.
@@ -130,7 +131,8 @@ export const setMessageSpeaker =
     const i = list.findIndex((m) => isObject(m) && m.id === id)
     if (i < 0) return stored
     // 화자를 바꾸면 귓속말 표시(방향 · GM 굴림)도 푼다 — 일반 대사가 된다
-    const { speaker: _s, avatar: _a, you: _y, whisper: _w, private: _p, ...rest } = list[i]
+    const { speaker: _s, avatar: _a, you: _y, whisper: _w, private: _p, face: _f, ...rest } = list[i]
+    void _f
     void _p
     void _s
     void _a
@@ -176,6 +178,67 @@ export const setCharacter =
     if (value === undefined || value === '' || (value === false && key !== 'italic')) delete next[key]
     else next[key] = value as Json
     return { ...stored, characters: { ...characters, [speaker]: next } }
+  }
+
+// ---- 표정 (2026-12-07, Roll20 · 코코포리아 로그 공통) ----
+
+function facesOf(stored: DocumentContent, speaker: string): { characters: JsonObject; current: JsonObject; faces: JsonObject[] } {
+  const characters = isObject(stored.characters) ? stored.characters : {}
+  const current = isObject(characters[speaker]) ? (characters[speaker] as JsonObject) : {}
+  const faces = Array.isArray(current.faces) ? (current.faces as Json[]).filter(isObject) : []
+  return { characters, current, faces }
+}
+
+function withFaces(stored: DocumentContent, speaker: string, faces: JsonObject[]): DocumentContent {
+  const { characters, current } = facesOf(stored, speaker)
+  const next: JsonObject = { ...current }
+  if (faces.length) next.faces = faces
+  else delete next.faces
+  return { ...stored, characters: { ...characters, [speaker]: next } }
+}
+
+/** 표정 하나를 끝에 더한다 (이름 · 저널은 비어 있음) */
+export const addFace =
+  (speaker: string, id = newFaceId()): LogEdit =>
+  (stored) =>
+    withFaces(stored, speaker, [...facesOf(stored, speaker).faces, { id, name: '' }])
+
+/** 표정의 이름 · 저널을 바꾼다 (저널은 빈 값이면 지운다) */
+export const setFace =
+  (speaker: string, id: string, key: 'name' | 'avatar', value: string | undefined): LogEdit =>
+  (stored) => {
+    const { faces } = facesOf(stored, speaker)
+    const i = faces.findIndex((f) => f.id === id)
+    if (i < 0 || faces[i][key] === value || (key === 'avatar' && !value && faces[i].avatar === undefined)) return stored
+    const next: JsonObject = { ...faces[i] }
+    if (key === 'avatar' && !value) delete next.avatar
+    else next[key] = value ?? ''
+    return withFaces(stored, speaker, faces.map((f, index) => (index === i ? next : f)))
+  }
+
+/** 표정을 지운다 (메시지에 적힌 표정 id 는 그대로 — 보일 때 기본 저널) */
+export const removeFace =
+  (speaker: string, id: string): LogEdit =>
+  (stored) => {
+    const { faces } = facesOf(stored, speaker)
+    if (!faces.some((f) => f.id === id)) return stored
+    return withFaces(stored, speaker, faces.filter((f) => f.id !== id))
+  }
+
+/** 메시지의 표정을 고른다 (null 이면 기본 저널) */
+export const setMessageFace =
+  (id: string, face: string | null): LogEdit =>
+  (stored) => {
+    const i = indexOf(stored, id)
+    if (i < 0) return stored
+    const list = [...messagesOf(stored)]
+    const current = list[i]
+    if ((current.face ?? null) === face) return stored
+    const next: JsonMessage = { ...current }
+    if (face) next.face = face
+    else delete next.face
+    list[i] = next
+    return withMessages(stored, list)
   }
 
 /** 이 캐릭터의 메시지를 모두 지운다 */

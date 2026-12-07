@@ -2,7 +2,8 @@ import { memo, useCallback, useEffect, useRef, useState, type KeyboardEvent, typ
 import { createPortal } from 'react-dom'
 import { Icon } from '../../../../components/Icon'
 import { ensureViewerFonts, VIEWER_FONT_CSS } from '../../../../lib/pretendard'
-import { NameEditor, OVERLAY_CSS, SpeakerNames, type MessageAction, type SpeakerOption } from '../../roll20/editor/LogPreview'
+import { FacePicker, NameEditor, OVERLAY_CSS, SpeakerNames, type MessageAction, type SpeakerOption } from '../../roll20/editor/LogPreview'
+import { FACE_SLOT, useFaceSlot } from '../../faceSlot'
 import { useOpenUpward } from '../../roll20/editor/useOpenUpward'
 import { revealSelected, SELECT_CSS, useClearOnOutside, useMessageDrag, type DropTarget } from '../../roll20/editor/messageSelect'
 import { isCcfEditable, plainEditableToText } from './editing'
@@ -149,6 +150,7 @@ function EditingBody({
   onSave,
   onCancel,
   onChangeSpeaker,
+  onChangeFace,
   onTabClick,
 }: {
   content: CcfoliaLogContent
@@ -160,6 +162,7 @@ function EditingBody({
   onSave(text: string): void
   onCancel(): void
   onChangeSpeaker(speaker: string): void
+  onChangeFace(face: string | null): void
 }) {
   const { message } = row
   const ref = useRef<HTMLSpanElement>(null)
@@ -220,11 +223,14 @@ function EditingBody({
   }
   const onTextBlur = (e: React.FocusEvent) => {
     const next = e.relatedTarget as Element | null
-    if (next?.closest('.name-edit, .speaker-menu')) return
+    if (next?.closest('.name-edit, .speaker-menu, .face-pick')) return
     save()
   }
+  // 표정 (2026-12-07): 그 캐릭터에게 표정이 있으면 이름 옆에 드롭다운 (서술자는 저널이 없어 빼고)
+  const faces = (!row.narrator && message.speaker && content.characters[message.speaker]?.faces) || []
   // 이름 줄은 그대로 두고 글만 고친다
-  const head = ccfBodyHtml(content, { ...row, message: { ...message, text: '' } }).replace(/<span class="ccf-text">.*<\/span>$/, '')
+  const head = ccfBodyHtml(content, { ...row, message: { ...message, text: '' } }, faces.length ? FACE_SLOT : '').replace(/<span class="ccf-text">.*<\/span>$/, '')
+  const { headRef, slot } = useFaceSlot(faces.length > 0, head)
 
   return (
     <div
@@ -250,7 +256,23 @@ function EditingBody({
         setNaming(true)
       }}
     >
-      <span dangerouslySetInnerHTML={{ __html: head }} />
+      <span ref={headRef} dangerouslySetInnerHTML={{ __html: head }} />
+      {faces.length > 0 && (
+        <FacePicker
+          faces={faces}
+          value={message.face}
+          slot={slot}
+          name={message.speaker}
+          onPick={(face) => {
+            onChangeFace(face)
+            ref.current?.focus()
+          }}
+          onLeave={(next) => {
+            if (next && (next === ref.current || next.closest('.name-edit, .speaker-menu'))) return
+            save()
+          }}
+        />
+      )}
       <span
         ref={ref}
         className="msg-inline"
@@ -314,6 +336,7 @@ interface RowProps {
   onSaveText(message: CcfMessage, text: string): void
   onCancelEdit(): void
   onChangeSpeaker(message: CcfMessage, speaker: string): void
+  onChangeFace(message: CcfMessage, face: string | null): void
   onChangeTab(message: CcfMessage, tab: string): void
 }
 
@@ -331,6 +354,7 @@ const CcfMessageRow = memo(function CcfMessageRow({
   onSaveText,
   onCancelEdit,
   onChangeSpeaker,
+  onChangeFace,
   onChangeTab,
 }: RowProps) {
   const { message } = row
@@ -391,6 +415,7 @@ const CcfMessageRow = memo(function CcfMessageRow({
             onSave={(text) => onSaveText(message, text)}
             onCancel={onCancelEdit}
             onChangeSpeaker={(speaker) => onChangeSpeaker(message, speaker)}
+            onChangeFace={(face) => onChangeFace(message, face)}
             onTabClick={toggleTabMenu}
           />
         ) : (
@@ -474,6 +499,8 @@ export interface CcfPreviewProps {
   onDragMove(id: string, drop: DropTarget): void
   revealKey: number
   onChangeSpeaker(message: CcfMessage, speaker: string): void
+  /** 수정 중 표정 드롭다운 (null = 기본) */
+  onChangeFace(message: CcfMessage, face: string | null): void
   onChangeTab(message: CcfMessage, tab: string): void
 }
 
@@ -492,6 +519,7 @@ export function CcfPreview({
   onDragMove,
   revealKey,
   onChangeSpeaker,
+  onChangeFace,
   onChangeTab,
 }: CcfPreviewProps) {
   const [shadow, setShadow] = useState<ShadowRoot | null>(null)
@@ -555,6 +583,7 @@ export function CcfPreview({
                   onSaveText={onSaveText}
                   onCancelEdit={onCancelEdit}
                   onChangeSpeaker={onChangeSpeaker}
+                  onChangeFace={onChangeFace}
                   onChangeTab={onChangeTab}
                 />
               ))}

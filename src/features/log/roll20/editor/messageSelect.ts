@@ -155,7 +155,7 @@ export function useMessageDrag({
       const row = path.find((el): el is HTMLElement => el instanceof HTMLElement && el.matches('.log-msg[data-mid]'))
       if (!row || row.dataset.mid !== selectedId || row.classList.contains('is-editing')) return
       // 버튼 · 메뉴 · 탭 이름은 끌지 않는다
-      if (path.some((el) => el instanceof HTMLElement && el.matches('button, input, .msg-actions, .speaker-menu, .ccf-tab, .tab-hover'))) return
+      if (path.some((el) => el instanceof HTMLElement && el.matches('button, input, select, .msg-actions, .speaker-menu, .ccf-tab, .tab-hover'))) return
       drag.current = { id: selectedId, startY: e.clientY, dragging: false, drop: null, y: e.clientY }
     },
     [enabled, selectedId],

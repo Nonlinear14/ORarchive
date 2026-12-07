@@ -16,7 +16,7 @@ import { useDocument } from '../../../../lib/useDocument'
 import { useToast } from '../../../../lib/useToast'
 import { NotFoundPage } from '../../../../pages/NotFoundPage'
 import '../../../handout/studio/HandoutStudio.css'
-import { duplicateMessage, moveMessageBeside, newMessageId, removeMessage, setMessageText, type LogEdit } from '../../roll20/edits'
+import { duplicateMessage, moveMessageBeside, newMessageId, removeMessage, setMessageFace, setMessageText, type LogEdit } from '../../roll20/edits'
 import type { MessageAction, SpeakerOption } from '../../roll20/editor/LogPreview'
 import { isRoll20Log } from '../../roll20/model'
 import '../../roll20/roll20Log.css'
@@ -248,6 +248,7 @@ function CcfEditor({ doc, draft, content, status, offlineCopy, edit, flush, chil
   )
   const onCancelEdit = useCallback(() => setEditingId(null), [])
   const onChangeSpeaker = useCallback((message: CcfMessage, speaker: string) => apply(setCcfMessageSpeaker(message.id, speaker)), [apply])
+  const onChangeFace = useCallback((message: CcfMessage, face: string | null) => apply(setMessageFace(message.id, face)), [apply])
   const onChangeTab = useCallback((message: CcfMessage, tab: string) => apply(setCcfMessageTab(message.id, tab)), [apply])
   const onOpenMenu = useCallback((message: CcfMessage) => setMenuId(message.id), [])
   const menuIndex = menuId ? rows.findIndex((r) => r.message.id === menuId) : -1
@@ -326,6 +327,7 @@ function CcfEditor({ doc, draft, content, status, offlineCopy, edit, flush, chil
             onDragMove={onDragMove}
             revealKey={revealKey}
             onChangeSpeaker={onChangeSpeaker}
+            onChangeFace={onChangeFace}
             onChangeTab={onChangeTab}
           />
           <div className="log-export-bar" role="group" aria-label="내보내기">

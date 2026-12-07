@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { memo, useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useOpenUpward } from './useOpenUpward'
 import { revealSelected, SELECT_CSS, useClearOnOutside, useMessageDrag, type DropTarget } from './messageSelect'
@@ -10,12 +10,56 @@ import { detectColors, type DetectedColors } from '../detectColors'
 import { lockInlineParts } from '../styledText'
 import { ensureViewerFonts, VIEWER_FONT_CSS } from '../../../../lib/pretendard'
 import { displayableImage } from '../../../../lib/publicUrl'
+import { activeFace, faceLabel, type Face } from '../../faces'
+import { FACE_SLOT, useFaceSlot } from '../../faceSlot'
 
 /**
  * 로그 미리보기. 불러온 Roll20·시트·확장 프로그램 CSS 가 앱 화면을 바꾸지 못하도록 그림자 DOM 안에 그린다.
  * (CSS 변수는 그림자 경계를 넘어 상속되므로 앱의 글꼴·색 토큰은 그대로 쓸 수 있다)
  * 메시지는 그 자리에서 바로 고친다 (contentEditable). Ctrl+B 굵게 · Ctrl+I 기울임 · Enter 적용 · Shift+Enter 줄바꿈 · Esc 취소.
  */
+
+/**
+ * 표정 드롭다운 (2026-12-07): 맨 위 "기본" + 표정 목록. 이름이 보이는 줄이면 이름 옆(slot),
+ * 이어진 메시지라 이름이 숨은 줄이면 메시지 오른쪽 위에 띄운다.
+ */
+export function FacePicker({
+  faces,
+  value,
+  slot,
+  name,
+  onPick,
+  onLeave,
+}: {
+  faces: Face[]
+  value?: string
+  slot: HTMLElement | null
+  name: string
+  onPick(face: string | null): void
+  /** 드롭다운에서 글자 칸이 아닌 곳으로 나갈 때 (수정 마치기) */
+  onLeave(next: Element | null): void
+}): ReactNode {
+  const current = activeFace({ faces }, value)?.id ?? ''
+  const select = (
+    <select
+      className="face-pick"
+      aria-label={`${name} 표정`}
+      title="이 메시지의 표정"
+      value={current}
+      onChange={(e) => onPick(e.target.value || null)}
+      onBlur={(e) => onLeave(e.relatedTarget as Element | null)}
+      onMouseDown={(e) => e.stopPropagation()}
+    >
+      <option value="">기본</option>
+      {faces.map((f, i) => (
+        <option key={f.id} value={f.id}>
+          {faceLabel(f, i)}
+        </option>
+      ))}
+    </select>
+  )
+  return slot ? createPortal(select, slot) : <span className="face-float">{select}</span>
+}
 
 export type MessageAction = 'edit' | 'duplicate' | 'up' | 'down' | 'insert' | 'remove'
 
@@ -34,6 +78,8 @@ export const OVERLAY_CSS = `
 .log-msg.is-editing>.message{box-shadow:inset 0 0 0 2px var(--point)}
 .log-msg.is-editing .avatar,.log-msg.is-editing .by{cursor:pointer}
 .log-msg.is-editing .avatar:hover img,.log-msg.is-editing .by:hover{outline:2px dashed var(--point);outline-offset:2px}
+.face-pick{display:inline-block;margin:0 0 0 6px;vertical-align:baseline;max-width:130px;padding:1px 4px;border:1px solid var(--point);border-radius:3px;background:#fff;color:#1a1a1a;font:600 11px/1.4 var(--font, sans-serif);cursor:pointer}
+.face-float{position:absolute;right:8px;top:4px;z-index:2}
 .msg-inline{outline:none;white-space:pre-wrap;min-width:2em;display:inline}
 .msg-inline:empty::before{content:'대사를 입력하세요';color:#999;font-style:italic}
 .msg-hint{display:block;margin:4px 0 0;font:500 10.5px var(--font, sans-serif);color:var(--text-muted);font-style:normal;text-align:left}
@@ -241,6 +287,7 @@ function EditingMessage({
   onSave,
   onCancel,
   onChangeSpeaker,
+  onChangeFace,
   onImage,
 }: {
   content: Roll20LogContent
@@ -252,6 +299,7 @@ function EditingMessage({
   onSave(value: MessageEdit): void
   onCancel(): void
   onChangeSpeaker(target: SpeakerTarget): void
+  onChangeFace(face: string | null): void
   onImage(index: number, src: string): void
 }) {
   const ref = useRef<HTMLSpanElement>(null)
@@ -322,7 +370,10 @@ function EditingMessage({
     }
   }
 
-  const head = messageInnerHtml(content, { ...message, text: '' }, showHeader)
+  // 표정 (2026-12-07): 그 캐릭터에게 표정이 있으면 이름 옆에 드롭다운
+  const faces = (message.speaker && message.kind !== 'desc' && message.kind !== 'emote' && content.characters[message.speaker]?.faces) || []
+  const head = messageInnerHtml(content, { ...message, text: '' }, showHeader, faces.length ? FACE_SLOT : '')
+  const { headRef, slot } = useFaceSlot(faces.length > 0, head)
   const current: SpeakerTarget = message.kind === 'desc' || message.kind === 'emote' ? null : (message.speaker ?? null)
   const pick = (target: SpeakerTarget) => {
     setMenuOpen(false)
@@ -342,7 +393,7 @@ function EditingMessage({
   /** 글자 칸에서 포커스가 이름 입력 칸으로 옮겨 갈 때는 수정을 끝내지 않는다 */
   const onTextBlur = (e: React.FocusEvent) => {
     const next = e.relatedTarget as Element | null
-    if (next?.closest('.name-edit, .speaker-menu')) return
+    if (next?.closest('.name-edit, .speaker-menu, .face-pick')) return
     save()
   }
 
@@ -368,7 +419,23 @@ function EditingMessage({
           setNaming(true)
         }}
       >
-        <span dangerouslySetInnerHTML={{ __html: head }} />
+        <span ref={headRef} dangerouslySetInnerHTML={{ __html: head }} />
+        {faces.length > 0 && (
+          <FacePicker
+            faces={faces}
+            value={message.face}
+            slot={slot}
+            name={message.speaker ? displayName(content, message.speaker) : ''}
+            onPick={(face) => {
+              onChangeFace(face)
+              ref.current?.focus()
+            }}
+            onLeave={(next) => {
+              if (next && (next === ref.current || next.closest('.name-edit, .speaker-menu'))) return
+              save()
+            }}
+          />
+        )}
         <span
           ref={ref}
           className="msg-inline"
@@ -445,6 +512,7 @@ interface RowProps {
   onSaveText(message: LogMessage, value: MessageEdit): void
   onCancelEdit(): void
   onChangeSpeaker(message: LogMessage, target: SpeakerTarget): void
+  onChangeFace(message: LogMessage, face: string | null): void
   onImage(message: LogMessage, index: number, src: string): void
 }
 
@@ -508,6 +576,7 @@ const MessageRow = memo(function MessageRow({
   onSaveText,
   onCancelEdit,
   onChangeSpeaker,
+  onChangeFace,
   onImage,
 }: RowProps) {
   const editable = isEditable(message)
@@ -542,6 +611,7 @@ const MessageRow = memo(function MessageRow({
           onImage={(index, src) => onImage(message, index, src)}
           onCancel={onCancelEdit}
           onChangeSpeaker={(target) => onChangeSpeaker(message, target)}
+          onChangeFace={(face) => onChangeFace(message, face)}
         />
       ) : (
         <ViewMessage
@@ -600,6 +670,8 @@ interface LogPreviewProps {
   /** 바뀔 때마다 선택한 메시지를 화면에 보이게 하고 포커스를 되돌린다 (옮긴 뒤) */
   revealKey: number
   onChangeSpeaker(message: LogMessage, target: SpeakerTarget): void
+  /** 수정 중 표정 드롭다운 (null = 기본) */
+  onChangeFace(message: LogMessage, face: string | null): void
   /** 로그 속 이미지를 눌렀을 때 (이미지 바꾸기) */
   onImage(message: LogMessage, index: number, src: string): void
   /** 그려진 메시지에서 읽은 원래 색 (캐릭터 색 동그라미에 보여 준다) */
@@ -620,6 +692,7 @@ export function LogPreview({
   onDragMove,
   revealKey,
   onChangeSpeaker,
+  onChangeFace,
   onImage,
   onDetectColors,
 }: LogPreviewProps) {
@@ -698,6 +771,7 @@ export function LogPreview({
                     onSaveText={onSaveText}
                     onCancelEdit={onCancelEdit}
                     onChangeSpeaker={onChangeSpeaker}
+                    onChangeFace={onChangeFace}
                     onImage={onImage}
                   />
                 ))}

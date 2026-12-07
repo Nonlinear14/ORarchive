@@ -1,5 +1,6 @@
 import { DESC_KEY, effectiveSetting, isWhisperGroup, whispersHidden, type LogMessage, type Roll20LogContent } from './model'
 import { displayableImage, stripPrivateImages } from '../../../lib/publicUrl'
+import { faceAvatar, faceKey } from '../faces'
 
 /**
  * 로그 → Roll20 채팅 모양 HTML. 미리보기(그림자 DOM)와 내보내기가 같은 결과를 쓴다.
@@ -100,8 +101,15 @@ export function visibleMessages(content: Roll20LogContent): RenderedMessage[] {
     if (options.hideRolls && isRoll(m)) continue
     if (m.speaker && characters[m.speaker]?.hidden) continue
     const named = m.kind !== 'desc' && m.kind !== 'emote' && !!m.speaker
+    // 표정이 바뀌면 이름 · 저널을 다시 보인다 (2026-12-07)
+    const setting = m.speaker ? characters[m.speaker] : undefined
     const sameAsPrev =
-      !!prev && prev.speaker === m.speaker && prev.kind !== 'desc' && prev.kind !== 'emote' && (prev.whisper ?? '') === (m.whisper ?? '')
+      !!prev &&
+      prev.speaker === m.speaker &&
+      prev.kind !== 'desc' &&
+      prev.kind !== 'emote' &&
+      (prev.whisper ?? '') === (m.whisper ?? '') &&
+      faceKey(setting, prev.face) === faceKey(setting, m.face)
     out.push({ message: m, showHeader: named && (!options.collapseNames || !sameAsPrev) })
     prev = m
   }
@@ -138,12 +146,13 @@ export function displayName(content: Roll20LogContent, speaker: string): string 
 }
 
 /** 메시지 안쪽 HTML (머리 + 본문) */
-export function messageInnerHtml(content: Roll20LogContent, m: LogMessage, showHeader: boolean): string {
+export function messageInnerHtml(content: Roll20LogContent, m: LogMessage, showHeader: boolean, nameSlot = ''): string {
   let head = ''
   if (showHeader && m.speaker) {
     const setting = content.characters[m.speaker] ?? {}
     const nameColor = effectiveSetting(content, m).color
-    const userAvatar = displayableImage(setting.avatar?.trim())
+    // 고른 표정의 저널, 없으면 캐릭터 기본 저널 (2026-12-07)
+    const userAvatar = displayableImage(faceAvatar(setting, m.face)?.trim())
     const avatar = userAvatar || displayableImage(m.avatar)
     const name = displayName(content, m.speaker)
     const label = m.whisper === 'from' ? `(From ${name})` : m.whisper === 'to' ? `(To ${name})` : name
@@ -153,7 +162,7 @@ export function messageInnerHtml(content: Roll20LogContent, m: LogMessage, showH
       // 사용자가 넣은 저널은 높이 맞춤 (2026-11-29, 넓으면 양옆이 잘림). 로그에 원래 있던 저널은 그대로
       (avatar ? `<div class="avatar${userAvatar ? ' user-avatar' : ''}"><img src="${escapeHtml(avatar)}" alt=""></div>` : '') +
       (m.ts ? `<span class="tstamp">${escapeHtml(m.ts)}</span>` : '') +
-      `<span class="by"${color}>${escapeHtml(label)}:</span> `
+      `<span class="by"${color}>${escapeHtml(label)}:</span>${nameSlot} `
   } else if (m.kind === 'desc' || m.kind === 'emote') head = '<div class="spacer"></div>'
   const body = m.text !== undefined ? textToHtml(m.text) : stripPrivateImages(m.html ?? '')
   return head + body

@@ -1,6 +1,7 @@
 import type { Json } from '../../../lib/database.types'
 import type { DocumentContent } from '../../../lib/documents'
 import { isStyledEditable } from './styledText'
+import { readFaces, type Face } from '../faces'
 
 /**
  * Roll20 채팅 로그 (documents.type = 'log' 의 content).
@@ -34,6 +35,8 @@ export interface LogMessage {
   text?: string
   /** 수정 불가 메시지의 정리된 HTML */
   html?: string
+  /** 고른 표정 id (2026-12-07, 캐릭터 설정의 faces) */
+  face?: string
 }
 
 export interface CharacterSetting {
@@ -51,6 +54,8 @@ export interface CharacterSetting {
   hidden?: boolean
   /** desc 서술 전용: false 면 기울임을 끈다 (없거나 true 면 Roll20 기본 기울임) */
   italic?: boolean
+  /** 표정 (2026-12-07): 메시지마다 골라 저널을 바꾼다 */
+  faces?: Face[]
 }
 
 export type AvatarShape = 'square' | 'circle' | 'none'
@@ -126,6 +131,8 @@ function readMessage(raw: unknown, index: number): LogMessage | null {
   if (avatar) message.avatar = avatar
   const ts = str(raw.ts)
   if (ts) message.ts = ts
+  const face = str(raw.face)
+  if (face) message.face = face
   const text = str(raw.text)
   const html = str(raw.html)
   if (text !== undefined) message.text = text
@@ -146,6 +153,8 @@ function readCharacter(raw: unknown): CharacterSetting {
   if (avatar !== undefined) setting.avatar = avatar
   if (raw.hidden === true) setting.hidden = true
   if (raw.italic === false) setting.italic = false
+  const faces = readFaces(raw.faces)
+  if (faces) setting.faces = faces
   return setting
 }
 

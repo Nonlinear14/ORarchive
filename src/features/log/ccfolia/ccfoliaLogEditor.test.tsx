@@ -239,6 +239,59 @@ describe('코코포리아 로그 편집', () => {
     await waitFor(() => expect(saved().messages[1].tab).toBe('other'), { timeout: 3000 })
   })
 
+  it('표정: 캐릭터 카드 ▼ 로 표정을 더하고, 수정 중 이름 옆 드롭다운으로 그 메시지 저널을 바꾼다', async () => {
+    const fake = createFakeSupabase()
+    const html = `<body>${p('#FFA500', 'main', '하늘', '첫 대사')}${p('#FFA500', 'main', '하늘', '이어진 대사')}${p('#d3004d', 'main', '유진', '잡담')}</body>`
+    const parsed = parseCcfoliaLog(html).content
+    parsed.characters['하늘'] = { avatar: 'https://example.com/base.png' }
+    const doc = fake.control.insertDocument({ type: 'log', title: '표정', content: serializeCcfLog(parsed) })
+    const saved = () => resolveCcfLog(fake.control.tables.documents.find((d) => d.id === doc.id)!.content as never)
+    const [first, second] = parsed.messages.map((m) => m.id)
+    renderApp(`/studio/log/ccfolia/${doc.id}`, { client: fake.client })
+    const root = await stage()
+
+    // 표정이 없으면 드롭다운이 없다
+    openEdit(row(root, second).querySelector('.ccf-msg')!)
+    expect(within(root).queryByRole('combobox', { name: '하늘 표정' })).toBeNull()
+    fireEvent.keyDown(within(root).getByRole('textbox', { name: '메시지 내용' }), { key: 'Escape' })
+
+    // ▼ → 표정 추가 → 이름 · 저널 주소
+    const toggle = screen.getByRole('button', { name: '하늘 표정 펼치기' })
+    fireEvent.click(toggle)
+    expect(screen.getByRole('button', { name: '하늘 표정 접기' })).toHaveTextContent('▲')
+    const faces = screen.getByRole('group', { name: '하늘 표정' })
+    fireEvent.click(within(faces).getByRole('button', { name: /표정 추가/ }))
+    await waitFor(() => expect(saved().characters['하늘'].faces).toHaveLength(1), { timeout: 3000 })
+    const nameInput = within(faces).getByLabelText('하늘 표정 1 이름')
+    fireEvent.change(nameInput, { target: { value: '웃음' } })
+    fireEvent.blur(nameInput)
+    await waitFor(() => expect(saved().characters['하늘'].faces?.[0].name).toBe('웃음'), { timeout: 3000 })
+    fireEvent.click(within(faces).getByRole('button', { name: '웃음 저널 바꾸기' }))
+    const dialog = await screen.findByRole('dialog', { name: '하늘 · 웃음 저널' })
+    fireEvent.change(within(dialog).getByLabelText('저널 이미지 주소'), { target: { value: 'https://example.com/smile.png' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: '적용' }))
+    await waitFor(() => expect(saved().characters['하늘'].faces?.[0].avatar).toBe('https://example.com/smile.png'), { timeout: 3000 })
+    const faceId = saved().characters['하늘'].faces![0].id
+
+    // 이어진 메시지(이름 숨김)를 고쳐 표정을 고르면 그 메시지만 저널이 바뀌고 이름이 다시 보인다
+    expect(row(root, second).querySelector('.ccf-av img')).toBeNull()
+    openEdit(row(root, second).querySelector('.ccf-msg')!)
+    const pick = within(root).getByRole('combobox', { name: '하늘 표정' })
+    expect(within(pick).getAllByRole('option').map((o) => o.textContent)).toEqual(['기본', '웃음'])
+    fireEvent.change(pick, { target: { value: faceId } })
+    await waitFor(() => expect(saved().messages[1].face).toBe(faceId), { timeout: 3000 })
+    fireEvent.keyDown(within(root).getByRole('textbox', { name: '메시지 내용' }), { key: 'Escape' })
+    await waitFor(() => expect(row(root, second).querySelector('.ccf-av img')).toHaveAttribute('src', 'https://example.com/smile.png'))
+    expect(row(root, second).querySelector('.ccf-name')).toHaveTextContent('하늘')
+    expect(row(root, first).querySelector('.ccf-av img')).toHaveAttribute('src', 'https://example.com/base.png')
+
+    // 표정을 지우면 기본 저널 (메시지의 표정 id 는 그대로)
+    fireEvent.click(within(faces).getByRole('button', { name: '웃음 지우기' }))
+    await waitFor(() => expect(saved().characters['하늘'].faces).toBeUndefined(), { timeout: 3000 })
+    expect(saved().messages[1].face).toBe(faceId)
+    await waitFor(() => expect(row(root, second).querySelector('.ccf-av img')).toBeNull())
+  })
+
   it('다른 주소로 열어도 코코포리아 로그 편집으로 간다 (/documents · Roll20 로그 주소)', async () => {
     const { client, row: doc } = seedLog()
     renderApp(`/documents/${doc.id}`, { client })

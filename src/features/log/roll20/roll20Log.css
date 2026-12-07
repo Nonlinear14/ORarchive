@@ -634,6 +634,115 @@
   cursor: pointer;
 }
 
+/* 표정 (2026-12-07): 캐릭터 카드 오른쪽 위 ▼/▲ → 메시지 숨기기 줄 위에 표정 칸.
+   색 동그라미 줄 폭은 그대로 두려고 카드 오른쪽 위에 띄우고, 이름 줄만 비켜 준다 */
+.char-row:has(> .char-main > .face-toggle) {
+  position: relative;
+}
+
+.char-row:has(> .char-main > .face-toggle) .char-body .char-name {
+  padding-right: 44px;
+}
+
+.face-toggle {
+  position: absolute;
+  top: 8px;
+  right: 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  min-width: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.face-toggle em {
+  font-style: normal;
+  font-weight: 700;
+  font-size: 11px;
+  color: var(--text);
+}
+
+.face-toggle:hover,
+.face-toggle[aria-expanded='true'] {
+  border-color: var(--text-muted);
+  color: var(--text);
+}
+
+.face-list {
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 6px;
+}
+
+.face-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.face-item .char-av-btn .char-av {
+  width: 30px;
+  height: 30px;
+}
+
+.char-av.face-empty {
+  border: 1px dashed var(--line);
+  background: none;
+  font-weight: 400;
+  font-size: 15px;
+}
+
+.face-name.field-input {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 8px;
+  font-size: 12px;
+}
+
+.face-remove {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text-muted);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.face-remove:hover {
+  color: var(--danger);
+  background: var(--danger-weak);
+}
+
+.face-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.face-foot small {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.face-list .field-help {
+  margin: 0;
+  font-size: 11px;
+}
+
 .char-foot {
   display: flex;
   align-items: center;

@@ -3,6 +3,7 @@ import { isUsableAvatar } from '../roll20/model'
 import { classifyMessage, type Classified } from './classify'
 import { SYSTEM_SPEAKER, type CcfMessage, type CcfoliaLogContent } from './model'
 import { displayableImage } from '../../../lib/publicUrl'
+import { faceAvatar, faceKey } from '../faces'
 
 /**
  * 코코포리아 로그 → HTML. 미리보기(그림자 DOM)와 내보내기가 같은 결과를 쓴다.
@@ -82,8 +83,16 @@ export function visibleCcfMessages(content: CcfoliaLogContent): CcfRow[] {
     const kind = classifyMessage(message)
     if (content.options.hideRolls && (kind.kind === 'dice' || kind.kind === 'table')) continue
     const narrator = narrators.has(message.speaker)
+    // 표정이 바뀌면 이름 · 저널을 다시 보인다 (2026-12-07)
+    const setting = message.speaker ? content.characters[message.speaker] : undefined
     const sameSpeaker =
-      !!prev && !prev.narrator && !narrator && prev.message.speaker === message.speaker && prev.message.tab === message.tab && kind.kind !== 'system'
+      !!prev &&
+      !prev.narrator &&
+      !narrator &&
+      prev.message.speaker === message.speaker &&
+      prev.message.tab === message.tab &&
+      kind.kind !== 'system' &&
+      faceKey(setting, prev.message.face) === faceKey(setting, message.face)
     const showHeader = !(content.options.collapseNames && sameSpeaker)
     const narratorRun = !!prev && prev.narrator && narrator && prev.message.speaker === message.speaker && prev.message.tab === message.tab
     const row: CcfRow = { message, kind, narrator, showHeader, showTab: showHeader && !narratorRun }
@@ -115,7 +124,7 @@ function deltaBadge(from?: string, to?: string): string {
 }
 
 /** 메시지 본문 (이름 줄 포함). 그림자 DOM 미리보기와 내보내기가 같이 쓴다 */
-export function ccfBodyHtml(content: CcfoliaLogContent, row: CcfRow): string {
+export function ccfBodyHtml(content: CcfoliaLogContent, row: CcfRow, nameSlot = ''): string {
   const { message: m, kind } = row
   const colors = ccfColors(content, m)
   const name = escapeHtml(m.speaker)
@@ -123,7 +132,7 @@ export function ccfBodyHtml(content: CcfoliaLogContent, row: CcfRow): string {
   const tag = content.options.showTabs && row.showTab && m.tab ? `<span class="ccf-tab">${escapeHtml(m.tab)}</span>` : ''
   // 이름이 없는 줄(서술 · system · 이름 없음)은 탭 이름만 한 줄로
   const tagLine = tag && !hasName ? `<span class="ccf-tab-line">${tag}</span>` : ''
-  const nameLine = hasName ? `<span class="ccf-name-line"><span class="ccf-name" style="${hexStyle('color', colors.name)}">${name}</span>${tag}</span>` : tagLine
+  const nameLine = hasName ? `<span class="ccf-name-line"><span class="ccf-name" style="${hexStyle('color', colors.name)}">${name}</span>${nameSlot}${tag}</span>` : tagLine
   if (kind.kind === 'system') {
     if (kind.who !== undefined)
       return `${tagLine}<div class="ccf-sys"><span class="ccf-sys-who"><b>${escapeHtml(kind.who)}</b> · ${escapeHtml(kind.label ?? '')}</span><span class="ccf-sys-val">${escapeHtml(kind.from ?? '')} → ${escapeHtml(kind.to ?? '')}${deltaBadge(kind.from, kind.to)}</span></div>`
@@ -159,9 +168,10 @@ export function ccfRowStyle(content: CcfoliaLogContent, row: CcfRow): string {
 /** 저널 칸 (저널 모양이 '숨김'이면 없음. 이름을 숨긴 연속 메시지 · 서술 · system 은 빈 칸으로 줄을 맞춘다) */
 export function ccfAvatarHtml(content: CcfoliaLogContent, row: CcfRow): string {
   if (content.options.avatarShape === 'none') return ''
-  const anyAvatar = Object.values(content.characters).some((c) => isUsableAvatar(c.avatar))
+  const anyAvatar = Object.values(content.characters).some((c) => isUsableAvatar(c.avatar) || !!c.faces?.some((f) => isUsableAvatar(f.avatar)))
   if (!anyAvatar) return ''
-  const avatar = displayableImage(row.message.speaker ? content.characters[row.message.speaker]?.avatar : undefined) || undefined
+  // 고른 표정의 저널, 없으면 캐릭터 기본 저널 (2026-12-07)
+  const avatar = displayableImage(row.message.speaker ? faceAvatar(content.characters[row.message.speaker], row.message.face) : undefined) || undefined
   const show = row.showHeader && !row.narrator && row.kind.kind !== 'system' && isUsableAvatar(avatar)
   return `<div class="ccf-av">${show ? `<img src="${escapeHtml(avatar!.trim())}" alt="">` : ''}</div>`
 }

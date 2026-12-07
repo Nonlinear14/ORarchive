@@ -1,6 +1,7 @@
 import type { Json } from '../../../lib/database.types'
 import type { DocumentContent } from '../../../lib/documents'
 import { HEX, type AvatarShape, type CharacterSetting } from '../roll20/model'
+import { readFaces } from '../faces'
 
 /**
  * 코코포리아 채팅 로그 (documents.type = 'log' 의 content, format 'ccfolia-log').
@@ -22,6 +23,8 @@ export interface CcfMessage {
   color?: string
   /** 글 (줄바꿈 \n) */
   text: string
+  /** 고른 표정 id (2026-12-07, 캐릭터 설정의 faces) */
+  face?: string
 }
 
 /** 탭 설정: 배경 · 글자색(캐릭터 설정보다 우선), 끄면 그 탭의 메시지를 보이지 않는다 */
@@ -95,6 +98,8 @@ function readMessage(raw: unknown, index: number): CcfMessage | null {
   }
   const color = str(raw.color)
   if (color && HEX.test(color)) message.color = color.toLowerCase()
+  const face = str(raw.face)
+  if (face) message.face = face
   return message
 }
 
@@ -108,6 +113,8 @@ function readCharacter(raw: unknown): CharacterSetting {
   const avatar = str(raw.avatar)
   if (avatar !== undefined) setting.avatar = avatar
   if (raw.hidden === true) setting.hidden = true
+  const faces = readFaces(raw.faces)
+  if (faces) setting.faces = faces
   return setting
 }
 

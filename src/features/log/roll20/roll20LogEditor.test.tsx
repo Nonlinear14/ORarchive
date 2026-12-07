@@ -584,3 +584,40 @@ describe('Roll20 로그 편집 — 이름 직접 고치기', () => {
   })
 })
 
+
+describe('Roll20 로그 편집 — 표정 (2026-12-07)', () => {
+  it('표정이 있는 캐릭터는 수정 중 드롭다운으로 그 메시지 저널을 바꾸고, 이어진 메시지도 이름 · 저널이 다시 보인다', async () => {
+    const fake = createFakeSupabase()
+    const parsed = parseRoll20Log(SAMPLE).content
+    parsed.characters['엘리너'] = { faces: [{ id: 'f1', name: '놀람', avatar: 'https://example.com/shock.png' }, { id: 'f2', name: '' }] }
+    const doc = fake.control.insertDocument({ type: 'log', title: '표정', content: serializeLog(parsed) })
+    const saved = () => resolveLog(fake.control.tables.documents.find((d) => d.id === doc.id)!.content as never)
+    const [, first, second] = parsed.messages.map((m) => m.id)
+    expect(parsed.messages[2].speaker).toBe('엘리너')
+    renderApp(`/studio/log/roll20/${doc.id}`, { client: fake.client })
+    const root = await stage()
+
+    // 패널: ▼ 에 표정 수, 펼치면 표정 칸
+    const toggle = screen.getByRole('button', { name: '엘리너 표정 펼치기' })
+    expect(toggle).toHaveTextContent('2')
+    fireEvent.click(toggle)
+    expect(within(screen.getByRole('group', { name: '엘리너 표정' })).getByLabelText('엘리너 표정 2 이름')).toHaveAttribute('placeholder', '표정 2')
+
+    // 이어진 메시지는 이름이 숨어 있다 → 수정 중 드롭다운은 오른쪽 위
+    expect(row(root, second).querySelector('.by')).toBeNull()
+    openEdit(row(root, second).querySelector('.message')!)
+    const pick = within(root).getByRole('combobox', { name: '엘리너 표정' })
+    expect(within(pick).getAllByRole('option').map((o) => o.textContent)).toEqual(['기본', '놀람', '표정 2'])
+    fireEvent.change(pick, { target: { value: 'f1' } })
+    await waitFor(() => expect(saved().messages[2].face).toBe('f1'), { timeout: 3000 })
+    fireEvent.keyDown(within(root).getByRole('textbox', { name: '메시지 내용' }), { key: 'Escape' })
+    await waitFor(() => expect(row(root, second).querySelector('.avatar img')).toHaveAttribute('src', 'https://example.com/shock.png'))
+    expect(row(root, second).querySelector('.by')).toHaveTextContent('엘리너')
+    // 첫 메시지는 원래 저널 그대로
+    expect(row(root, first).querySelector('.avatar img')).toHaveAttribute('src', 'https://files.d20.io/a.png')
+
+    // 되돌리기 → 기본
+    fireEvent.click(screen.getByRole('button', { name: '되돌리기' }))
+    await waitFor(() => expect(saved().messages[2].face).toBeUndefined(), { timeout: 3000 })
+  })
+})

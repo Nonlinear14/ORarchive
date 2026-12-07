@@ -23,6 +23,7 @@ import {
   newMessageId,
   removeMessage,
   setMessageImage,
+  setMessageFace,
   setMessageSpeaker,
   setMessageHtml,
   setMessageText,
@@ -266,6 +267,7 @@ function LogEditor({ doc, draft, content, status, offlineCopy, edit, flush, chil
     (message: LogMessage, target: SpeakerTarget) => apply(setMessageSpeaker(message.id, target)),
     [apply],
   )
+  const onChangeFace = useCallback((message: LogMessage, face: string | null) => apply(setMessageFace(message.id, face)), [apply])
   const onOpenMenu = useCallback((message: LogMessage) => setMenuId(message.id), [])
   const menuIndex = menuId ? rows.findIndex((r) => r.message.id === menuId) : -1
 
@@ -351,6 +353,7 @@ function LogEditor({ doc, draft, content, status, offlineCopy, edit, flush, chil
             revealKey={revealKey}
             speakers={speakers}
             onChangeSpeaker={onChangeSpeaker}
+            onChangeFace={onChangeFace}
             onImage={onImage}
             onDetectColors={onDetectColors}
           />
