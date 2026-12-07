@@ -621,3 +621,21 @@ describe('Roll20 로그 편집 — 표정 (2026-12-07)', () => {
     await waitFor(() => expect(saved().messages[2].face).toBeUndefined(), { timeout: 3000 })
   })
 })
+
+describe('Roll20 로그 편집 — 이미지 링크 (2026-12-07)', () => {
+  it('이미지를 감싼 링크를 눌러도 이동하지 않고 선택되며, 더블 클릭하면 이미지 바꾸기 창', async () => {
+    const fake = createFakeSupabase()
+    const parsed = parseRoll20Log(SAMPLE).content
+    parsed.messages[0] = { id: 'img1', kind: 'desc', html: '<a href="./Chat Log_files/a.png"><img src="https://imgur.com/a.png" alt="img"></a>' }
+    const doc = fake.control.insertDocument({ type: 'log', title: '이미지', content: serializeLog(parsed) })
+    renderApp(`/studio/log/roll20/${doc.id}`, { client: fake.client })
+    const root = await stage()
+    const link = row(root, 'img1').querySelector('a')!
+    expect(link).toHaveAttribute('href', 'https://imgur.com/a.png') // PC 경로는 그릴 때 이미지 주소로
+    const img = link.querySelector('img')!
+    expect(fireEvent.click(img)).toBe(false) // 기본 동작(링크 이동)을 막았다
+    expect(row(root, 'img1')).toHaveAttribute('aria-selected', 'true')
+    fireEvent.doubleClick(img)
+    expect(await screen.findByRole('dialog', { name: /이미지/ })).toBeInTheDocument()
+  })
+})

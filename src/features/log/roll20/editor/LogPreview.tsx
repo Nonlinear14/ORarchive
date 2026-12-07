@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useOpenUpward } from './useOpenUpward'
-import { revealSelected, SELECT_CSS, useClearOnOutside, useMessageDrag, type DropTarget } from './messageSelect'
+import { revealSelected, SELECT_CSS, useBlockLinks, useClearOnOutside, useMessageDrag, type DropTarget } from './messageSelect'
 import { Icon } from '../../../../components/Icon'
 import { isEditable, resolveTypedSpeaker, type LogMessage, type Roll20LogContent } from '../model'
 import { containerClass, displayName, logCss, messageClass, messageInnerHtml, messageStyle, textToHtml, visibleMessages } from '../render'
@@ -699,6 +699,7 @@ export function LogPreview({
   const [shadow, setShadow] = useState<ShadowRoot | null>(null)
   const clear = useCallback(() => onSelect(null), [onSelect])
   useClearOnOutside(shadow, selectedId, clear)
+  useBlockLinks(shadow)
   const { dropLine, onMouseDown } = useMessageDrag({ shadow, selectedId, enabled: !touchMenu && !editingId, onMove: onDragMove })
   useEffect(() => {
     if (revealKey) revealSelected(shadow, selectedId)

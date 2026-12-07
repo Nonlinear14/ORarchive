@@ -227,3 +227,22 @@ export const SELECT_CSS = `
 :host(.is-dragging) .log-msg{cursor:grabbing}
 .drop-line{position:fixed;height:2px;background:var(--point);z-index:20;pointer-events:none;border-radius:1px}
 `
+
+/**
+ * 미리보기 속 링크는 열지 않는다 (2026-12-07). Roll20 로그의 이미지는 링크로 감싸여 있어, 누르면 선택 대신
+ * 링크(PC 폴더 경로면 없는 페이지)로 넘어가 버렸다. 이동만 막고 이벤트는 그대로 흘려 선택 · 더블 클릭 이미지 바꾸기는 된다.
+ */
+export function useBlockLinks(shadow: ShadowRoot | null) {
+  useEffect(() => {
+    if (!shadow) return
+    const block = (e: Event) => {
+      if (e.composedPath().some((el) => el instanceof Element && el.matches('a[href]'))) e.preventDefault()
+    }
+    shadow.addEventListener('click', block, true)
+    shadow.addEventListener('auxclick', block, true)
+    return () => {
+      shadow.removeEventListener('click', block, true)
+      shadow.removeEventListener('auxclick', block, true)
+    }
+  }, [shadow])
+}

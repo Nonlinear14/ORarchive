@@ -254,6 +254,21 @@ describe('로그 속 이미지 · desc 서술 기울이기', () => {
     expect(setMessageImage('없음', 0, 'https://x')(stored)).toBe(stored)
   })
 
+  it('PC 폴더 경로 링크: 그릴 때만 감싼 이미지 주소로 바꾸거나 링크를 빼고, 이미지를 바꾸면 감싼 링크도 (2026-12-07)', () => {
+    const html =
+      '<a href="./Chat Log_files/a.png"><img src="https://imgur.com/a.png" alt="img"></a> <a href="./Chat Log_files/b.html">글자</a> <a href="https://roll20.net/x">웹</a> <a style="color:red">꾸밈</a>'
+    const stored = serializeLog({ ...parsed().content, messages: [{ id: 'i1', kind: 'desc', html }] })
+    const out = renderMessagesHtml(resolveLog(stored))
+    expect(out).toContain('<a href="https://imgur.com/a.png"><img src="https://imgur.com/a.png" alt="img"></a>')
+    expect(out).toContain('<a>글자</a>')
+    expect(out).toContain('<a href="https://roll20.net/x">웹</a>')
+    expect(out).not.toContain('Chat Log_files')
+    expect(resolveLog(stored).messages[0].html).toBe(html) // 저장 값은 그대로
+    expect(resolveLog(setMessageImage('i1', 0, 'https://i.imgur.com/new.png')(stored)).messages[0].html).toContain(
+      '<a href="https://i.imgur.com/new.png"><img src="https://i.imgur.com/new.png" alt="img"></a> <a href="./Chat Log_files/b.html">글자</a> <a href="https://roll20.net/x">웹</a>',
+    )
+  })
+
   it('기울이기 끄기는 확장 프로그램 꾸밈보다 앞에 둬서, 확장 프로그램 설정이 있으면 그쪽이 우선', () => {
     const base = parsed().content
     expect(logCss(base)).not.toContain('.textchatcontainer .desc,.textchatcontainer .emote{font-style:normal}')
@@ -369,9 +384,11 @@ describe("'웹페이지, 전체' 저장 파일: msgdata 로 원래 이미지 주
   it('PC 폴더 경로가 된 저널 · 메시지 속 이미지를 원래 주소로 바꾸고 개수를 알려 준다', () => {
     const { content, stats } = parseRoll20Log(
       page(`<div class="message general" data-messageid="-m1"><div class="avatar"><img src="./Chat_files/med.png"></div><span class="by">엘리너:</span>안녕</div>
-<div class="message desc" data-messageid="-m2"><img src="./Chat_files/abc.png"></div>
+<div class="message desc" data-messageid="-m2"><a href="./Chat_files/abc.png"><img src="./Chat_files/abc.png"></a></div>
 <div class="message general" data-messageid="-m3"><span class="by">엘리너:</span><img src="./Chat_files/x.png"> 그리고 <img src="./Chat_files/y.jpg"></div>`),
     )
+    // Roll20 이 이미지를 감싼 같은 파일 링크도 웹 주소로 (2026-12-07)
+    expect(content.messages[1].html).toBe('<a href="https://imgur.com/abc.png"><img src="https://imgur.com/abc.png"></a>')
     expect(content.messages[0].avatar).toBe('https://files.d20.io/images/1/a/med.png?1')
     const all = content.messages.map((m) => m.html ?? m.text ?? '').join('\n')
     expect(all).toContain('https://imgur.com/abc.png')

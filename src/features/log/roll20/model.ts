@@ -211,6 +211,12 @@ export function isWebUrl(url: string | undefined): boolean {
   return !!url && /^(https?:)?\/\//i.test(url.trim())
 }
 
+/** PC 폴더 경로 같은 링크인가 (웹 주소 · 페이지 안 # · mailto 가 아님) — 사이트에서 열면 없는 페이지 (2026-12-07) */
+export function isLocalLink(href: string): boolean {
+  const h = href.trim()
+  return !!h && !isWebUrl(h) && !/^(#|mailto:)/i.test(h)
+}
+
 /** 저널로 쓸 수 있는 주소인가: 웹 주소, 또는 불러온 이미지(data:image) */
 export function isUsableAvatar(url: string | undefined): boolean {
   return isWebUrl(url) || /^data:image\/(png|jpe?g|gif|webp);base64,/i.test(url?.trim() ?? '')

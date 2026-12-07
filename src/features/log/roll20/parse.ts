@@ -274,6 +274,9 @@ export function parseRoll20Log(input: string, fileName?: string): ParseResult {
         const url = urls.shift()
         if (!url) break
         img.setAttribute('src', url)
+        // Roll20 은 이미지를 같은 파일 링크로 감싼다 — 링크도 같은 웹 주소로 (2026-12-07)
+        const link = img.closest('a')
+        if (link && link.getAttribute('href') === src) link.setAttribute('href', url)
         restoredImages += 1
       }
     }

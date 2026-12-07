@@ -4,6 +4,7 @@ import type { CharacterSetting, LogMessage, LogOptions } from './model'
 import { sanitizeMessageHtml } from './parse'
 import { countInHtml, isStyledEditable, replaceInHtml } from './styledText'
 import { newFaceId } from '../faces'
+import { isLocalLink } from './model'
 
 /**
  * 로그 편집 연산. 저장된 content(DocumentContent)에 적용해, 고친 경로만 바뀐 새 content 를 돌려준다.
@@ -161,6 +162,10 @@ export const setMessageImage =
     const doc = new DOMParser().parseFromString(`<body>${list[i].html as string}</body>`, 'text/html')
     const img = doc.body.querySelectorAll('img')[index]
     if (!img || img.getAttribute('src') === src) return stored
+    // 감싼 링크가 예전 이미지(또는 PC 폴더 경로)를 가리키면 새 이미지로 (2026-12-07)
+    const link = img.closest('a')
+    const href = link?.getAttribute('href')
+    if (link && href !== null && href !== undefined && (href === img.getAttribute('src') || isLocalLink(href))) link.setAttribute('href', src)
     img.setAttribute('src', src)
     list[i] = { ...list[i], html: doc.body.innerHTML }
     return withMessages(stored, list)

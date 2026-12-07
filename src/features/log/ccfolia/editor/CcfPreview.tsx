@@ -5,7 +5,7 @@ import { ensureViewerFonts, VIEWER_FONT_CSS } from '../../../../lib/pretendard'
 import { FacePicker, NameEditor, OVERLAY_CSS, SpeakerNames, type MessageAction, type SpeakerOption } from '../../roll20/editor/LogPreview'
 import { FACE_SLOT, useFaceSlot } from '../../faceSlot'
 import { useOpenUpward } from '../../roll20/editor/useOpenUpward'
-import { revealSelected, SELECT_CSS, useClearOnOutside, useMessageDrag, type DropTarget } from '../../roll20/editor/messageSelect'
+import { revealSelected, SELECT_CSS, useBlockLinks, useClearOnOutside, useMessageDrag, type DropTarget } from '../../roll20/editor/messageSelect'
 import { isCcfEditable, plainEditableToText } from './editing'
 import { resolveCcfTypedSpeaker, tabsOf, type CcfMessage, type CcfoliaLogContent } from '../model'
 import {
@@ -525,6 +525,7 @@ export function CcfPreview({
   const [shadow, setShadow] = useState<ShadowRoot | null>(null)
   const clear = useCallback(() => onSelect(null), [onSelect])
   useClearOnOutside(shadow, selectedId, clear)
+  useBlockLinks(shadow)
   const { dropLine, onMouseDown } = useMessageDrag({ shadow, selectedId, enabled: !touchMenu && !editingId, onMove: onDragMove })
   useEffect(() => {
     if (revealKey) revealSelected(shadow, selectedId)

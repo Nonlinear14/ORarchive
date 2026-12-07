@@ -1,4 +1,4 @@
-import { DESC_KEY, effectiveSetting, isWhisperGroup, whispersHidden, type LogMessage, type Roll20LogContent } from './model'
+import { DESC_KEY, effectiveSetting, isLocalLink, isWebUrl, isWhisperGroup, whispersHidden, type LogMessage, type Roll20LogContent } from './model'
 import { displayableImage, stripPrivateImages } from '../../../lib/publicUrl'
 import { faceAvatar, faceKey } from '../faces'
 
@@ -164,8 +164,28 @@ export function messageInnerHtml(content: Roll20LogContent, m: LogMessage, showH
       (m.ts ? `<span class="tstamp">${escapeHtml(m.ts)}</span>` : '') +
       `<span class="by"${color}>${escapeHtml(label)}:</span>${nameSlot} `
   } else if (m.kind === 'desc' || m.kind === 'emote') head = '<div class="spacer"></div>'
-  const body = m.text !== undefined ? textToHtml(m.text) : stripPrivateImages(m.html ?? '')
+  const body = m.text !== undefined ? textToHtml(m.text) : stripPrivateImages(fixLocalLinks(m.html ?? ''))
   return head + body
+}
+
+/**
+ * PC 폴더 경로 링크 바로잡기 (그릴 때만 — 저장 값은 그대로, 2026-12-07).
+ * Roll20 "다른 이름으로 저장" 로그는 이미지를 `./…_files/x.png` 링크로 감싼다. 이미지는 불러올 때 웹 주소로 되살리지만
+ * 예전에 저장한 로그의 링크는 PC 경로 그대로라, 이미지를 감쌌으면 그 이미지 주소로, 아니면 링크만 뺀다(글자는 남김).
+ */
+export function fixLocalLinks(html: string): string {
+  if (!/href/i.test(html) || typeof document === 'undefined') return html
+  const tpl = document.createElement('template')
+  tpl.innerHTML = html
+  let changed = false
+  for (const a of tpl.content.querySelectorAll('a[href]')) {
+    if (!isLocalLink(a.getAttribute('href') ?? '')) continue
+    const src = a.querySelector('img')?.getAttribute('src') ?? ''
+    if (isWebUrl(src)) a.setAttribute('href', src)
+    else a.removeAttribute('href')
+    changed = true
+  }
+  return changed ? tpl.innerHTML : html
 }
 
 /** 캐릭터별 메시지 배경색·대사 색 (style 속성 값, 없으면 빈 글자) */
