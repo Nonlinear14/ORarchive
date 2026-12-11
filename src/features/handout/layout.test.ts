@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { DocumentContent } from '../../lib/documents'
 import { deepFreeze } from '../../test/json'
 import { blockRoll20Html, blockRoll20Text } from './blockRoll20'
-import { layoutOf, lineSegments, resolveLayout, type LayoutRow } from './layout'
+import { layoutOf, lineSegments, resolveLayout, type ImageBlock, type LayoutRow } from './layout'
 import { addBlock, moveBlock, removeBlock, setBlockImageLayout, setBlockRule, setBlockValign, setBlockStyle, setBlockText, setRowSplit, upgradeLegacy } from './layoutEdits'
 import { serializeHandout } from './model'
 import { applyToRange, normalizeRuns, rangeAllOn, rangeValue } from './richText'
@@ -183,7 +183,7 @@ describe('롤꾸 복사 (블록)', () => {
 
 describe('이미지 너비 · 가로 정렬 (2026-12-11)', () => {
   const withImage = () => addBlock({ id: 'im', type: 'image', maxWidth: 380, url: 'https://cdn.example.com/a.png' }, null)(start())
-  const img = (stored: DocumentContent) => resolveLayout(stored).rows.flatMap((r) => r.blocks).find((b) => b.id === 'im')!
+  const img = (stored: DocumentContent) => resolveLayout(stored).rows.flatMap((r) => r.blocks).find((b) => b.id === 'im') as ImageBlock
 
   it('없으면 100% · 가운데 (지금과 같은 모양), 롤꾸 복사는 width % 와 정렬', () => {
     const stored = withImage()
