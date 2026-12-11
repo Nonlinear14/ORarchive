@@ -43,7 +43,7 @@ describe('내 룰 (2026-12-11)', () => {
     expect(readOwnedRules(null)).toEqual([])
   })
 
-  it('내 룰 관리: 추가(서플리먼트 · 직접 고른 색) · 같은 이름 막기 · 색 바꾸기 · 수정 · 삭제, 계정에 저장', async () => {
+  it('내 룰 관리: 추가(서플리먼트 · 직접 고른 색) · 같은 이름 막기 · 색은 수정에서 · 수정 · 삭제, 계정에 저장', async () => {
     const fake = createFakeSupabase()
     fake.control.sheetPolicy = { locked: true, admin: false }
     renderApp('/settings/rules', { client: fake.client })
@@ -78,11 +78,16 @@ describe('내 룰 (2026-12-11)', () => {
     fireEvent.click(screen.getByRole('button', { name: '완료' }))
     await waitFor(() => expect(savedRules(fake).map((r) => r.name)).toEqual(['인세인', '더블크로스 3rd']))
 
-    // 색 바꾸기 (프리셋)
-    const insane = within(table).getByText('인세인').closest('tr')!
-    fireEvent.click(within(insane).getByRole('button', { name: '색 바꾸기' }))
-    fireEvent.click(within(insane).getByRole('radio', { name: '빨강' }))
+    // 칩 색 칸은 지금 색 동그라미만 (색 바꾸기 버튼 없음)
+    expect(within(table).queryByRole('button', { name: '색 바꾸기' })).not.toBeInTheDocument()
+    expect(within(table).getByRole('img', { name: '더블크로스 3rd 칩 색' })).toHaveStyle({ background: '#aa3366' })
+
+    // 색은 수정에서 (프리셋)
+    fireEvent.click(within(table).getByRole('button', { name: '인세인 수정' }))
+    fireEvent.click(screen.getByRole('radio', { name: '빨강' }))
+    fireEvent.click(screen.getByRole('button', { name: '완료' }))
     await waitFor(() => expect(within(table).getByText('인세인')).toHaveClass('rule-tone-1'))
+    expect(within(table).getByRole('img', { name: '인세인 칩 색' })).toHaveClass('rule-tone-1')
     expect(savedRules(fake)[0].color).toBe('r1')
 
     // 수정 (마우스를 올린 줄의 수정 아이콘)

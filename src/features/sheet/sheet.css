@@ -640,3 +640,10 @@ button.sheet-rule-pick[aria-expanded='true'] {
     flex-wrap: wrap;
   }
 }
+
+/* 내 룰 관리 칩 색 칸: 지금 색 동그라미만 (누를 수 없음, 2026-12-11) */
+.tone-swatch.is-static {
+  display: inline-block;
+  vertical-align: middle;
+  cursor: default;
+}

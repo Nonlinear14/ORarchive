@@ -4,7 +4,7 @@ import { Icon } from '../../../components/Icon'
 import { formatRelativeTime } from '../../../lib/format'
 import { RuleChip } from '../../character/CharacterCard'
 import { ruleKeyOf } from '../../character/model'
-import { MAX_OWNED_RULES, newOwnedRule, splitSupplements, useOwnedRules, type OwnedRule } from '../../character/ownedRules'
+import { isPresetColor, MAX_OWNED_RULES, newOwnedRule, splitSupplements, useOwnedRules, type OwnedRule } from '../../character/ownedRules'
 import { RuleColorPicker } from '../RuleColorPicker'
 
 function EditRow({
@@ -78,12 +78,11 @@ function EditRow({
 /**
  * 설정 > 내 룰 관리 (2026-12-11): 가지고 있는 룰을 직접 적어 둔다.
  * 표 안에서 추가 · 수정(룰 이름 · 서플리먼트 · 칩 색), 마우스를 올린 줄에만 수정 · 삭제 (시나리오 기록과 같음).
- * 칩 색은 줄의 "색 바꾸기"로 바로 바꿀 수도 있다. 저장은 계정(prefs.rules) — 고칠 때마다 곧바로.
+ * 칩 색 칸은 지금 색 동그라미만 — 색은 수정에서 바꾼다. 저장은 계정(prefs.rules) — 고칠 때마다 곧바로.
  */
 export function OwnedRulesSection({ onToast }: { onToast(message: string, tone?: 'good' | 'error'): void }) {
   const { rules, save, ready } = useOwnedRules()
   const [editing, setEditing] = useState<{ rule: OwnedRule; isNew: boolean } | null>(null)
-  const [coloring, setColoring] = useState<string | null>(null)
   const [removing, setRemoving] = useState<OwnedRule | null>(null)
 
   const commit = async (next: OwnedRule[], message?: string) => {
@@ -162,20 +161,13 @@ export function OwnedRulesSection({ onToast }: { onToast(message: string, tone?:
                     )}
                   </td>
                   <td data-label="칩 색">
-                    {coloring === r.id ? (
-                      <RuleColorPicker
-                        value={r.color}
-                        label={`${r.name} 칩 색`}
-                        onChange={(color) => {
-                          setColoring(null)
-                          if (color !== r.color) void commit(rules.map((x) => (x.id === r.id ? { ...x, color, updatedAt: new Date().toISOString() } : x)))
-                        }}
-                      />
-                    ) : (
-                      <button type="button" className="btn small" onClick={() => setColoring(r.id)}>
-                        색 바꾸기
-                      </button>
-                    )}
+                    {/* 지금 칩 색 (동그라미만) — 바꾸기는 수정에서 (2026-12-11) */}
+                    <span
+                      className={`tone-swatch is-static${isPresetColor(r.color) ? ` rule-tone-${r.color.slice(1)}` : ''}`}
+                      style={isPresetColor(r.color) ? undefined : { background: r.color }}
+                      role="img"
+                      aria-label={`${r.name} 칩 색`}
+                    />
                   </td>
                   <td data-label="마지막 수정" className="char-muted">
                     {r.updatedAt ? formatRelativeTime(r.updatedAt) : '—'}
