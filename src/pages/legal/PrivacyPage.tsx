@@ -115,7 +115,7 @@ export default function PrivacyPage() {
         <ul>
           <li>데이터베이스는 본인 계정의 자료만 읽고 쓸 수 있게 막혀 있습니다.</li>
           <li>모든 통신은 HTTPS로 암호화합니다. 비밀번호는 받지 않습니다(Google 로그인만 사용).</li>
-          <li>공유 페이지와 룰 파일은 화면에 그리기 전에 스크립트 · 외부 연결을 걸러 냅니다.</li>
+          <li>공유 페이지는 화면에 그리기 전에 스크립트 · 외부 연결을 걸러 냅니다.</li>
         </ul>
       </section>
       <section>
