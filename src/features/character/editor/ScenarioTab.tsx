@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { Icon } from '../../../components/Icon'
 import { RuleChip } from '../CharacterCard'
+import { findOwnedRule, useOwnedRules, type OwnedRule } from '../ownedRules'
 import { emptyScenario, isWebUrl, sortScenarios, type GrowthItem, type ScenarioRecord } from '../model'
 import type { SheetTargets } from './useGrowthTargets'
 
@@ -9,7 +10,7 @@ const itemsText = (items: GrowthItem[]) => items.map((i) => `${i.label} ${signed
 
 const COLUMNS = ['시나리오', '룰', '시작일', '완료일', '성장', '링크'] as const
 
-function ViewRow({ s, ruleColor, onEdit, onRemove }: { s: ScenarioRecord; ruleColor(name: string): string; onEdit?(): void; onRemove?(): void }) {
+function ViewRow({ s, owned, onEdit, onRemove }: { s: ScenarioRecord; owned: OwnedRule[]; onEdit?(): void; onRemove?(): void }) {
   const title = s.title.trim() || '이름 없는 시나리오'
   return (
     <tr>
@@ -17,7 +18,7 @@ function ViewRow({ s, ruleColor, onEdit, onRemove }: { s: ScenarioRecord; ruleCo
         {title}
       </td>
       <td data-label="룰">
-        {s.rule ? <RuleChip name={s.rule} color={ruleColor(s.rule)} /> : <span className="char-muted">—</span>}
+        {s.rule ? <RuleChip name={s.rule} owned={findOwnedRule(owned, s.rule)} /> : <span className="char-muted">—</span>}
       </td>
       <td data-label="시작일">{s.start || <span className="char-muted">—</span>}</td>
       <td data-label="완료일">{s.end || <span className="char-muted">{s.start ? '진행 중' : '—'}</span>}</td>
@@ -84,6 +85,8 @@ function EditRow({
       .map((i) => ({ key: i.key, delta: Number(i.delta), label: target?.targets?.find((t) => t.key === i.key)?.label ?? i.key }))
       .filter((i) => i.key && Number.isFinite(i.delta) && i.delta !== 0)
   const [error, setError] = useState<string | null>(null)
+  const listId = useId()
+  const { rules: owned } = useOwnedRules()
   const set = (patch: Partial<ScenarioRecord>) => setS((cur) => ({ ...cur, ...patch }))
   /** 검사 후 정리한 기록 (문제가 있으면 null) */
   function finish(): ScenarioRecord | null {
@@ -138,8 +141,13 @@ function EditRow({
           />
         </td>
         <td data-label="룰">
-          {/* 룰은 직접 입력 (2026-12-11 — 룰 파일 목록 없음) */}
-          <input className="field-input" value={s.rule} placeholder="룰" aria-label="룰" onChange={(e) => set({ rule: e.target.value })} />
+          {/* 룰: 내 룰 관리의 목록에서 고르거나 직접 입력 (2026-12-11) */}
+          <input className="field-input" list={listId} value={s.rule} placeholder="룰" aria-label="룰" onChange={(e) => set({ rule: e.target.value })} />
+          <datalist id={listId}>
+            {owned.map((r) => (
+              <option key={r.id} value={r.name} />
+            ))}
+          </datalist>
         </td>
         <td data-label="시작일">
           <input className="field-input" type="date" value={s.start} aria-label="시작일" onChange={(e) => set({ start: e.target.value })} />
@@ -261,15 +269,12 @@ function EditRow({
 /** 시나리오 기록 탭: 표 안에서 바로 추가 · 수정 (2026-11-29), 마우스를 올리면 수정 · 삭제 */
 export function ScenarioTab({
   scenarios,
-  ruleColor,
   onChange,
   readOnly = false,
   sheets = [],
   onApply,
 }: {
   scenarios: ScenarioRecord[]
-  /** 룰 칩 색 (그 캐릭터 팔레트, 2026-12-11) */
-  ruleColor(name: string): string
   onChange(next: ScenarioRecord[]): void
   /** 보기 화면: 추가 · 수정 · 삭제 없음 (2026-11-29) */
   readOnly?: boolean
@@ -278,6 +283,7 @@ export function ScenarioTab({
   /** 성장 반영: 기록(반영 정보 포함)과 시트를 함께 바꾼다 */
   onApply?(record: ScenarioRecord, sheetId: string, items: GrowthItem[]): void
 }) {
+  const { rules: owned } = useOwnedRules()
   // 수정 중인 기록 (새로 추가한 기록은 아직 목록에 없다)
   const [editing, setEditing] = useState<{ record: ScenarioRecord; isNew: boolean } | null>(null)
   const rows = sortScenarios(scenarios)
@@ -357,7 +363,7 @@ export function ScenarioTab({
                 />
               ) : (
                 <ViewRow
-                  ruleColor={ruleColor}
+                  owned={owned}
                   key={s.id}
                   s={s}
                   onEdit={readOnly ? undefined : () => setEditing({ record: s, isNew: false })}

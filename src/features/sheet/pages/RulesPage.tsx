@@ -7,19 +7,37 @@ import { Toast } from '../../../components/Toast'
 import { formatRelativeTime } from '../../../lib/format'
 import { useToast } from '../../../lib/useToast'
 import { RuleRegisterDialog } from '../RuleRegisterDialog'
+import { useCanCreateSheet } from '../sheetPolicy'
+import { OwnedRulesSection } from './OwnedRulesSection'
 import { useRuleFiles, type RuleFileMeta } from '../ruleStore'
 import { ToneSwatches } from '../ToneSwatches'
 import '../../../components/DocumentList.css'
 import '../../character/character.css'
 import '../sheet.css'
 
-/** 설정 > 내 룰 (4-2, 2026-11-29): 등록한 룰 파일 목록 · 칩 색 바꾸기 · 지우기 · 등록 */
+/**
+ * 설정 > 내 룰 관리 (2026-12-11 개편): 위는 가지고 있는 룰 목록(직접 입력, 모든 계정 — OwnedRulesSection),
+ * 아래는 시트가 열려 있을 때(관리자)만 룰 파일(4-2: 등록한 룰 파일 목록 · 칩 색 바꾸기 · 지우기 · 등록).
+ */
 export default function RulesPage() {
+  const { toast, show } = useToast()
+  const { canCreate } = useCanCreateSheet()
+  return (
+    <>
+      <PageHeading eyebrow="SETTING / RULES" title="내 룰 관리" description="가지고 있는 룰과 서플리먼트를 적어 두고, 칩 색을 정하세요." />
+      <OwnedRulesSection onToast={show} />
+      {canCreate && <RuleFilesSection onToast={show} />}
+      <Toast toast={toast} />
+    </>
+  )
+}
+
+/** 룰 파일 (관리자, 4-2): 캐릭터 시트용 암호 ZIP */
+function RuleFilesSection({ onToast: show }: { onToast(message: string, tone?: 'good' | 'error'): void }) {
   const ruleFiles = useRuleFiles()
   const [registering, setRegistering] = useState(false)
   const [removing, setRemoving] = useState<RuleFileMeta | null>(null)
   const [coloring, setColoring] = useState<string | null>(null)
-  const { toast, show } = useToast()
 
   const changeColor = async (rule: RuleFileMeta, tone: number) => {
     setColoring(null)
@@ -32,17 +50,14 @@ export default function RulesPage() {
   }
 
   return (
-    <>
-      <PageHeading
-        eyebrow="SETTING / RULES"
-        title="내 룰 관리"
-        description="관리자에게 받은 룰 파일을 등록하면 캐릭터마다 그 룰의 시트를 만들 수 있어요."
-        action={
-          <button type="button" className="btn primary" onClick={() => setRegistering(true)}>
-            <Icon name="plus" /> 룰 등록
-          </button>
-        }
-      />
+    <section className="owned-rules rule-files-admin" aria-labelledby="rule-files-title">
+      <div className="owned-rules-head">
+        <h2 id="rule-files-title">룰 파일 (관리자)</h2>
+        <button type="button" className="btn" onClick={() => setRegistering(true)}>
+          <Icon name="plus" /> 룰 파일 등록
+        </button>
+      </div>
+      <p className="rules-foot">캐릭터 시트용 룰 파일(.zip)이에요. 시트가 열려 있을 때(관리자)만 보여요.</p>
       {ruleFiles.status === 'loading' ? (
         <LoadingState label="룰 목록을 불러오는 중…" />
       ) : ruleFiles.status === 'error' && ruleFiles.rules.length === 0 ? (
@@ -127,7 +142,6 @@ export default function RulesPage() {
           }}
         />
       )}
-      <Toast toast={toast} />
-    </>
+    </section>
   )
 }

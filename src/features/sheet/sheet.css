@@ -531,3 +531,112 @@ button.sheet-rule-pick[aria-expanded='true'] {
 .shared-report {
   margin-left: auto;
 }
+
+/* 내 룰 관리 (2026-12-11): 가지고 있는 룰 목록 + (관리자) 룰 파일 */
+.owned-rules {
+  margin-bottom: 28px;
+}
+
+.owned-rules-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.owned-rules-head h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.owned-rules-head h2 .char-muted {
+  font-weight: 500;
+  margin-left: 4px;
+}
+
+.owned-rules-table td {
+  vertical-align: middle;
+}
+
+.owned-supps {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+}
+
+.rule-color-picker {
+  position: relative;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.tone-swatch.is-custom {
+  cursor: default;
+}
+
+.rule-color-add {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px dashed var(--line-strong);
+  background: var(--surface);
+  color: var(--text-muted);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  cursor: pointer;
+}
+
+.rule-color-add:hover,
+.rule-color-add:focus-visible {
+  border-color: var(--point);
+  color: var(--point);
+  outline: none;
+}
+
+.row-edit-actions {
+  display: flex;
+  gap: 6px;
+}
+
+/* 칸 폭: 칩 색 칸은 프리셋 8 + 직접 고른 색 + "+" 가 한 줄에 들어가게 */
+.owned-rules-table th:nth-child(1) {
+  width: 22%;
+}
+
+.owned-rules-table th:nth-child(2) {
+  width: 26%;
+}
+
+.owned-rules-table th:nth-child(3) {
+  width: 34%;
+}
+
+.owned-rules-table .rule-color-picker,
+.owned-rules-table .rule-color-picker .tone-swatches {
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+
+.owned-rules-table .tone-swatch,
+.owned-rules-table .rule-color-add {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+
+@media (max-width: 750px) {
+  .owned-rules-table th {
+    width: auto;
+  }
+
+  .owned-rules-table .rule-color-picker,
+  .owned-rules-table .rule-color-picker .tone-swatches {
+    flex-wrap: wrap;
+  }
+}

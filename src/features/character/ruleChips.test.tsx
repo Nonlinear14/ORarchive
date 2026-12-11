@@ -2,107 +2,140 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { afterEach, describe, expect, it } from 'vitest'
 import { createFakeSupabase } from '../../test/fakeSupabase'
 import { renderApp } from '../../test/renderApp'
-import {
-  characterContent,
-  newCharacterContent,
-  readSummary,
-  resolveCharacter,
-  ruleChipColors,
-  ruleChipVars,
-  setFieldValue,
-  summarize,
-  type CharacterProfile,
-  type ScenarioRecord,
-} from './model'
+import { characterContent, newCharacterContent, resolveCharacter, ruleChipVars, setFieldValue, type ScenarioRecord } from './model'
+import { findOwnedRule, readOwnedRules, splitSupplements, supplementsText, type OwnedRule } from './ownedRules'
 
 afterEach(() => {
   cleanup()
   localStorage.clear()
 })
 
-const PALETTE = ['#336699', '#aa2244', '#00aa00']
+type Fake = ReturnType<typeof createFakeSupabase>
+const owned = (name: string, color: string, supplements: string[] = []): OwnedRule => ({ id: `rule-${name}`, name, supplements, color, updatedAt: '2026-12-10T00:00:00Z' })
 
-function profileOf(palette: string[] = PALETTE): CharacterProfile {
-  const v = resolveCharacter(newCharacterContent(), '')
-  return { ...setFieldValue(setFieldValue(v.profile, 'name', '한서윤'), 'color', '#4a5a8c'), palette }
+/** 내 룰이 저장된 계정 */
+function withOwned(fake: Fake, rules: OwnedRule[]) {
+  fake.control.tables.profiles.push({ id: 'user-1', nickname: '기록자', avatar_url: null, access_granted: true, prefs: { rules }, created_at: '', updated_at: '' })
 }
+const savedRules = (fake: Fake) => readOwnedRules((fake.control.tables.profiles[0] as { prefs?: unknown }).prefs)
+
 const rec = (id: string, rule: string): ScenarioRecord => ({ id, title: `시나리오 ${id}`, rule, start: '', end: '', growth: '', link: '' })
+function character(rules: string[], extra: Record<string, unknown> = {}) {
+  const v = resolveCharacter(newCharacterContent(), '')
+  return characterContent(extra, {
+    profile: setFieldValue(v.profile, 'name', '한서윤'),
+    scenarios: rules.map((r, i) => rec(`s${i}`, r)),
+    rules: Array.isArray(extra.sheets) ? (extra.sheets as { rule: string }[]).map((s) => s.rule) : [],
+  })
+}
 
-describe('룰 칩 색 (2026-12-11)', () => {
-  it('팔레트를 룰마다 돌아가며, 같은 룰(띄어쓰기 · 대소문자 무시)은 같은 색, 시트 룰이 먼저', () => {
-    // 기록은 새것이 앞 (먼저 적은 a 가 맨 뒤)
-    const scenarios = [rec('f', ''), rec('e', '마기카로기아'), rec('d', '시노비가미'), rec('c', 'doublecross'), rec('b', 'Double Cross'), rec('a', '인세인')]
-    const colors = ruleChipColors({ profile: profileOf(), scenarios, rules: ['크툴루의 부름'] })
-    expect(colors).toEqual({
-      크툴루의부름: '#336699',
-      인세인: '#aa2244',
-      doublecross: '#00aa00',
-      시노비가미: '#336699',
-      마기카로기아: '#aa2244',
+describe('내 룰 (2026-12-11)', () => {
+  it('저장 값 읽기 · 서플리먼트 나누기 · 2개 넘으면 +n · 이름으로 찾기', () => {
+    const rules = readOwnedRules({
+      rules: [owned('인세인', 'r1'), owned('인 세 인', 'r2'), { id: 'x', name: '', color: 'r1' }, { id: 'y', name: 'DX', color: 'red', supplements: ['IC', 3, ' '] }],
     })
-    // 고른 색이 없으면 테마색 하나로
-    expect(Object.values(ruleChipColors({ profile: profileOf([]), scenarios, rules: [] }))).toEqual(['#4a5a8c', '#4a5a8c', '#4a5a8c', '#4a5a8c'])
+    expect(rules.map((r) => [r.name, r.color, r.supplements])).toEqual([
+      ['인세인', 'r1', []],
+      ['DX', 'r6', ['IC']],
+    ])
+    expect(splitSupplements(' IC, EA ,, IC,LM ')).toEqual(['IC', 'EA', 'LM'])
+    expect(supplementsText(['IC', 'EA', 'LM', 'IA'])).toEqual({ shown: 'IC, EA', more: 2 })
+    expect(supplementsText(['IC'])).toEqual({ shown: 'IC', more: 0 })
+    expect(findOwnedRule(rules, 'dx')?.name).toBe('DX')
+    expect(readOwnedRules(null)).toEqual([])
   })
 
-  it('요약에 저장하고, 읽을 때 색이 아닌 값은 뺀다 · 예전 요약은 빈 값', () => {
-    const s = summarize({ profile: profileOf(), scenarios: [rec('a', '인세인')], rules: [] })
-    expect(s.ruleColors).toEqual({ 인세인: '#336699' })
-    expect(readSummary({ ...s, ruleColors: { 인세인: '#336699', x: 'red', y: 3 } }, '한서윤').ruleColors).toEqual({ 인세인: '#336699' })
-    expect(readSummary({ name: '예전' }, '예전').ruleColors).toEqual({})
-  })
-
-  it('칩 글자는 바탕에 맞춰 잘 보이게 (라이트 · 다크)', () => {
-    const v = ruleChipVars('#ffee00')
-    expect(v['--rc-text-l']).not.toBe('#ffee00')
-    expect(v['--rc-bg-l']).toMatch(/^#[0-9a-f]{6}$/)
-    expect(v['--rc-text-d']).toMatch(/^#[0-9a-f]{6}$/)
-  })
-
-  it('시나리오 기록: 룰은 직접 입력(목록 없음), 칩은 그 캐릭터 팔레트 색', async () => {
+  it('내 룰 관리: 추가(서플리먼트 · 직접 고른 색) · 같은 이름 막기 · 색 바꾸기 · 수정 · 삭제, 계정에 저장', async () => {
     const fake = createFakeSupabase()
-    const content = characterContent({}, { profile: profileOf(), scenarios: [rec('a', '인세인')], rules: [] })
-    const row = fake.control.insertDocument({ type: 'character', title: '한서윤', content })
+    fake.control.sheetPolicy = { locked: true, admin: false }
+    renderApp('/settings/rules', { client: fake.client })
+    expect(await screen.findByText('아직 적어 둔 룰이 없어요. 가지고 있는 룰을 추가해 보세요.')).toBeInTheDocument()
+    // 사이드바에 다시 보이고, 관리자가 아니면 룰 파일 칸은 없다
+    expect(screen.getByRole('link', { name: '내 룰 관리' })).toBeInTheDocument()
+    await waitFor(() => expect(fake.control.rpcCalls).toContain('my_sheet_policy'))
+    expect(screen.queryByText('룰 파일 (관리자)')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: /룰 추가/ }))
+    fireEvent.change(screen.getByLabelText('룰 이름'), { target: { value: '더블크로스 3rd' } })
+    fireEvent.change(screen.getByLabelText('서플리먼트'), { target: { value: 'IC, EA, LM, IA' } })
+    const picker = document.querySelector<HTMLInputElement>('.rule-color-picker input[type=color]')!
+    fireEvent.click(screen.getByRole('button', { name: '색 직접 고르기' }))
+    fireEvent.change(picker, { target: { value: '#aa3366' } })
+    expect(screen.getByRole('img', { name: '직접 고른 색 #aa3366' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '완료' }))
+    expect(await screen.findByText('더블크로스 3rd 룰을 추가했어요.')).toBeInTheDocument()
+    const table = screen.getByRole('table')
+    expect(within(table).getByText('더블크로스 3rd')).toHaveClass('rule-chip-color')
+    expect(within(table).getByText('IC, EA')).toBeInTheDocument()
+    expect(within(table).getByText('+2')).toBeInTheDocument()
+    expect(savedRules(fake)).toEqual([expect.objectContaining({ name: '더블크로스 3rd', supplements: ['IC', 'EA', 'LM', 'IA'], color: '#aa3366' })])
+
+    // 같은 이름(띄어쓰기 · 대소문자 무시)은 막는다
+    fireEvent.click(screen.getByRole('button', { name: /룰 추가/ }))
+    fireEvent.change(screen.getByLabelText('룰 이름'), { target: { value: '더블크로스3RD' } })
+    fireEvent.click(screen.getByRole('button', { name: '완료' }))
+    expect(screen.getByText('이미 있는 룰이에요.')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('룰 이름'), { target: { value: '인세인' } })
+    fireEvent.click(screen.getByRole('button', { name: '완료' }))
+    await waitFor(() => expect(savedRules(fake).map((r) => r.name)).toEqual(['인세인', '더블크로스 3rd']))
+
+    // 색 바꾸기 (프리셋)
+    const insane = within(table).getByText('인세인').closest('tr')!
+    fireEvent.click(within(insane).getByRole('button', { name: '색 바꾸기' }))
+    fireEvent.click(within(insane).getByRole('radio', { name: '빨강' }))
+    await waitFor(() => expect(within(table).getByText('인세인')).toHaveClass('rule-tone-1'))
+    expect(savedRules(fake)[0].color).toBe('r1')
+
+    // 수정 (마우스를 올린 줄의 수정 아이콘)
+    fireEvent.click(within(table).getByRole('button', { name: '인세인 수정' }))
+    fireEvent.change(screen.getByLabelText('룰 이름'), { target: { value: '인세인 대형판' } })
+    fireEvent.click(screen.getByRole('button', { name: '완료' }))
+    await waitFor(() => expect(savedRules(fake)[0].name).toBe('인세인 대형판'))
+
+    // 삭제 (확인 창)
+    fireEvent.click(within(table).getByRole('button', { name: '인세인 대형판 삭제' }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: '룰을 지울까요?' })).getByRole('button', { name: '지우기' }))
+    await waitFor(() => expect(savedRules(fake).map((r) => r.name)).toEqual(['더블크로스 3rd']))
+  })
+
+  it('시트가 열려 있으면(관리자) 아래에 룰 파일 칸', async () => {
+    const fake = createFakeSupabase()
+    fake.control.sheetPolicy = { locked: true, admin: true }
+    renderApp('/settings/rules', { client: fake.client })
+    expect(await screen.findByText('룰 파일 (관리자)')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /룰 파일 등록/ })).toBeInTheDocument()
+  })
+
+  it('시나리오 기록: 내 룰 목록 + 직접 입력, 칩은 내 룰의 색(프리셋 · 직접 고른 색), 없는 룰은 회색', async () => {
+    const fake = createFakeSupabase()
+    withOwned(fake, [owned('인세인', 'r1'), owned('시노비가미', '#336699')])
+    const row = fake.control.insertDocument({ type: 'character', title: '한서윤', content: character(['인세인', '시노비가미', '마기카로기아']) })
     renderApp(`/characters/${row.id}`, { client: fake.client })
     fireEvent.click(await screen.findByRole('tab', { name: '시나리오 기록' }))
-    const chip = screen.getByText('인세인')
-    expect(chip).toHaveClass('rule-chip-color')
-    expect(chip.style.getPropertyValue('--rc-bg-l')).toBe(ruleChipVars('#336699')['--rc-bg-l'])
+    await waitFor(() => expect(screen.getByText('인세인')).toHaveClass('rule-tone-1'))
+    expect(screen.getByText('시노비가미')).toHaveClass('rule-chip-color')
+    expect(screen.getByText('시노비가미').style.getPropertyValue('--rc-bg-l')).toBe(ruleChipVars('#336699')['--rc-bg-l'])
+    expect(screen.getByText('마기카로기아')).toHaveClass('tone-neutral')
 
     fireEvent.click(screen.getByRole('button', { name: /편집/ }))
     fireEvent.click(screen.getByRole('button', { name: /기록 추가/ }))
     const input = screen.getByLabelText('룰')
-    expect(input).not.toHaveAttribute('list')
-    expect(document.querySelector('datalist')).toBeNull()
-    fireEvent.change(screen.getByLabelText('시나리오 이름'), { target: { value: '안개 낀 도서관' } })
-    fireEvent.change(input, { target: { value: '시노비가미' } })
-    fireEvent.click(screen.getByRole('button', { name: '완료' }))
-    // 두 번째 룰은 두 번째 색
-    const second = screen.getByText('시노비가미')
-    expect(second.style.getPropertyValue('--rc-bg-l')).toBe(ruleChipVars('#aa2244')['--rc-bg-l'])
-    fireEvent.click(screen.getByRole('button', { name: /^저장$/ }))
-    await waitFor(() =>
-      expect((fake.control.tables.documents as { content: { summary: { ruleColors: object } } }[])[0].content.summary.ruleColors).toEqual({
-        인세인: '#336699',
-        시노비가미: '#aa2244',
-      }),
-    )
+    const list = document.getElementById(input.getAttribute('list')!)!
+    expect([...list.querySelectorAll('option')].map((o) => o.value)).toEqual(['인세인', '시노비가미'])
   })
 
-  it('캐릭터 목록의 룰 칩도 요약의 색, 예전 요약이면 테마색', async () => {
+  it('캐릭터 목록의 룰 칩도 내 룰의 색', async () => {
     const fake = createFakeSupabase()
-    const content = characterContent({ sheets: [{ id: 's', ruleKey: 'r', rule: '인세인 구판', versions: [{ id: 'v', name: '기본', values: {} }], current: 'v' }] }, {
-      profile: profileOf(),
-      scenarios: [],
-      rules: ['인세인 구판'],
-    })
-    fake.control.insertDocument({ type: 'character', title: '한서윤', content })
-    const old = characterContent({}, { profile: { ...profileOf(), fields: profileOf().fields.map((f) => (f.builtin === 'name' ? { ...f, value: '예전' } : f)) }, scenarios: [], rules: ['마기카로기아'] })
-    delete (old as { summary: { ruleColors?: unknown } }).summary.ruleColors
-    fake.control.insertDocument({ type: 'character', title: '예전', content: old })
+    withOwned(fake, [owned('인세인 구판', 'r3')])
+    const sheets = [
+      { id: 'a', ruleKey: 'a', rule: '인세인 구판', versions: [{ id: 'v', name: '기본', values: {} }], current: 'v' },
+      { id: 'b', ruleKey: 'b', rule: '모르는 룰', versions: [{ id: 'v', name: '기본', values: {} }], current: 'v' },
+    ]
+    fake.control.insertDocument({ type: 'character', title: '한서윤', content: character([], { sheets }) })
     renderApp('/characters', { client: fake.client })
     fireEvent.click(await screen.findByRole('radio', { name: /목록/ }))
     const table = screen.getByRole('table', { name: '캐릭터 목록' })
-    expect(within(table).getByText('인세인 구판').style.getPropertyValue('--rc-bg-l')).toBe(ruleChipVars('#336699')['--rc-bg-l'])
-    expect(within(table).getByText('마기카로기아').style.getPropertyValue('--rc-bg-l')).toBe(ruleChipVars('#4a5a8c')['--rc-bg-l'])
+    await waitFor(() => expect(within(table).getByText('인세인 구판')).toHaveClass('rule-tone-3'))
+    expect(within(table).getByText('모르는 룰')).toHaveClass('tone-neutral')
   })
 })

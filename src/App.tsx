@@ -12,7 +12,6 @@ import { NotFoundPage } from './pages/NotFoundPage'
 import { PlaceholderPage } from './pages/PlaceholderPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { navRoutes } from './routes'
-import { useCanCreateSheet } from './features/sheet/sheetPolicy'
 
 // 스튜디오 화면은 처음 열 때 불러온다 (첫 화면 번들을 가볍게)
 const HandoutArchivePage = lazy(() => import('./features/handout/pages/HandoutArchivePage'))
@@ -33,14 +32,6 @@ const SharedSheetPage = lazy(() => import('./features/sheet/pages/SharedSheetPag
 const SharedProfilePage = lazy(() => import('./features/character/pages/SharedProfilePage'))
 const TermsPage = lazy(() => import('./pages/legal/TermsPage'))
 const PrivacyPage = lazy(() => import('./pages/legal/PrivacyPage'))
-
-/** 캐릭터 시트가 닫혀 있으면(관리자가 아니면, 0009) 내 룰 관리 대신 계정 설정으로 */
-function SheetsOpenOnly({ children }: { children: ReactNode }) {
-  const { canCreate, status } = useCanCreateSheet()
-  if (canCreate) return <>{children}</>
-  if (status === 'loading') return <LoadingState label="불러오는 중…" />
-  return <Navigate to="/settings" replace />
-}
 
 function Lazy({ children }: { children: ReactNode }) {
   return <Suspense fallback={<LoadingState label="화면을 불러오는 중…" />}>{children}</Suspense>
@@ -109,11 +100,9 @@ export function App() {
             <Route
               path="/settings/rules"
               element={
-                <SheetsOpenOnly>
-                  <Lazy>
-                    <RulesPage />
-                  </Lazy>
-                </SheetsOpenOnly>
+                <Lazy>
+                  <RulesPage />
+                </Lazy>
               }
             />
             <Route path="/documents/:id" element={<DocumentPage />} />

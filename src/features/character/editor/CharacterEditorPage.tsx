@@ -24,8 +24,6 @@ import {
   fieldValue,
   newCharacterContent,
   resolveCharacter,
-  ruleChipColors,
-  ruleKeyOf,
   setFieldValue,
   themeColor,
   applyGrowth,
@@ -112,9 +110,6 @@ function CharacterEditor({ doc, draft, status, isNew, dirty, editing, edit, save
     update({ sheets: res.sheets, scenarios: exists ? view.scenarios.map((x) => (x.id === record.id ? next : x)) : [next, ...view.scenarios] })
     show(`‘${name}’ 버전을 만들었어요. 저장하면 남아요.`)
   }
-  // 시나리오 기록의 룰 칩 색: 이 캐릭터 팔레트를 룰마다 돌아가며 (2026-12-11 — 목록과 같은 규칙)
-  const chipColors = useMemo(() => ruleChipColors(view), [view])
-  const ruleColor = (name: string) => chipColors[ruleKeyOf(name)] ?? view.profile.palette[0] ?? themeColor(view.profile)
   const runSave = async () => {
     if (busy) return
     setBusy(true)
@@ -242,7 +237,6 @@ function CharacterEditor({ doc, draft, status, isNew, dirty, editing, edit, save
         {shownTab === 'scenario' && (
           <ScenarioTab
             scenarios={view.scenarios}
-            ruleColor={ruleColor}
             readOnly={!editing}
             onChange={(scenarios) => update({ scenarios })}
             sheets={growthSheets}

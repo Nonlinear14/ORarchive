@@ -233,7 +233,7 @@ describe('내 룰 (설정)', () => {
     const zip = new File([await writer.close()], 'test-rule.zip', { type: 'application/zip' })
 
     const register = async (password: string) => {
-      fireEvent.click(screen.getAllByRole('button', { name: /룰 등록/ })[0])
+      fireEvent.click(screen.getAllByRole('button', { name: /룰 (파일 )?등록/ })[0])
       const dialog = screen.getByRole('dialog', { name: '룰 등록' })
       fireEvent.change(within(dialog).getByLabelText('룰 파일'), { target: { files: [zip] } })
       fireEvent.change(within(dialog).getByLabelText('암호'), { target: { value: password } })
@@ -537,13 +537,16 @@ describe('시트 닫기 (2026-12-07 0008 · 2026-12-11 0009)', () => {
     expect(screen.queryByRole('button', { name: /룰 등록/ })).toBeNull()
   })
 
-  it('닫혀 있으면 사이드바에 내 룰 관리가 없고 주소로 열면 계정 설정으로, 계정 설정에서 룰 파일을 지울 수 있다', async () => {
+  it('닫혀 있으면 내 룰 관리에 룰 파일 칸이 없고(내 룰 목록만, 2026-12-11), 계정 설정에서 룰 파일을 지울 수 있다', async () => {
     const fake = createFakeSupabase()
     fake.control.sheetPolicy = { locked: true, admin: false }
     withRule(fake)
     renderApp('/settings/rules', { client: fake.client })
-    expect(await screen.findByRole('heading', { name: '계정 설정' })).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: '내 룰 관리' })).toBeNull()
+    expect(await screen.findByRole('heading', { name: '내 룰 관리' })).toBeInTheDocument()
+    await waitFor(() => expect(fake.control.rpcCalls).toContain('my_sheet_policy'))
+    expect(screen.queryByText('룰 파일 (관리자)')).toBeNull()
+    cleanup()
+    renderApp('/settings', { client: fake.client })
     const card = await screen.findByRole('region', { name: '내 룰 파일' })
     expect(within(card).getByText('테스트 룰')).toBeInTheDocument()
     fireEvent.click(within(card).getByRole('button', { name: '테스트 룰 룰 파일 지우기' }))

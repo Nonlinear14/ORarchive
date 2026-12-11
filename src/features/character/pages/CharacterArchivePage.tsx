@@ -57,7 +57,7 @@ function CharacterTable({ docs, onDelete }: { docs: DocumentSummary[]; onDelete(
               시나리오 {s.scenarios}
             </div>
             <div role="cell" className="cell-rules">
-              <RuleChips summary={s} />
+              <RuleChips rules={s.rules} />
             </div>
             <div role="cell" className="cell-date">
               <time dateTime={doc.updated_at} title={new Date(doc.updated_at).toLocaleString('ko-KR')}>
