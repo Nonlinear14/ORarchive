@@ -154,6 +154,8 @@ export interface CharacterSummary {
   scenarios: number
   /** 룰 이름 (시트를 등록한 순서) */
   rules: string[]
+  /** 룰 칩 색 (2026-12-11): 룰 이름(띄어쓰기 · 대소문자 무시) → 색. 저장할 때 만든다 — 예전 요약에는 없음(테마색) */
+  ruleColors: Record<string, string>
 }
 
 export interface SheetVersion {
@@ -486,6 +488,43 @@ export function summarize(view: Pick<CharacterView, 'profile' | 'scenarios' | 'r
     color: themeColor(view.profile),
     scenarios: view.scenarios.length,
     rules: view.rules,
+    ruleColors: ruleChipColors(view),
+  }
+}
+
+/** 룰 이름 맞추기 (띄어쓰기 · 대소문자 무시) */
+export const ruleKeyOf = (name: string) => name.replace(/\s+/g, '').toLowerCase()
+
+/**
+ * 룰 칩 색 (2026-12-11): 그 캐릭터의 인적사항 팔레트(고른 색 1~5, 없으면 테마색)를 룰마다 돌아가며.
+ * 순서는 시트의 룰 → 시나리오 기록의 룰(먼저 적은 기록부터), 같은 룰은 늘 같은 색 — 목록 · 시나리오 기록이 같다.
+ */
+export function ruleChipColors(view: Pick<CharacterView, 'profile' | 'scenarios' | 'rules'>): Record<string, string> {
+  const colors = view.profile.palette.length ? view.profile.palette : [themeColor(view.profile)]
+  const out: Record<string, string> = {}
+  let i = 0
+  // 기록은 새것이 앞에 붙으므로 뒤에서부터(먼저 적은 기록부터) — 기록을 더해도 이미 있던 룰의 색은 그대로
+  for (const name of [...view.rules, ...[...view.scenarios].reverse().map((x) => x.rule)]) {
+    const key = ruleKeyOf(name)
+    if (!key || key in out) continue
+    out[key] = colors[i % colors.length]
+    i += 1
+  }
+  return out
+}
+
+/** 룰 칩 꾸밈: 옅은 바탕 · 테두리 · 잘 보이게 고친 글자 (라이트 · 다크) — CSS .rule-chip-color 가 쓴다 */
+export function ruleChipVars(hex: string): Record<string, string> {
+  const c = hexToRgb(/^#[0-9a-f]{6}$/i.test(hex) ? hex : DEFAULT_THEME)
+  const bgL = rgbToHex(mix(c, [255, 255, 255], 0.86))
+  const bgD = rgbToHex(mix(c, [35, 35, 35], 0.75))
+  return {
+    '--rc-bg-l': bgL,
+    '--rc-line-l': rgbToHex(mix(c, [255, 255, 255], 0.6)),
+    '--rc-text-l': readableOn(hex, bgL),
+    '--rc-bg-d': bgD,
+    '--rc-line-d': rgbToHex(mix(c, [35, 35, 35], 0.45)),
+    '--rc-text-d': readableOn(hex, bgD),
   }
 }
 
@@ -554,6 +593,9 @@ export function readSummary(raw: unknown, title: string): CharacterSummary {
     color: /^#[0-9a-f]{6}$/i.test(color) ? color : DEFAULT_THEME,
     scenarios: typeof s.scenarios === 'number' ? s.scenarios : 0,
     rules,
+    ruleColors: Object.fromEntries(
+      Object.entries(obj(s.ruleColors)).filter((e): e is [string, string] => typeof e[1] === 'string' && /^#[0-9a-f]{6}$/i.test(e[1])),
+    ),
   }
 }
 

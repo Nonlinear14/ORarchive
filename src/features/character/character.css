@@ -143,6 +143,19 @@
   gap: 4px;
 }
 
+/* 룰 칩: 그 캐릭터 팔레트의 색 (2026-12-11, model.ts ruleChipVars) */
+.kind-chip.rule-chip-color {
+  background: var(--rc-bg-l);
+  border-color: var(--rc-line-l);
+  color: var(--rc-text-l);
+}
+
+:root[data-theme='dark'] .kind-chip.rule-chip-color {
+  background: var(--rc-bg-d);
+  border-color: var(--rc-line-d);
+  color: var(--rc-text-d);
+}
+
 .kind-chip.rule-tone-1 {
   color: var(--chip-r1-text);
   background: var(--chip-r1-bg);

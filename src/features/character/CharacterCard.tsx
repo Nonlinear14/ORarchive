@@ -2,8 +2,8 @@ import { Link } from 'react-router'
 import { Icon } from '../../components/Icon'
 import { documentPath, type DocumentSummary } from '../../lib/documents'
 import { formatRelativeTime } from '../../lib/format'
-import { toneFor, useRuleFiles } from '../sheet/ruleStore'
-import { characterSummaryOf, type CharacterSummary } from './model'
+import type { CSSProperties } from 'react'
+import { characterSummaryOf, ruleChipVars, ruleKeyOf, type CharacterSummary } from './model'
 import './character.css'
 import { displayableImage } from '../../lib/publicUrl'
 
@@ -18,16 +18,23 @@ export function CharacterAvatar({ summary, className = '' }: { summary: Pick<Cha
   )
 }
 
-/** 룰 칩: 2개까지, 넘으면 +n (2026-11-29). 색은 등록한 룰 파일의 색, 없으면 이름으로 */
-export function RuleChips({ rules }: { rules: string[] }) {
-  const { rules: files } = useRuleFiles()
+/** 룰 칩 하나 (2026-12-11): 그 캐릭터 팔레트의 색 — 옅은 바탕 · 테두리 · 잘 보이게 고친 글자 */
+export function RuleChip({ name, color }: { name: string; color: string }) {
+  return (
+    <span className="kind-chip rule-chip-color" style={ruleChipVars(color) as CSSProperties}>
+      {name}
+    </span>
+  )
+}
+
+/** 룰 칩: 2개까지, 넘으면 +n (2026-11-29). 색은 그 캐릭터의 룰 칩 색(요약 ruleColors), 없으면 테마색 (2026-12-11) */
+export function RuleChips({ summary }: { summary: Pick<CharacterSummary, 'rules' | 'ruleColors' | 'color'> }) {
+  const { rules } = summary
   if (rules.length === 0) return <span className="char-muted">—</span>
   return (
     <span className="rule-chips">
       {rules.slice(0, 2).map((rule) => (
-        <span key={rule} className={`kind-chip rule-tone-${toneFor(rule, files)}`}>
-          {rule}
-        </span>
+        <RuleChip key={rule} name={rule} color={summary.ruleColors[ruleKeyOf(rule)] ?? summary.color} />
       ))}
       {rules.length > 2 && <span className="kind-chip tone-neutral">+{rules.length - 2}</span>}
     </span>

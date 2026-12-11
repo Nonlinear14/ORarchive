@@ -1,6 +1,6 @@
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import { Icon } from '../../../components/Icon'
-import { toneFor, useRuleFiles } from '../../sheet/ruleStore'
+import { RuleChip } from '../CharacterCard'
 import { emptyScenario, isWebUrl, sortScenarios, type GrowthItem, type ScenarioRecord } from '../model'
 import type { SheetTargets } from './useGrowthTargets'
 
@@ -9,16 +9,15 @@ const itemsText = (items: GrowthItem[]) => items.map((i) => `${i.label} ${signed
 
 const COLUMNS = ['시나리오', '룰', '시작일', '완료일', '성장', '링크'] as const
 
-function ViewRow({ s, onEdit, onRemove }: { s: ScenarioRecord; onEdit?(): void; onRemove?(): void }) {
+function ViewRow({ s, ruleColor, onEdit, onRemove }: { s: ScenarioRecord; ruleColor(name: string): string; onEdit?(): void; onRemove?(): void }) {
   const title = s.title.trim() || '이름 없는 시나리오'
-  const { rules: files } = useRuleFiles()
   return (
     <tr>
       <td className="is-title" data-label="시나리오">
         {title}
       </td>
       <td data-label="룰">
-        {s.rule ? <span className={`kind-chip rule-tone-${toneFor(s.rule, files)}`}>{s.rule}</span> : <span className="char-muted">—</span>}
+        {s.rule ? <RuleChip name={s.rule} color={ruleColor(s.rule)} /> : <span className="char-muted">—</span>}
       </td>
       <td data-label="시작일">{s.start || <span className="char-muted">—</span>}</td>
       <td data-label="완료일">{s.end || <span className="char-muted">{s.start ? '진행 중' : '—'}</span>}</td>
@@ -57,14 +56,12 @@ type DraftItem = { id: number; key: string; delta: string }
 
 function EditRow({
   initial,
-  rules,
   sheets,
   onDone,
   onCancel,
   onApply,
 }: {
   initial: ScenarioRecord
-  rules: string[]
   sheets: SheetTargets[]
   onDone(s: ScenarioRecord): void
   onCancel(): void
@@ -87,7 +84,6 @@ function EditRow({
       .map((i) => ({ key: i.key, delta: Number(i.delta), label: target?.targets?.find((t) => t.key === i.key)?.label ?? i.key }))
       .filter((i) => i.key && Number.isFinite(i.delta) && i.delta !== 0)
   const [error, setError] = useState<string | null>(null)
-  const listId = useId()
   const set = (patch: Partial<ScenarioRecord>) => setS((cur) => ({ ...cur, ...patch }))
   /** 검사 후 정리한 기록 (문제가 있으면 null) */
   function finish(): ScenarioRecord | null {
@@ -142,19 +138,8 @@ function EditRow({
           />
         </td>
         <td data-label="룰">
-          <input
-            className="field-input"
-            list={listId}
-            value={s.rule}
-            placeholder="룰"
-            aria-label="룰"
-            onChange={(e) => set({ rule: e.target.value })}
-          />
-          <datalist id={listId}>
-            {rules.map((r) => (
-              <option key={r} value={r} />
-            ))}
-          </datalist>
+          {/* 룰은 직접 입력 (2026-12-11 — 룰 파일 목록 없음) */}
+          <input className="field-input" value={s.rule} placeholder="룰" aria-label="룰" onChange={(e) => set({ rule: e.target.value })} />
         </td>
         <td data-label="시작일">
           <input className="field-input" type="date" value={s.start} aria-label="시작일" onChange={(e) => set({ start: e.target.value })} />
@@ -276,14 +261,15 @@ function EditRow({
 /** 시나리오 기록 탭: 표 안에서 바로 추가 · 수정 (2026-11-29), 마우스를 올리면 수정 · 삭제 */
 export function ScenarioTab({
   scenarios,
-  rules,
+  ruleColor,
   onChange,
   readOnly = false,
   sheets = [],
   onApply,
 }: {
   scenarios: ScenarioRecord[]
-  rules: string[]
+  /** 룰 칩 색 (그 캐릭터 팔레트, 2026-12-11) */
+  ruleColor(name: string): string
   onChange(next: ScenarioRecord[]): void
   /** 보기 화면: 추가 · 수정 · 삭제 없음 (2026-11-29) */
   readOnly?: boolean
@@ -335,7 +321,6 @@ export function ScenarioTab({
               <EditRow
                 key={editing.record.id}
                 initial={editing.record}
-                rules={rules}
                 sheets={sheets}
                 onApply={
                   onApply &&
@@ -356,7 +341,6 @@ export function ScenarioTab({
                 <EditRow
                   key={s.id}
                   initial={s}
-                  rules={rules}
                   sheets={sheets}
                   onApply={
                     onApply &&
@@ -373,6 +357,7 @@ export function ScenarioTab({
                 />
               ) : (
                 <ViewRow
+                  ruleColor={ruleColor}
                   key={s.id}
                   s={s}
                   onEdit={readOnly ? undefined : () => setEditing({ record: s, isNew: false })}

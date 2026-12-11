@@ -24,6 +24,8 @@ import {
   fieldValue,
   newCharacterContent,
   resolveCharacter,
+  ruleChipColors,
+  ruleKeyOf,
   setFieldValue,
   themeColor,
   applyGrowth,
@@ -41,7 +43,6 @@ import { nameStyle } from './profileLayout'
 import { ScenarioTab } from './ScenarioTab'
 import { SheetTab } from './SheetTab'
 import { useGrowthTargets } from './useGrowthTargets'
-import { useRuleFiles } from '../../sheet/ruleStore'
 
 type Tab = 'profile' | 'sheet' | 'scenario'
 const TABS: [Tab, string][] = [
@@ -75,7 +76,6 @@ function CharacterEditor({ doc, draft, status, isNew, dirty, editing, edit, save
   const [busy, setBusy] = useState(false)
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const ruleFiles = useRuleFiles()
   // 시트는 시트를 고칠 때만 저장 값에 쓴다 (저장된 값은 사용자가 고칠 때만 바꾼다)
   const update = (next: Partial<Pick<CharacterView, 'profile' | 'scenarios' | 'sheets'>>) => {
     const merged = { ...view, ...next }
@@ -112,8 +112,9 @@ function CharacterEditor({ doc, draft, status, isNew, dirty, editing, edit, save
     update({ sheets: res.sheets, scenarios: exists ? view.scenarios.map((x) => (x.id === record.id ? next : x)) : [next, ...view.scenarios] })
     show(`‘${name}’ 버전을 만들었어요. 저장하면 남아요.`)
   }
-  // 시나리오 기록의 룰 고르기: 이 캐릭터의 룰 + 등록한 룰
-  const scenarioRules = [...new Set([...view.rules, ...ruleFiles.rules.map((r) => r.name)])]
+  // 시나리오 기록의 룰 칩 색: 이 캐릭터 팔레트를 룰마다 돌아가며 (2026-12-11 — 목록과 같은 규칙)
+  const chipColors = useMemo(() => ruleChipColors(view), [view])
+  const ruleColor = (name: string) => chipColors[ruleKeyOf(name)] ?? view.profile.palette[0] ?? themeColor(view.profile)
   const runSave = async () => {
     if (busy) return
     setBusy(true)
@@ -241,7 +242,7 @@ function CharacterEditor({ doc, draft, status, isNew, dirty, editing, edit, save
         {shownTab === 'scenario' && (
           <ScenarioTab
             scenarios={view.scenarios}
-            rules={scenarioRules}
+            ruleColor={ruleColor}
             readOnly={!editing}
             onChange={(scenarios) => update({ scenarios })}
             sheets={growthSheets}
