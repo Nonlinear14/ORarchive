@@ -22,6 +22,7 @@ import {
   textSlots,
   uniqueQueries,
   moveMessage,
+  sanitizeStyle,
 } from './parse'
 
 const [judge, chapter, full] = ROLL20_CODE_SAMPLES.map((s) => s.code)
@@ -149,5 +150,24 @@ describe('메시지 순서 바꾸기 (moveMessage)', () => {
     expect(moveMessage(code, 1, 0, 'after')).toBeNull()
     expect(moveMessage(code, 1, 1, 'before')).toBeNull()
     expect(moveMessage(code, 9, 0, 'before')).toBeNull()
+  })
+})
+
+describe('미리보기 스타일 정리 (sanitizeStyle)', () => {
+  it('따옴표로 감싼 http · https 그림 주소는 남긴다 (지워진 글씨 롤꾸, 2026-12-11)', () => {
+    expect(sanitizeStyle("background-image:url('https://i.imgur.com/a.png'&#41;; color:#000")).toBe(
+      "background-image:url('https://i.imgur.com/a.png'); color:#000",
+    )
+    expect(sanitizeStyle('background-image:url("http://i.imgur.com/a.png")')).toContain('url(')
+  })
+  it('그 밖의 주소는 따옴표가 있어도 막는다', () => {
+    expect(sanitizeStyle("background-image:url('file:///C:/a.png')")).toBe('background-image:none')
+    expect(sanitizeStyle("background-image:url('javascript:x')")).toBe('background-image:none')
+    expect(sanitizeStyle('background-image:url(a.png)')).toBe('background-image:none')
+  })
+  it('닫는 괄호 앞의 ; 는 빼서 Roll20 처럼 그린다 (슬레이트 오프닝 롤꾸)', () => {
+    expect(sanitizeStyle('background-image: linear-gradient(45deg, #1C1C1C 20%, transparent 20%, transparent; ) ')).toBe(
+      'background-image: linear-gradient(45deg, #1C1C1C 20%, transparent 20%, transparent) ',
+    )
   })
 })

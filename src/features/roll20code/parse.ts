@@ -474,8 +474,10 @@ export function sanitizeStyle(style: string): string {
     .replace(/[<>"]/g, '')
     .replace(/expression\s*\(/gi, '')
     .replace(/javascript:/gi, '')
-    .replace(/url\(\s*(['"]?)(?!https?:\/\/)[^)]*\)/gi, 'none')
+    .replace(/url\(\s*(?!['"]?https?:\/\/)[^)]*\)/gi, 'none')
     .replace(/@import/gi, '')
+    // Roll20 은 linear-gradient(…, transparent; ) 처럼 닫는 괄호 앞의 ; 를 무시하고 그린다 — 브라우저는 선언째 버리므로 뺀다
+    .replace(/;\s*\)/g, ')')
 }
 
 const IMAGE_URL = /^https?:\/\/\S+\.(png|jpe?g|gif|webp)(\?\S*)?$/i
