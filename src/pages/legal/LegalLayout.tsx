@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { TopBrand } from '../../components/Brand'
-import { CONTACT_EMAIL, EFFECTIVE_DATE, REPORT_FORM_URL, REVISED_DATE } from './legalInfo'
+import { CONTACT_EMAIL, EFFECTIVE_DATE, REPORT_FORM_URL } from './legalInfo'
 import './legal.css'
 
 /**
@@ -20,7 +20,7 @@ export function LegalLayout({ title, eyebrow, children }: { title: string; eyebr
           <div className="eyebrow">{eyebrow}</div>
           <h1>{title}</h1>
           <p className="legal-meta">
-            시행일 {EFFECTIVE_DATE} · 개정 {REVISED_DATE}
+            시행일 {EFFECTIVE_DATE}
           </p>
           {children}
         </article>

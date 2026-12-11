@@ -1,5 +1,5 @@
 import { LegalLayout, Mail, ReportLink } from './LegalLayout'
-import { EFFECTIVE_DATE, REVISED_DATE } from './legalInfo'
+import { EFFECTIVE_DATE } from './legalInfo'
 
 /** 이용약관 (`/terms`, 5단계 · 2026-11-30) */
 export default function TermsPage() {
@@ -15,7 +15,7 @@ export default function TermsPage() {
       <section>
         <h2>제2조 (서비스)</h2>
         <ol>
-          <li>서비스는 TRPG 핸드아웃 · 롤꾸코드 · 세션 로그 · 캐릭터 시트를 만들고 보관하는 무료 웹 도구로, 이용 암호를 아는 분만 쓸 수 있는 비공개 서비스입니다.</li>
+          <li>서비스는 TRPG 핸드아웃 · 롤꾸코드 · 세션 로그 · 캐릭터 목록을 만들고 보관하는 무료 웹 도구로, 이용 암호를 아는 분만 쓸 수 있는 비공개 서비스입니다.</li>
           <li>서비스의 기능과 화면은 예고 없이 바뀔 수 있습니다.</li>
           <li>서비스는 Roll20, 코코포리아, 각 TRPG 룰의 권리자와 관계가 없는 개인 운영 서비스입니다.</li>
         </ol>
@@ -32,15 +32,14 @@ export default function TermsPage() {
       <section>
         <h2>제4조 (이용자의 콘텐츠)</h2>
         <ol>
-          <li>이용자가 만든 문서 · 시트 · 로그의 권리는 이용자에게 있습니다.</li>
+          <li>이용자가 만든 문서 · 캐릭터 · 로그의 권리는 이용자에게 있습니다.</li>
           <li>관리자는 저장 · 기기 간 동기화 · 화면 표시 · 공유 링크 제공처럼 서비스를 제공하는 데 필요한 범위에서만 콘텐츠를 다룹니다.</li>
           <li>문서는 기본으로 본인만 볼 수 있습니다. 이용자가 캐릭터 인적사항의 &ldquo;공유하기&rdquo;를 누르면 그 캐릭터의 인적사항(이름 · 저널 · 표정 · 인적사항 칸)은 링크를 아는 누구나 로그인 없이 볼 수 있으며, &ldquo;공유 해제&rdquo;를 누르면 링크가 열리지 않습니다.</li>
         </ol>
       </section>
       <section>
-        <h2>제5조 (룰 파일과 다른 사람의 저작물)</h2>
+        <h2>제5조 (다른 사람의 저작물)</h2>
         <ol>
-          <li>룰 파일은 해당 룰북을 정당하게 가진 이용자만 등록하고 사용할 수 있습니다. 룰 파일이나 그 암호를 다른 사람에게 넘겨서는 안 됩니다.</li>
           <li>룰북 본문 · 그림 · 다른 사람의 글이나 이미지를 권리 없이 올리거나 공유해서는 안 됩니다.</li>
           <li>룰과 플랫폼의 이름 · 상표는 각 권리자의 것입니다.</li>
         </ol>
@@ -62,7 +61,6 @@ export default function TermsPage() {
         <ul>
           <li>저장 공간 50MB(문서 · 룰 파일, 휴지통 포함). 다 차면 정리하기 전까지 새로 저장하거나 내용을 늘릴 수 없어요</li>
           <li>문서 1,000개(휴지통 포함), 문서 한 건 10MB</li>
-          <li>룰 파일 50개, 룰 파일 한 건 1MB</li>
         </ul>
       </section>
       <section>
@@ -106,7 +104,6 @@ export default function TermsPage() {
       <section>
         <h2>부칙</h2>
         <p>이 약관은 {EFFECTIVE_DATE}부터 시행합니다.</p>
-        <p>{REVISED_DATE} 개정: 캐릭터 시트 공유를 닫고, 캐릭터 인적사항 공유에 관한 내용으로 바꿨습니다.</p>
       </section>
     </LegalLayout>
   )
