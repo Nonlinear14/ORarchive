@@ -7,7 +7,14 @@ import { CharacterAvatar } from '../CharacterCard'
 import { accentStyle, cellGroup, labelKey, useLabelWidth } from './profileLayout'
 import {
   addCustomColor,
+  addFace,
   addField,
+  inkOn,
+  MAX_FACES,
+  PALETTE_ROLES,
+  removeFace,
+  setLinkText,
+  updateFace,
   fieldValue,
   isWebUrl,
   labelEditable,
@@ -33,6 +40,171 @@ import { isPrivateUrl, PRIVATE_URL_MESSAGE } from '../../../lib/publicUrl'
 /** 저널: 256px 정사각형 + 목록 카드용 200px (목록이 모든 캐릭터의 요약을 한 번에 받으므로 60KB 이하, 넘으면 JPG) */
 const JOURNAL = { size: 256, maxLength: 260_000 }
 const THUMB = { size: 200, maxLength: 60_000 }
+/** 표정 (2026-12-11): 200px 정사각형, 한 장 120KB 이하 (최대 10장) */
+const FACE = { size: 200, maxLength: 120_000 }
+
+/** https 이미지 주소 검사 — 문제가 있으면 안내 글 */
+function imageUrlError(v: string): string | null {
+  if (!v.startsWith('https://') || !isWebUrl(v)) return 'https:// 로 시작하는 이미지 주소를 넣어 주세요.'
+  if (isPrivateUrl(v)) return PRIVATE_URL_MESSAGE
+  return null
+}
+
+/** 붙여넣기 · 끌어 놓기에서 이미지 파일 하나 */
+function imageFrom(list: FileList | File[]): File | undefined {
+  return [...list].find((f) => f.type.startsWith('image/'))
+}
+
+/** 표정 칸 (2026-12-11): 저널 아래 2열 — 그림(누르면 바꾸기 · 붙여넣기 · 끌어 놓기) · 이름 · ×, 끝에 + 표정 추가 */
+function FacesEditor({ profile, onChange }: { profile: CharacterProfile; onChange(next: CharacterProfile): void }) {
+  const fileRef = useRef<HTMLInputElement>(null)
+  // 바꿀 표정 id (없으면 새로 추가)
+  const target = useRef<string | null>(null)
+  const [url, setUrl] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const latest = useRef(profile)
+  useEffect(() => {
+    latest.current = profile
+  })
+
+  async function applyFile(file: File | undefined, id: string | null) {
+    if (!file) return
+    setError(null)
+    try {
+      const [image] = await imageFileToSquares(file, [FACE])
+      const cur = latest.current
+      onChange(id ? updateFace(cur, id, { image }) : addFace(cur, image))
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    }
+  }
+  const pick = (id: string | null) => {
+    target.current = id
+    fileRef.current?.click()
+  }
+  const full = profile.faces.length >= MAX_FACES
+
+  return (
+    <div className="cp-faces-edit">
+      <div className="field-label">
+        표정 {profile.faces.length}/{MAX_FACES}
+      </div>
+      <ul className="cp-faces" aria-label="표정 편집">
+        {profile.faces.map((f, i) => (
+          <li key={f.id} className="cp-face">
+            <button
+              type="button"
+              className="cp-face-pic"
+              title="누르면 그림 바꾸기 (붙여넣기 · 끌어 놓기도 돼요)"
+              aria-label={`표정 ${i + 1} 그림 바꾸기`}
+              onClick={() => pick(f.id)}
+              onPaste={(e) => {
+                const file = imageFrom(e.clipboardData.files)
+                if (file) {
+                  e.preventDefault()
+                  void applyFile(file, f.id)
+                }
+              }}
+              onDragOver={(e) => [...e.dataTransfer.types].includes('Files') && e.preventDefault()}
+              onDrop={(e) => {
+                const file = imageFrom(e.dataTransfer.files)
+                if (!file) return
+                e.preventDefault()
+                void applyFile(file, f.id)
+              }}
+            >
+              <img src={f.image} alt="" />
+            </button>
+            <div className="cp-face-row">
+              <input
+                className="field-input"
+                value={f.name}
+                placeholder="이름 (예: 웃음)"
+                aria-label={`표정 ${i + 1} 이름`}
+                maxLength={20}
+                onChange={(e) => onChange(updateFace(profile, f.id, { name: e.target.value }))}
+              />
+              <button type="button" className="cp-face-remove" aria-label={`표정 ${i + 1} 지우기`} title="표정 지우기" onClick={() => onChange(removeFace(profile, f.id))}>
+                ×
+              </button>
+            </div>
+          </li>
+        ))}
+        {!full && (
+          <li className="cp-face">
+            <button
+              type="button"
+              className="cp-face-add"
+              aria-label="표정 추가"
+              title="이미지 고르기 (붙여넣기 · 끌어 놓기도 돼요)"
+              onClick={() => pick(null)}
+              onPaste={(e) => {
+                const file = imageFrom(e.clipboardData.files)
+                if (file) {
+                  e.preventDefault()
+                  void applyFile(file, null)
+                }
+              }}
+              onDragOver={(e) => [...e.dataTransfer.types].includes('Files') && e.preventDefault()}
+              onDrop={(e) => {
+                const file = imageFrom(e.dataTransfer.files)
+                if (!file) return
+                e.preventDefault()
+                void applyFile(file, null)
+              }}
+            >
+              <Icon name="plus" />
+              <span>표정 추가</span>
+            </button>
+          </li>
+        )}
+      </ul>
+      {!full && (
+        <div className="cp-journal-url">
+          <input
+            className="field-input"
+            placeholder="또는 표정 이미지 주소 (https://…)"
+            aria-label="표정 이미지 주소"
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && addUrl()}
+          />
+          <button type="button" className="btn small" disabled={!url.trim()} onClick={addUrl}>
+            추가
+          </button>
+        </div>
+      )}
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/png,image/jpeg,image/gif,image/webp"
+        hidden
+        aria-label="표정 이미지 파일"
+        onChange={(e) => {
+          void applyFile(e.target.files?.[0], target.current)
+          e.target.value = ''
+        }}
+      />
+      {error && (
+        <p className="field-error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+
+  function addUrl() {
+    const v = url.trim()
+    const problem = imageUrlError(v)
+    if (problem) {
+      setError(problem)
+      return
+    }
+    setError(null)
+    onChange(addFace(profile, v))
+    setUrl('')
+  }
+}
 
 function JournalBox({ profile, onChange }: { profile: CharacterProfile; onChange(next: CharacterProfile): void }) {
   const fileRef = useRef<HTMLInputElement>(null)
@@ -54,12 +226,9 @@ function JournalBox({ profile, onChange }: { profile: CharacterProfile; onChange
 
   function applyUrl() {
     const v = url.trim()
-    if (!v.startsWith('https://') || !isWebUrl(v)) {
-      setError('https:// 로 시작하는 이미지 주소를 넣어 주세요.')
-      return
-    }
-    if (isPrivateUrl(v)) {
-      setError(PRIVATE_URL_MESSAGE)
+    const problem = imageUrlError(v)
+    if (problem) {
+      setError(problem)
       return
     }
     setError(null)
@@ -137,15 +306,9 @@ function JournalBox({ profile, onChange }: { profile: CharacterProfile; onChange
           {error}
         </p>
       )}
+      <FacesEditor profile={profile} onChange={onChange} />
     </div>
   )
-}
-
-/** 밝은 색 위에는 진한 글자, 어두운 색 위에는 흰 글자 */
-function inkOn(hex: string): string {
-  const n = Number.parseInt(hex.slice(1), 16)
-  const lum = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255
-  return lum > 0.6 ? '#1a1a1a' : '#ffffff'
 }
 
 function ThemeField({ profile, onChange }: { profile: CharacterProfile; onChange(next: CharacterProfile): void }) {
@@ -172,7 +335,7 @@ function ThemeField({ profile, onChange }: { profile: CharacterProfile; onChange
           type="button"
           style={{ background: c, color: inkOn(c) }}
           aria-pressed={at >= 0}
-          aria-label={`${custom ? '직접 추가한 색 ' : ''}${c}${at >= 0 ? ` (시트 색 ${at + 1})` : ''}`}
+          aria-label={`${custom ? '직접 추가한 색 ' : ''}${c}${at >= 0 ? ` (${at + 1} ${PALETTE_ROLES[at]})` : ''}`}
           title={c}
           disabled={at < 0 && profile.palette.length >= MAX_PALETTE}
           onClick={() => onChange(togglePalette(profile, c))}
@@ -198,9 +361,9 @@ function ThemeField({ profile, onChange }: { profile: CharacterProfile; onChange
       <ColorField label="테마색" value={color} onChange={(hex) => onChange(setFieldValue(profile, 'color', hex.toLowerCase()))} />
       <div>
         <div className="field-label">
-          시트 색 (테마색 9단계 · 직접 추가 {profile.customColors.length}/{MAX_CUSTOM_COLORS}에서 최대 {MAX_PALETTE}개)
+          인적사항 색 (테마색 9단계 · 직접 추가 {profile.customColors.length}/{MAX_CUSTOM_COLORS}에서 최대 {MAX_PALETTE}개)
         </div>
-        <div className="cp-palette" role="group" aria-label="시트 색 고르기">
+        <div className="cp-palette" role="group" aria-label="인적사항 색 고르기">
           {shades.map((c) => chip(c, false))}
           {profile.customColors.map((c) => chip(c, true))}
           {profile.customColors.length < MAX_CUSTOM_COLORS && (
@@ -214,17 +377,25 @@ function ThemeField({ profile, onChange }: { profile: CharacterProfile; onChange
           {profile.palette.length ? (
             <>
               고른 색
-              {profile.palette.map((c) => (
-                <span key={c} className="sw" style={{ background: c }} title={c} />
+              {profile.palette.map((c, i) => (
+                <span key={c} className="sw" style={{ background: c }} title={`${i + 1} ${PALETTE_ROLES[i]} · ${c}`} />
               ))}
               <button type="button" className="text-link" onClick={() => onChange({ ...profile, palette: [] })}>
                 모두 빼기
               </button>
             </>
           ) : (
-            '아직 고른 색이 없어요. 고른 순서대로 시트 색 1~5가 돼요 (캐릭터 시트에 쓰여요).'
+            '아직 고른 색이 없어요.'
           )}
         </div>
+        <ol className="cp-palette-roles">
+          {PALETTE_ROLES.map((role, i) => (
+            <li key={role}>
+              <span className="sw" style={profile.palette[i] ? { background: profile.palette[i] } : undefined} aria-hidden="true" />
+              {i + 1} {role}
+            </li>
+          ))}
+        </ol>
       </div>
     </div>
   )
@@ -247,6 +418,37 @@ function dropTargetAt(e: DragEvent<HTMLElement>, profile: CharacterProfile, over
   const solo = SOLO_FIELDS.has(dragId) || profile.rows[row].some((id) => SOLO_FIELDS.has(id))
   if (solo || (!sameRow && profile.rows[row].length >= MAX_COLUMNS)) return { kind: 'row', row, side: y < 0.5 ? 'before' : 'after' }
   return { kind: 'cell', id: overId, side: x < 0.5 ? 'before' : 'after' }
+}
+
+/** 외부 링크 칸 (2026-12-11): 대체 텍스트 + 주소 (http · https) */
+function LinkInput({ field, onValue, onText }: { field: ProfileField; onValue(v: string): void; onText(v: string): void }) {
+  const v = field.value.trim()
+  const problem = !v ? null : !isWebUrl(v) ? 'http:// 또는 https:// 로 시작하는 주소를 넣어 주세요.' : isPrivateUrl(v) ? PRIVATE_URL_MESSAGE : null
+  return (
+    <div className="cp-link-edit">
+      <input
+        id={`pf-${field.id}`}
+        className="field-input"
+        value={field.text ?? ''}
+        placeholder="대체 텍스트 (예: 캐릭터 설정 노트)"
+        aria-label={`${field.label || '외부 링크'} 대체 텍스트`}
+        onChange={(e) => onText(e.target.value)}
+      />
+      <input
+        className="field-input"
+        value={field.value}
+        placeholder="https://…"
+        aria-label={`${field.label || '외부 링크'} 주소`}
+        inputMode="url"
+        onChange={(e) => onValue(e.target.value)}
+      />
+      {problem && (
+        <p className="field-error" role="alert">
+          {problem}
+        </p>
+      )}
+    </div>
+  )
 }
 
 function FieldInput({ field, onValue }: { field: ProfileField; onValue(v: string): void }) {
@@ -283,9 +485,9 @@ export function ProfileTab({ profile, onChange }: { profile: CharacterProfile; o
   }
 
   return (
-    <div className="cp-layout">
+    <div className="cp-layout" style={accentStyle(profile)}>
       <JournalBox profile={profile} onChange={onChange} />
-      <div className="cp-panel cp-profile" ref={panelRef} style={accentStyle(profile)}>
+      <div className="cp-panel cp-profile" ref={panelRef}>
         <div
           className="cp-rows"
           onDragEnd={() => {
@@ -393,6 +595,12 @@ export function ProfileTab({ profile, onChange }: { profile: CharacterProfile; o
                           <div className="cp-val">
                             {field.kind === 'color' ? (
                               <ThemeField profile={profile} onChange={onChange} />
+                            ) : field.kind === 'link' ? (
+                              <LinkInput
+                                field={field}
+                                onValue={(v) => onChange(setFieldValue(profile, fid, v))}
+                                onText={(v) => onChange(setLinkText(profile, fid, v))}
+                              />
                             ) : (
                               <FieldInput field={field} onValue={(v) => onChange(setFieldValue(profile, fid, v))} />
                             )}
@@ -441,6 +649,17 @@ export function ProfileTab({ profile, onChange }: { profile: CharacterProfile; o
             }}
           >
             <Icon name="plus" /> 여러 줄 칸 추가
+          </button>
+          <button
+            type="button"
+            className="btn small"
+            onClick={() => {
+              const added = addField(profile, 'link')
+              setFocusId(added.id)
+              onChange(added.profile)
+            }}
+          >
+            <Icon name="external" /> 외부 링크 추가
           </button>
         </div>
         <p className="cp-help">

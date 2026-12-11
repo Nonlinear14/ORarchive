@@ -35,7 +35,9 @@ import {
 import '../character.css'
 import { ProfileTab } from './ProfileTab'
 import { ProfileView } from './ProfileView'
+import { ProfileShareBar } from './ProfileShareDialog'
 import { useCanCreateSheet } from '../../sheet/sheetPolicy'
+import { nameStyle } from './profileLayout'
 import { ScenarioTab } from './ScenarioTab'
 import { SheetTab } from './SheetTab'
 import { useGrowthTargets } from './useGrowthTargets'
@@ -130,7 +132,8 @@ function CharacterEditor({ doc, draft, status, isNew, dirty, editing, edit, save
       <div className="char-head">
         <div className="char-head-main">
           <div className="eyebrow">CHARACTER ARCHIVE / {isNew ? 'NEW' : 'CHARACTER'}</div>
-          <h1>
+          {/* 큰 이름 색 = 고른 색 2 (2026-12-11) */}
+          <h1 className={nameStyle(view.profile) ? 'char-name-colored' : undefined} style={nameStyle(view.profile)}>
             <span className="char-dot" style={{ background: themeColor(view.profile) }} aria-hidden="true" />
             {/* 이름 칸 = 경로 표시 아래의 큰 이름 (편집 화면에서 그 자리에서 고친다, 2026-11-29) */}
             {editing ? (
@@ -216,7 +219,15 @@ function CharacterEditor({ doc, draft, status, isNew, dirty, editing, edit, save
       </div>
       <div role="tabpanel" id={`char-panel-${shownTab}`} aria-labelledby={`char-tab-${shownTab}`}>
         {shownTab === 'profile' &&
-          (editing ? <ProfileTab profile={view.profile} onChange={(profile) => update({ profile })} /> : <ProfileView profile={view.profile} />)}
+          (editing ? (
+            <ProfileTab profile={view.profile} onChange={(profile) => update({ profile })} />
+          ) : (
+            <>
+              {/* 인적사항 공유 (2026-12-11, 0010): 저장한 캐릭터의 보기 화면에서만 */}
+              {!isNew && <ProfileShareBar documentId={doc.id} name={name.trim() || '이름 없는 캐릭터'} onToast={show} />}
+              <ProfileView profile={view.profile} />
+            </>
+          ))}
         {shownTab === 'sheet' && (
           <SheetTab
             sheets={view.sheets}

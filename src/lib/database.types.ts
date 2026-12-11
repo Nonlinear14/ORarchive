@@ -182,6 +182,23 @@ export type Database = {
         }
         Relationships: []
       }
+      /** 인적사항 공유 (0010, 2026-12-11) — 사본 없이 링크만 */
+      shared_profiles: {
+        Row: {
+          id: string
+          owner_id: string
+          document_id: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          owner_id?: string
+          document_id: string
+          created_at?: string
+        }
+        Update: Record<string, never>
+        Relationships: []
+      }
     }
     Views: { [_ in never]: never }
     Functions: {
@@ -190,6 +207,10 @@ export type Database = {
         Returns: undefined
       }
       get_shared_sheet: {
+        Args: { share_id: string }
+        Returns: Json
+      }
+      get_shared_profile: {
         Args: { share_id: string }
         Returns: Json
       }

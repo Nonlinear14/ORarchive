@@ -43,7 +43,7 @@ const pgError = (message: string, code = ''): PgError => ({ message, code, detai
 
 export function createFakeSupabase(options: FakeSupabaseOptions = {}) {
   let currentUser: User | null = options.user === undefined ? makeUser() : options.user
-  const tables: Record<string, Row[]> = { profiles: [], projects: [], documents: [], rule_files: [], shared_sheets: [] }
+  const tables: Record<string, Row[]> = { profiles: [], projects: [], documents: [], rule_files: [], shared_sheets: [], shared_profiles: [] }
   const authListeners = new Set<(event: string, session: Session | null) => void>()
   let idSeq = 0
   // 인스턴스마다 다른 id — 앱 전역 PendingStore(메모리) 기록이 테스트 사이에 섞이지 않게
@@ -168,10 +168,20 @@ export function createFakeSupabase(options: FakeSupabaseOptions = {}) {
                 version: 1,
                 deleted_at: null,
               }
-            : table === 'rule_files' || table === 'shared_sheets'
+            : table === 'shared_profiles'
+              ? { id: crypto.randomUUID(), owner_id: currentUser.id }
+              : table === 'rule_files' || table === 'shared_sheets'
               ? { id: `${table === 'rule_files' ? 'rule' : 'share'}-${idPrefix}-${++idSeq}`, owner_id: currentUser.id }
               : { id: `row-${++idSeq}` }
         const row: Row = { ...base, created_at: now(), updated_at: now(), ...payload }
+        // 인적사항 공유 (0010): 내 캐릭터 문서에만, 캐릭터마다 하나
+        if (table === 'shared_profiles') {
+          const doc = tables.documents.find((d) => d.id === row.document_id)
+          if (!doc || doc.owner_id !== currentUser.id || doc.type !== 'character')
+            return { data: null, error: pgError('new row violates row-level security policy', '42501') }
+          if (tables.shared_profiles.some((r) => r.document_id === row.document_id))
+            return { data: null, error: pgError('duplicate key value violates unique constraint', '23505') }
+        }
         if (table === 'rule_files' && tables.rule_files.some((r) => r.owner_id === row.owner_id && r.rule_key === row.rule_key)) {
           return { data: null, error: pgError('duplicate key value violates unique constraint "rule_files_owner_key"', '23505') }
         }
@@ -287,6 +297,15 @@ export function createFakeSupabase(options: FakeSupabaseOptions = {}) {
       const row = tables.shared_sheets.find((r) => r.id === args?.share_id)
       const doc = row && tables.documents.find((d) => d.id === row.document_id && !d.deleted_at)
       return { data: row && doc ? { payload: row.payload, updated_at: row.updated_at } : null, error: null }
+    }
+    if (name === 'get_shared_profile') {
+      // 로그인과 상관없이 id 를 아는 한 건만, 인적사항만 (늘 지금 저장된 내용, 휴지통이면 없음)
+      const row = tables.shared_profiles.find((r) => r.id === args?.share_id)
+      const doc = row && tables.documents.find((d) => d.id === row.document_id && !d.deleted_at && d.type === 'character')
+      return {
+        data: doc ? { name: doc.title, profile: (doc.content as Row | undefined)?.profile ?? null, updated_at: doc.updated_at } : null,
+        error: null,
+      }
     }
     // 내 클라우드 공간 (0006): 실제 서버처럼 문서 · 룰 파일 · 공유 크기를 센다 (control.storageUsed 가 있으면 그 값)
     if (name === 'my_storage_usage') {

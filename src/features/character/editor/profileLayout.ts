@@ -47,7 +47,10 @@ export function cellGroup(row: unknown[]): string {
   return `${row.length}`
 }
 
-/** 테마색 꾸밈 (항목명 · 구분선 · 한마디 선 · 한마디 바탕) — 라이트 · 다크 값을 함께 넣고 CSS 가 고른다 */
+/**
+ * 테마색 꾸밈 (항목명 · 구분선 · 한마디 선 · 한마디 바탕 · 저널 · 표정 테두리, 2026-12-11 고른 색 1~5) —
+ * 라이트 · 다크 값을 함께 넣고 CSS 가 고른다. 인적사항 전체(.cp-layout)에 건다
+ */
 export function accentStyle(profile: CharacterProfile): CSSProperties {
   const a = profileAccent(profile)
   return {
@@ -55,7 +58,17 @@ export function accentStyle(profile: CharacterProfile): CSSProperties {
     '--cp-accent-d': a.dark,
     '--cp-quote-l': a.quoteLight,
     '--cp-quote-d': a.quoteDark,
+    ...(a.quoteInk ? { '--cp-quote-ink': a.quoteInk } : {}),
+    ...(a.line ? { '--cp-line': a.line } : {}),
+    ...(a.frame ? { '--cp-frame': a.frame } : {}),
   } as CSSProperties
+}
+
+/** 큰 이름 색 (고른 색 2, 2026-12-11) — 고르지 않았으면 사이트 기본 글자색 */
+export function nameStyle(profile: CharacterProfile): CSSProperties | undefined {
+  const a = profileAccent(profile)
+  if (!a.nameLight || !a.nameDark) return undefined
+  return { '--cp-name-l': a.nameLight, '--cp-name-d': a.nameDark } as CSSProperties
 }
 
 /** 항목명 폭을 다시 잴 때 (항목명 · 칸 수가 바뀌면) */

@@ -30,6 +30,7 @@ const CharacterEditorPage = lazy(() => import('./features/character/editor/Chara
 const DicePage = lazy(() => import('./features/dice/DicePage'))
 const RulesPage = lazy(() => import('./features/sheet/pages/RulesPage'))
 const SharedSheetPage = lazy(() => import('./features/sheet/pages/SharedSheetPage'))
+const SharedProfilePage = lazy(() => import('./features/character/pages/SharedProfilePage'))
 const TermsPage = lazy(() => import('./pages/legal/TermsPage'))
 const PrivacyPage = lazy(() => import('./pages/legal/PrivacyPage'))
 
@@ -65,6 +66,15 @@ export function App() {
     <PendingSyncProvider>
       <AuthRedirects />
       <Routes>
+        {/* 공유한 캐릭터 인적사항: 로그인 없이, 사이트 틀 없이 (2026-12-11, 0010) */}
+        <Route
+          path="/share/character/:id"
+          element={
+            <Lazy>
+              <SharedProfilePage />
+            </Lazy>
+          }
+        />
         {/* 공유한 캐릭터 시트: 로그인 없이, 사이트 틀(사이드바) 없이 (4-4) */}
         <Route
           path="/share/:id"

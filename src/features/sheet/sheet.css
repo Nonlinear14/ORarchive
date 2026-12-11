@@ -411,7 +411,8 @@ button.sheet-rule-pick[aria-expanded='true'] {
 }
 
 /* 공유 (4-4) */
-.sheet-bar-actions .btn.is-shared {
+.sheet-bar-actions .btn.is-shared,
+.cp-share-bar .btn.is-shared {
   font-weight: 700;
 }
 

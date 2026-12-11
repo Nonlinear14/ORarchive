@@ -1,4 +1,5 @@
 import type { DocumentContent, DocumentSummary } from '../../lib/documents'
+import { isPrivateUrl } from '../../lib/publicUrl'
 
 /**
  * 캐릭터 문서 (type: 'character', 4단계 · 2026-11-29).
@@ -18,7 +19,8 @@ export const NEW_CHARACTER_PATH = '/characters/new'
 /** 캐릭터 삭제 확인 문구 (2026-11-29: 룰 전체 삭제처럼 입력해야 지워진다) */
 export const DELETE_CHARACTER_TEXT = 'delete character'
 
-export type FieldKind = 'line' | 'text' | 'color'
+/** link (2026-12-11): 외부 링크 — value 는 주소, text 는 대체 텍스트 */
+export type FieldKind = 'line' | 'text' | 'color' | 'link'
 
 export interface ProfileField {
   id: string
@@ -26,6 +28,8 @@ export interface ProfileField {
   label: string
   kind: FieldKind
   value: string
+  /** 외부 링크 칸의 대체 텍스트 (kind 'link' 만) */
+  text?: string
   /** 기본 칸 표시 (이름 · 한마디 · 테마색은 지울 수 없음) */
   builtin?: BuiltinKey
 }
@@ -43,8 +47,12 @@ export function labelEditable(field: Pick<ProfileField, 'builtin'>): boolean {
 
 /** 한 줄에 놓을 수 있는 칸 수 */
 export const MAX_COLUMNS = 3
-/** 시트 색으로 고를 수 있는 색 수 */
+/** 고를 수 있는 색 수 — 고른 순서대로 인적사항 색 1~5 (2026-12-11, 예전 시트 색 1~5 도 같은 값) */
 export const MAX_PALETTE = 5
+/** 표정 이미지 수 (2026-12-11) */
+export const MAX_FACES = 10
+/** 고른 색 1~5 가 칠하는 인적사항 자리 (2026-12-11) */
+export const PALETTE_ROLES = ['항목명 · 구분선', '큰 이름', '한마디 선', '한마디 바탕', '저널 · 표정 테두리'] as const
 /** 테마색 9단계 옆에 직접 추가할 수 있는 색 수 (2026-11-29) */
 export const MAX_CUSTOM_COLORS = 6
 export const DEFAULT_THEME = '#6b7fa8'
@@ -81,10 +89,20 @@ export interface CharacterProfile {
   journal: string
   /** 목록 카드 · 목록 아이콘용 작은 그림 (data URL, 주소로 넣었으면 같은 주소) */
   thumb: string
-  /** 시트 색: 테마색 9단계 · 직접 추가한 색에서 고른 색 (최대 5개, 고른 순서) */
+  /** 고른 색: 테마색 9단계 · 직접 추가한 색에서 고른 색 (최대 5개, 고른 순서) — 인적사항 색 1~5 (PALETTE_ROLES), 예전 시트 색도 같은 값 */
   palette: string[]
   /** 직접 추가한 색 (최대 6개) */
   customColors: string[]
+  /** 표정 이미지 (2026-12-11, 저널 아래 2열 · 최대 10개) */
+  faces: CharacterFace[]
+}
+
+export interface CharacterFace {
+  id: string
+  /** 짧은 이름 (예: 웃음) — 비면 보기 화면에 안 보임 */
+  name: string
+  /** 200px 정사각형 data URL 또는 https 주소 */
+  image: string
 }
 
 export interface ScenarioRecord {
@@ -200,6 +218,7 @@ function defaultProfile(name: string): CharacterProfile {
     thumb: '',
     palette: [],
     customColors: [],
+    faces: [],
   }
 }
 
@@ -208,13 +227,14 @@ function resolveField(raw: unknown): ProfileField | null {
   const id = str(f.id)
   if (!id) return null
   const builtin = BUILTINS.find((b) => b.key === f.builtin)
-  const kind: FieldKind = builtin ? builtin.kind : f.kind === 'text' ? 'text' : 'line'
+  const kind: FieldKind = builtin ? builtin.kind : f.kind === 'text' ? 'text' : f.kind === 'link' ? 'link' : 'line'
   return {
     id,
     // 이름 · 한마디 · 테마색은 늘 기본 이름, 다른 기본 칸은 고친 이름이 있으면 그것
     label: builtin && (FIXED_LABELS.has(builtin.key) || typeof f.label !== 'string') ? builtin.label : str(f.label),
     kind,
     value: str(f.value),
+    ...(kind === 'link' ? { text: str(f.text) } : {}),
     ...(builtin ? { builtin: builtin.key } : {}),
   }
 }
@@ -272,7 +292,22 @@ function resolveProfile(raw: unknown, title: string): CharacterProfile {
     thumb: safeImage(str(p.thumb)),
     palette: palette.slice(0, MAX_PALETTE),
     customColors: hexes(p.customColors).slice(0, MAX_CUSTOM_COLORS),
+    faces: resolveFaces(p.faces),
   }
+}
+
+function resolveFaces(v: unknown): CharacterFace[] {
+  const out: CharacterFace[] = []
+  const seen = new Set<string>()
+  for (const raw of Array.isArray(v) ? v : []) {
+    const f = obj(raw)
+    const id = str(f.id)
+    const image = safeImage(str(f.image))
+    if (!id || !image || seen.has(id)) continue
+    seen.add(id)
+    out.push({ id, name: str(f.name), image })
+  }
+  return out.slice(0, MAX_FACES)
 }
 
 function resolveGrowthItems(v: unknown): GrowthItem[] {
@@ -552,13 +587,36 @@ export function setFieldLabel(profile: CharacterProfile, id: string, label: stri
   return { ...profile, fields: profile.fields.map((f) => (f.id === id && labelEditable(f) ? { ...f, label } : f)) }
 }
 
-/** 추가 칸: 맨 아래 한 줄로 */
-export function addField(profile: CharacterProfile, kind: 'line' | 'text'): { profile: CharacterProfile; id: string } {
+/** 추가 칸: 맨 아래 한 줄로 (외부 링크는 이름 '외부 링크' · 대체 텍스트 칸과 함께, 2026-12-11) */
+export function addField(profile: CharacterProfile, kind: 'line' | 'text' | 'link'): { profile: CharacterProfile; id: string } {
   const id = newId('f')
-  return {
-    id,
-    profile: { ...profile, fields: [...profile.fields, { id, label: '새 칸', kind, value: '' }], rows: [...profile.rows, [id]] },
-  }
+  const field: ProfileField = kind === 'link' ? { id, label: '외부 링크', kind, value: '', text: '' } : { id, label: '새 칸', kind, value: '' }
+  return { id, profile: { ...profile, fields: [...profile.fields, field], rows: [...profile.rows, [id]] } }
+}
+
+/** 외부 링크 칸의 대체 텍스트 */
+export function setLinkText(profile: CharacterProfile, id: string, text: string): CharacterProfile {
+  return { ...profile, fields: profile.fields.map((f) => (f.id === id && f.kind === 'link' ? { ...f, text } : f)) }
+}
+
+/** 외부 링크로 열 주소 (http · https, 내 컴퓨터 · 내부망 주소는 열지 않음). 쓸 수 없으면 '' */
+export function linkHref(field: Pick<ProfileField, 'kind' | 'value'>): string {
+  const v = field.value.trim()
+  return field.kind === 'link' && isWebUrl(v) && !isPrivateUrl(v) ? v : ''
+}
+
+/** 표정 추가 (최대 10개) */
+export function addFace(profile: CharacterProfile, image: string, name = ''): CharacterProfile {
+  if (!image || profile.faces.length >= MAX_FACES) return profile
+  return { ...profile, faces: [...profile.faces, { id: newId('face'), name, image }] }
+}
+
+export function updateFace(profile: CharacterProfile, id: string, patch: Partial<Pick<CharacterFace, 'name' | 'image'>>): CharacterProfile {
+  return { ...profile, faces: profile.faces.map((f) => (f.id === id ? { ...f, ...patch } : f)) }
+}
+
+export function removeFace(profile: CharacterProfile, id: string): CharacterProfile {
+  return { ...profile, faces: profile.faces.filter((f) => f.id !== id) }
 }
 
 export function removeField(profile: CharacterProfile, id: string): CharacterProfile {
@@ -658,18 +716,35 @@ export function readableOn(color: string, bg: string, min = 4.5): string {
   return rgbToHex(toward)
 }
 
+/** 밝은 색 위에는 진한 글자, 어두운 색 위에는 흰 글자 */
+export function inkOn(hex: string): string {
+  return contrastRatio('#1a1a1a', hex) >= contrastRatio('#ffffff', hex) ? '#1a1a1a' : '#ffffff'
+}
+
 /**
  * 인적사항의 테마색 꾸밈 (2026-11-29): 항목명 · 구분선 · 한마디 왼쪽 선(바탕에 맞춰 대비 보정),
- * 한마디 바탕(라이트는 9단계 중 가장 밝은 색, 다크는 가장 어두운 색)
+ * 한마디 바탕(라이트는 9단계 중 가장 밝은 색, 다크는 가장 어두운 색).
+ * 2026-12-11: 고른 색 1~5 를 차례로 항목명 · 구분선 / 큰 이름 / 한마디 선 / 한마디 바탕 / 저널 · 표정 테두리에 (PALETTE_ROLES).
+ * 글자 색(항목명 · 큰 이름)은 바탕에 맞춰 대비 보정, 한마디 바탕을 고르면 한마디 글자는 잘 보이는 쪽.
+ * 고르지 않은 자리는 예전 모양 그대로 (큰 이름 · 테두리는 사이트 기본 색 — null).
  */
 export function profileAccent(profile: CharacterProfile) {
   const color = themeColor(profile)
   const shades = themeShades(color)
+  const [label, name, line, quote, frame] = [0, 1, 2, 3, 4].map((i) => profile.palette[i] ?? null)
+  const labelBase = label ?? color
   return {
-    light: readableOn(color, '#ffffff'),
-    dark: readableOn(color, '#232323'),
-    quoteLight: shades[0],
-    quoteDark: shades[8],
+    light: readableOn(labelBase, '#ffffff'),
+    dark: readableOn(labelBase, '#232323'),
+    quoteLight: quote ?? shades[0],
+    quoteDark: quote ?? shades[8],
+    /** 한마디 글자 (바탕을 골랐을 때만) */
+    quoteInk: quote ? inkOn(quote) : null,
+    /** 한마디 왼쪽 선 (골랐을 때만 — 아니면 항목명 색) */
+    line: line,
+    nameLight: name ? readableOn(name, '#fafafa') : null,
+    nameDark: name ? readableOn(name, '#1a1a1a') : null,
+    frame: frame,
   }
 }
 

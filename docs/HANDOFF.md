@@ -230,6 +230,11 @@
 - 화면: `CharacterEditorPage`(시트 탭 숨김 — 저장된 내용에 시트가 있으면 남김), `SheetTab`(공유 제거 · 룰 파일 없으면 다시 등록 안내 없음), `Sidebar`(`sheetsOnly` 메뉴), `App`(`SheetsOpenOnly`), `RuleFilesCard`(계정 설정), `documents.ts`/`ruleStore.ts` 오류 문구.
 - 목업: Claude 아티팩트 "캐릭터 시트 닫기 — 실제 화면 목업"(지어낸 데이터, 브랜치 `sheet-closure`).
 
+**인적사항 개선 (2026-12-11, 마이그레이션 0010 — 사이트 배포 뒤 실행)**
+- 결정 내용은 CLAUDE.md 캐릭터 시트 줄 "인적사항 개선". 0010 전에는 공유하기 버튼을 눌러도 표가 없어 오류(다른 기능은 그대로).
+- 코드: `model.ts`(link · faces · `PALETTE_ROLES` · `profileAccent` · `linkHref`), `editor/ProfileTab.tsx`(`FacesEditor` · `LinkInput` · 색 자리 안내), `editor/ProfileView.tsx`(`LinkView` · `FacesView`), `editor/profileLayout.ts`(`accentStyle` 를 `.cp-layout` 에 · `nameStyle`), `profileShare.ts` · `editor/ProfileShareDialog.tsx` · `pages/SharedProfilePage.tsx`. 테스트 `profileUpgrade.test.tsx`. 0010 SQL 은 PGlite 로 12가지 경우 확인(저장소 밖 스크립트).
+- 목업: Claude 아티팩트 "인적사항 개선 — 실제 화면 목업"(지어낸 데이터, 브랜치 `profile-upgrade`).
+
 **룰 파일 암호 (사용자 요청, 2026-12-05)**
 - 룰 파일 · 암호 목록은 claude.ai 프로젝트 "ORarchive" 문서 `claude/rule-files.md` 에 있다(공개 저장소에는 적지 않음). 사용자가 물어보면 그 목록을 알려 주고, 룰 파일을 새로 만들거나 암호 · 버전을 바꾸면 그 문서도 고친다.
 

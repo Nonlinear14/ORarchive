@@ -236,7 +236,7 @@ describe('캐릭터 화면 (4-1)', () => {
     fireEvent.click(screen.getByRole('button', { name: '키 지우기' }))
     expect(screen.queryByRole('textbox', { name: '키' })).not.toBeInTheDocument()
 
-    const palette = screen.getByRole('group', { name: '시트 색 고르기' })
+    const palette = screen.getByRole('group', { name: '인적사항 색 고르기' })
     const shades = () =>
       within(palette)
         .getAllByRole('button', { pressed: undefined })
@@ -255,7 +255,7 @@ describe('캐릭터 화면 (4-1)', () => {
     shades()
       .slice(0, 4)
       .forEach((b) => fireEvent.click(b))
-    expect(within(palette).getByRole('button', { name: '직접 추가한 색 #112233 (시트 색 1)' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(palette).getByRole('button', { name: '직접 추가한 색 #112233 (1 항목명 · 구분선)' })).toHaveAttribute('aria-pressed', 'true')
     expect(shades()[5]).toBeDisabled()
     // 지우면 시트 색에서도 빠지고 + 버튼이 다시 나온다
     fireEvent.click(within(palette).getByRole('button', { name: '직접 추가한 색 #112233 지우기' }))
