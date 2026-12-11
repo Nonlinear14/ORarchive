@@ -424,7 +424,7 @@ describe('성장 자동 반영 (4-3)', () => {
   })
 })
 
-describe('새로 만들기 잠금 (2026-12-07, 0008)', () => {
+describe('시트 닫기 (2026-12-07 0008 · 2026-12-11 0009)', () => {
   const sheetOf = () => ({
     id: 'sh-1',
     ruleKey: 'test-rule',
@@ -443,9 +443,9 @@ describe('새로 만들기 잠금 (2026-12-07, 0008)', () => {
     withRule(fake, { manifest: { ...JSON.parse(manifest), copy: [{ label: '코코포 API 복사', commands: [] }] } })
     const row = await openSheetTab(fake, character('한서윤', { sheets: [sheetOf()] }))
     await waitFor(() => expect(document.querySelector('.sheet-frame')?.shadowRoot?.querySelector('[data-field="str"]')).toBeTruthy())
-    // 보기 화면: 공유 · 코코포 복사는 그대로
-    expect(screen.getByRole('button', { name: /공유하기/ })).toBeInTheDocument()
+    // 보기 화면: 코코포 복사는 그대로, 공유는 없음
     expect(screen.getByRole('button', { name: /코코포 API 복사/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /공유/ })).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: /편집/ }))
     expect(await screen.findByRole('button', { name: '버전 지우기' })).toBeEnabled()
@@ -468,14 +468,25 @@ describe('새로 만들기 잠금 (2026-12-07, 0008)', () => {
     })
   })
 
-  it('잠겨 있으면 시트가 없는 캐릭터에 안내만 보이고, 시나리오 기록은 추가되지만 시트에 반영은 없다', async () => {
+  it('닫혀 있으면 시트가 없는 캐릭터에는 시트 탭이 없고, 시나리오 기록은 추가되지만 시트에 반영은 없다', async () => {
     const fake = createFakeSupabase()
     fake.control.sheetPolicy = { locked: true, admin: false }
     withRule(fake)
-    const row = await openSheetTab(fake)
-    fireEvent.click(screen.getByRole('button', { name: /편집/ }))
-    expect(await screen.findByText('지금은 새 캐릭터 시트를 만들 수 없어요.')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /룰 추가/ })).toBeNull()
+    const row = fake.control.insertDocument({ type: 'character', title: '한서윤', content: character('한서윤') })
+    renderApp(`/characters/${row.id}`, { client: fake.client })
+    expect(await screen.findByRole('tab', { name: '인적사항' })).toBeInTheDocument()
+    await waitFor(() => expect(fake.control.rpcCalls).toContain('my_sheet_policy'))
+    expect(screen.getByRole('tab', { name: '시나리오 기록' })).toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: '캐릭터 시트' })).toBeNull()
+    cleanup()
+
+    // 새 캐릭터도 시트 탭 없이
+    const fake3 = createFakeSupabase()
+    fake3.control.sheetPolicy = { locked: true, admin: false }
+    renderApp('/characters/new', { client: fake3.client })
+    expect(await screen.findByRole('tab', { name: '인적사항' })).toBeInTheDocument()
+    await waitFor(() => expect(fake3.control.rpcCalls).toContain('my_sheet_policy'))
+    expect(screen.queryByRole('tab', { name: '캐릭터 시트' })).toBeNull()
     cleanup()
 
     // 시트가 있는 캐릭터: 시나리오 기록 추가는 되고 "시트에 반영"은 없다
@@ -497,7 +508,65 @@ describe('새로 만들기 잠금 (2026-12-07, 0008)', () => {
       expect((content.scenarios as { title: string }[]).map((x) => x.title)).toEqual(['안개 낀 도서관'])
       expect((content.sheets as { versions: unknown[] }[])[0].versions).toHaveLength(2)
     })
-    expect(row.id).toBeTruthy()
+  })
+
+  it('닫혀 있으면 마지막 시트를 지워도 저장 전까지는 탭이 남고, 저장하면 탭이 사라진다', async () => {
+    const fake = createFakeSupabase()
+    fake.control.sheetPolicy = { locked: true, admin: false }
+    withRule(fake)
+    const one = { ...sheetOf(), versions: [sheetOf().versions[0]] }
+    await openSheetTab(fake, character('한서윤', { sheets: [one] }))
+    fireEvent.click(await screen.findByRole('button', { name: /편집/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /시트 지우기/ }))
+    const dialog = screen.getByRole('dialog', { name: '시트를 지울까요?' })
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'delete sheet' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: '시트 지우기' }))
+    expect(await screen.findByText('지금은 캐릭터 시트를 쓸 수 없어요.')).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: '캐릭터 시트' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^저장/ }))
+    await waitFor(() => expect(screen.queryByRole('tab', { name: '캐릭터 시트' })).toBeNull())
+    expect(screen.getByRole('tab', { name: '인적사항' })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('닫혀 있으면 룰 파일이 없는 시트는 다시 등록하라고 하지 않는다', async () => {
+    const fake = createFakeSupabase()
+    fake.control.sheetPolicy = { locked: true, admin: false }
+    const sheet = { id: 'sh-1', ruleKey: 'gone', rule: '사라진 룰', versions: [{ id: 'v', name: '기본', values: { a: '1' } }], current: 'v' }
+    await openSheetTab(fake, character('한서윤', { sheets: [sheet] }))
+    expect(await screen.findByText('‘사라진 룰’ 시트는 지금 볼 수 없어요.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /룰 등록/ })).toBeNull()
+  })
+
+  it('닫혀 있으면 사이드바에 내 룰 관리가 없고 주소로 열면 계정 설정으로, 계정 설정에서 룰 파일을 지울 수 있다', async () => {
+    const fake = createFakeSupabase()
+    fake.control.sheetPolicy = { locked: true, admin: false }
+    withRule(fake)
+    renderApp('/settings/rules', { client: fake.client })
+    expect(await screen.findByRole('heading', { name: '계정 설정' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: '내 룰 관리' })).toBeNull()
+    const card = await screen.findByRole('region', { name: '내 룰 파일' })
+    expect(within(card).getByText('테스트 룰')).toBeInTheDocument()
+    fireEvent.click(within(card).getByRole('button', { name: '테스트 룰 룰 파일 지우기' }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: '룰 파일을 지울까요?' })).getByRole('button', { name: '지우기' }))
+    await waitFor(() => expect(fake.control.tables.rule_files).toHaveLength(0))
+    await waitFor(() => expect(screen.queryByRole('region', { name: '내 룰 파일' })).toBeNull())
+  })
+
+  it('관리자 · 열려 있으면 내 룰 관리 메뉴가 있고 계정 설정에 룰 파일 카드는 없다', async () => {
+    const fake = createFakeSupabase()
+    fake.control.sheetPolicy = { locked: true, admin: true }
+    withRule(fake)
+    renderApp('/settings/rules', { client: fake.client })
+    expect(await screen.findByRole('table', { name: '내 룰' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '내 룰 관리' })).toBeInTheDocument()
+    cleanup()
+    const fake2 = createFakeSupabase()
+    fake2.control.sheetPolicy = { locked: false, admin: false }
+    withRule(fake2)
+    renderApp('/settings', { client: fake2.client })
+    await waitFor(() => expect(fake2.control.rpcCalls).toContain('my_sheet_policy'))
+    expect(await screen.findByRole('link', { name: '내 룰 관리' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: '내 룰 파일' })).toBeNull()
   })
 
   it('관리자는 잠겨 있어도 룰 추가 · 버전 복사 · 시트에 반영을 쓴다', async () => {
@@ -532,7 +601,7 @@ describe('새로 만들기 잠금 (2026-12-07, 0008)', () => {
   })
 })
 
-describe('공유 (4-4)', () => {
+describe('공유 (4-4 — 2026-12-11 닫음)', () => {
   const sheetOf = () => ({
     id: 'sh-1',
     ruleKey: 'test-rule',
@@ -543,90 +612,23 @@ describe('공유 (4-4)', () => {
     ],
     current: 'v1',
   })
-  const shareRows = (fake: Fake) =>
-    fake.control.tables.shared_sheets as {
-      id: string
-      sheet_id: string
-      version_id: string
-      payload: {
-        character: { name: string }
-        version: { name: string; values: Record<string, unknown> }
-        rule: { template: string; copy?: { label: string }[] }
-      }
-    }[]
 
-  it('공유하기 → 그 버전만 사본으로 저장, 링크 · 지금 내용으로 바꾸기 · 공유 해제', async () => {
-    const fake = createFakeSupabase()
-    withRule(fake)
-    const v = resolveCharacter(newCharacterContent(), '')
-    const profile = setFieldValue(setFieldValue(v.profile, 'name', '한서윤'), 'saying', '오늘도 무사히.')
-    const row = fake.control.insertDocument({
-      type: 'character',
-      title: '한서윤',
-      content: characterContent({ sheets: [sheetOf()] }, { profile, scenarios: [], rules: [] }),
-    })
-    renderApp(`/characters/${row.id}`, { client: fake.client })
-    fireEvent.click(await screen.findByRole('tab', { name: '캐릭터 시트' }))
-    // 내 룰 관리 링크는 시트 탭에 없다
-    await waitFor(() => expect(document.querySelector('.sheet-frame')?.shadowRoot?.querySelector('[data-field="str"]')).toBeTruthy())
-    expect(within(document.querySelector<HTMLElement>('.sheet-tab')!).queryByRole('link', { name: '내 룰 관리' })).not.toBeInTheDocument()
-    const shareBtn = await screen.findByRole('button', { name: /공유하기/ })
-    await waitFor(() => expect(shareBtn).toBeEnabled())
-    fireEvent.click(shareBtn)
-    let dialog = screen.getByRole('dialog', { name: '시트 공유' })
-    expect(within(dialog).getByText(/링크를 아는 누구나 로그인 없이 볼 수 있어요/)).toBeInTheDocument()
-    fireEvent.click(within(dialog).getByRole('button', { name: '공유하기' }))
-    await waitFor(() => expect(shareRows(fake)).toHaveLength(1))
-    const saved = shareRows(fake)[0]
-    expect(saved).toMatchObject({ sheet_id: 'sh-1', version_id: 'v1' })
-    expect(saved.payload.character.name).toBe('한서윤')
-    expect(saved.payload.version).toEqual({ name: '기본', values: { str: '8' } })
-    expect(saved.payload.rule.template).toContain('data-field="str"')
-    expect(saved.payload.rule.copy?.[0].label).toBe('코코포 API 복사')
-    expect(await within(dialog).findByDisplayValue(new RegExp(`/share/${saved.id}$`))).toBeInTheDocument()
-    fireEvent.click(within(dialog).getByRole('button', { name: '닫기' }))
-    expect(screen.getByRole('button', { name: /공유 중/ })).toBeInTheDocument()
-
-    // 다른 버전은 따로 (공유 전)
-    fireEvent.change(screen.getByRole('combobox', { name: '버전' }), { target: { value: 'v2' } })
-    expect(await screen.findByRole('button', { name: /공유하기/ })).toBeInTheDocument()
-    fireEvent.change(screen.getByRole('combobox', { name: '버전' }), { target: { value: 'v1' } })
-
-    // 지금 내용으로 바꾸기: 편집 · 저장 뒤
-    fireEvent.click(screen.getByRole('button', { name: /^편집/ }))
-    expect(screen.getByRole('button', { name: /공유 중/ })).toBeDisabled()
-    await waitFor(() => expect(q<HTMLInputElement>('[data-field="str"]').readOnly).toBe(false))
-    fireEvent.input(q('[data-field="str"]'), { target: { value: '9' } })
-    fireEvent.click(screen.getByRole('button', { name: /^저장/ }))
-    await waitFor(() => expect(screen.getByRole('button', { name: /공유 중/ })).toBeEnabled())
-    expect(shareRows(fake)[0].payload.version.values.str).toBe('8')
-    fireEvent.click(screen.getByRole('button', { name: /공유 중/ }))
-    dialog = screen.getByRole('dialog', { name: '시트 공유' })
-    fireEvent.click(within(dialog).getByRole('button', { name: '지금 내용으로 바꾸기' }))
-    await waitFor(() => expect(shareRows(fake)[0].payload.version.values.str).toBe('9'))
-
-    // 공유 해제 (한 번 더 확인)
-    fireEvent.click(within(dialog).getByRole('button', { name: '공유 해제' }))
-    fireEvent.click(within(within(dialog).getByRole('group', { name: '공유 해제 확인' })).getByRole('button', { name: '공유 해제' }))
-    await waitFor(() => expect(shareRows(fake)).toHaveLength(0))
-    expect(await screen.findByRole('button', { name: /공유하기/ })).toBeInTheDocument()
+  it('공유하기는 어느 계정에도 없다 (관리자 · 시트가 열려 있어도, 2026-12-11 닫음)', async () => {
+    for (const policy of [{ locked: true, admin: true }, { locked: false, admin: false }]) {
+      const fake = createFakeSupabase()
+      fake.control.sheetPolicy = policy
+      withRule(fake)
+      await openSheetTab(fake, character('한서윤', { sheets: [sheetOf()] }))
+      await waitFor(() => expect(document.querySelector('.sheet-frame')).toBeTruthy())
+      expect(screen.queryByRole('button', { name: /공유/ })).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: /편집/ }))
+      expect(await screen.findByRole('button', { name: /시트 지우기/ })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /공유/ })).toBeNull()
+      cleanup()
+    }
   })
 
-  it('버전을 지우고 저장하면 그 버전의 공유도 해제된다', async () => {
-    const fake = createFakeSupabase()
-    withRule(fake)
-    const row = await openSheetTab(fake, character('한서윤', { sheets: [sheetOf()] }))
-    fake.control.tables.shared_sheets.push(
-      { id: 'share-a', owner_id: 'user-1', document_id: row.id, sheet_id: 'sh-1', version_id: 'v1', payload: {}, updated_at: '2026-11-30T00:00:00Z' },
-      { id: 'share-b', owner_id: 'user-1', document_id: row.id, sheet_id: 'sh-1', version_id: 'v2', payload: {}, updated_at: '2026-11-30T00:00:00Z' },
-    )
-    fireEvent.click(screen.getByRole('button', { name: /편집/ }))
-    fireEvent.click(await screen.findByRole('button', { name: '버전 지우기' }))
-    fireEvent.click(within(screen.getByRole('dialog', { name: '버전을 지울까요?' })).getByRole('button', { name: '버전 지우기' }))
-    fireEvent.click(screen.getByRole('button', { name: /^저장/ }))
-    await waitFor(() => expect(shareRows(fake).map((r) => r.id)).toEqual(['share-b']))
-  })
-
+  // 서버(0009)는 get_shared_sheet 가 늘 null 을 돌려 "공유가 끝났거나 없는 링크예요." — 화면은 예전 공유 사본도 그대로 그릴 수 있게 둔다
   it('공유 페이지: 로그인 없이 인적사항 + 그 버전의 시트, 없는 링크는 안내', async () => {
     const fake = createFakeSupabase()
     const doc = fake.control.insertDocument({ type: 'character', title: '한서윤', content: character('한서윤') })

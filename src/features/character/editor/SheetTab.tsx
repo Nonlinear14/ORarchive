@@ -7,8 +7,6 @@ import { buildCcfolia, readCopyDefs } from '../../sheet/ccfolia'
 import type { RuleTable } from '../../sheet/formula'
 import { RuleRegisterDialog } from '../../sheet/RuleRegisterDialog'
 import { toneFor, useRuleFiles, type RuleFileFull, type RuleFileMeta } from '../../sheet/ruleStore'
-import { ShareDialog } from '../../sheet/ShareDialog'
-import { useShares, SHARE_FORMAT, type SharePayload } from '../../sheet/shareStore'
 import { SheetFrame } from '../../sheet/SheetFrame'
 import { analyzeTemplate, computeSheet, type SheetValues } from '../../sheet/sheetSpec'
 import '../../sheet/sheet.css'
@@ -33,14 +31,16 @@ import {
  * 캐릭터 시트 탭 (4-2, 2026-11-29): 룰마다 시트 하나 (작은 룰 탭), 편집 화면에서 "+ 룰 추가".
  * 보기 · 편집 · 수동 저장은 캐릭터 화면과 같다. 룰 파일이 계정에서 지워졌으면 값은 그대로 두고 안내만.
  * 4-3 (2026-11-30): 룰 탭 오른쪽에 버전(고르기 · 편집에서 이름 · 복사 · 지우기), 오른쪽 끝에 룰 파일의 복사 버튼
- * (코코포리아, 룰 파일 copy) · 공유하기(4-4) · 룰 추가 · 시트 지우기(`delete sheet`) — 한 줄(좁으면 아래로 넘어감).
+ * (코코포리아, 룰 파일 copy) · 룰 추가 · 시트 지우기(`delete sheet`) — 한 줄(좁으면 아래로 넘어감).
+ * 공유하기(4-4)는 2026-12-11 에 닫음 (0009 — 모든 계정, 공유 사본도 지움).
  * 내 룰 관리 링크는 시트 탭에 두지 않는다 (사이드바 설정 > 내 룰 관리, 2026-11-30).
  * 보기 화면에서 다른 버전을 고르면 열어 보기만 한다 (저장 값 current 는 편집 화면에서 고를 때만 바뀜).
  * 새로 만들기 잠금 (2026-12-07, 0008 — `sheetPolicy.ts`): canCreate 가 false 면 룰 추가 · 버전 복사를 숨기고
- * 룰 등록을 마쳐도 시트를 만들지 않는다. 이미 있는 시트의 수정 · 버전 이름 · 지우기 · 공유 · 코코포 복사는 그대로.
+ * 룰 등록을 마쳐도 시트를 만들지 않는다. 이미 있는 시트의 수정 · 버전 이름 · 지우기 · 코코포 복사는 그대로.
+ * 시트 닫기 (2026-12-11, 0009): 닫혀 있으면 시트가 없는 캐릭터에는 이 탭이 없고 (CharacterEditorPage),
+ * 룰 파일이 계정에 없는 시트는 다시 등록할 수 없으니 "지금은 볼 수 없어요"만 보인다.
  */
 export function SheetTab({
-  documentId,
   sheets,
   profile,
   editing,
@@ -48,8 +48,6 @@ export function SheetTab({
   onChange,
   onToast,
 }: {
-  /** 저장된 캐릭터 문서 id (새 캐릭터는 null — 공유 없음) */
-  documentId: string | null
   sheets: CharacterSheet[]
   profile: CharacterProfile
   editing: boolean
@@ -69,8 +67,6 @@ export function SheetTab({
   const selected = sheets.find((s) => s.id === picked) ?? sheets[0]
   const meta = selected ? ruleFiles.rules.find((r) => r.key === selected.ruleKey) : undefined
   const loaded = useRuleFull(meta, ruleFiles.getFull, ruleFiles.status)
-  const shares = useShares(documentId)
-  const [sharing, setSharing] = useState(false)
 
   const add = (rule: RuleFileMeta) => {
     if (!canCreate) return
@@ -86,8 +82,8 @@ export function SheetTab({
       <div className="cp-sheet-empty">
         {!canCreate ? (
           <>
-            <strong>지금은 새 캐릭터 시트를 만들 수 없어요.</strong>
-            <span>캐릭터 시트 만들기를 잠시 막아 두었어요. 인적사항과 시나리오 기록은 그대로 쓸 수 있어요.</span>
+            <strong>지금은 캐릭터 시트를 쓸 수 없어요.</strong>
+            <span>인적사항과 시나리오 기록은 그대로 쓸 수 있어요.</span>
           </>
         ) : none ? (
           <>
@@ -132,19 +128,6 @@ export function SheetTab({
       )
     } catch {
       onToast('코코포리아 말을 만들지 못했어요.', 'error')
-    }
-  }
-
-  const share = shares.rows.find((r) => r.sheet_id === selected.id && r.version_id === version.id) ?? null
-  const payload = (): SharePayload => {
-    if (!file) throw new Error('룰 파일을 불러온 뒤에 공유할 수 있어요.')
-    return {
-      format: SHARE_FORMAT,
-      v: 1,
-      character: { name: who.name, profile },
-      rule: { key: file.key, name: file.name, fileVersion: file.version, template: file.template, styles: file.styles, tables, copy: copyDefs },
-      version: { name: version.name.trim() || '이름 없는 버전', values },
-      colors: sheetColors(profile),
     }
   }
 
@@ -212,17 +195,6 @@ export function SheetTab({
               <Icon name="copy" /> {d.label}
             </button>
           ))}
-          {documentId && (
-            <button
-              type="button"
-              className={`btn small${share ? ' is-shared' : ''}`}
-              disabled={editing || !file || shares.status !== 'ready'}
-              title={editing ? '저장한 뒤에 공유할 수 있어요' : undefined}
-              onClick={() => setSharing(true)}
-            >
-              <Icon name="link" /> {share ? '공유 중' : '공유하기'}
-            </button>
-          )}
           {editing && canCreate && <AddRule rules={ruleFiles.rules} sheets={sheets} onAdd={add} onRegister={() => setRegistering(true)} compact />}
           {editing && (
             <button type="button" className="btn small danger" onClick={() => setRemoving(true)}>
@@ -237,6 +209,7 @@ export function SheetTab({
         loaded={loaded}
         colors={sheetColors(profile)}
         editing={editing}
+        canRegister={canCreate}
         onRegister={() => setRegistering(true)}
         onValues={(next) => onChange(setSheetValues(sheets, selected.id, next))}
       />
@@ -257,28 +230,6 @@ export function SheetTab({
             onChange(removeSheet(sheets, selected.id))
             setPicked(null)
             setRemoving(false)
-          }}
-        />
-      )}
-      {sharing && documentId && shares.repo && (
-        <ShareDialog
-          title={`${file?.name ?? selected.rule} · ${version.name.trim() || '이름 없는 버전'}`}
-          share={share}
-          onClose={() => setSharing(false)}
-          onShare={async () => {
-            await shares.repo!.create(documentId, selected.id, version.id, payload())
-            await shares.reload()
-          }}
-          onRefresh={async () => {
-            await shares.repo!.refresh(share!.id, payload())
-            await shares.reload()
-            onToast('링크 내용을 지금 내용으로 바꿨어요.')
-          }}
-          onUnshare={async () => {
-            await shares.repo!.remove(share!.id)
-            await shares.reload()
-            setSharing(false)
-            onToast('공유를 해제했어요.')
           }}
         />
       )}
@@ -507,6 +458,7 @@ function SheetBody({
   loaded,
   colors,
   editing,
+  canRegister,
   onRegister,
   onValues,
 }: {
@@ -515,6 +467,8 @@ function SheetBody({
   loaded: Loaded
   colors: string[]
   editing: boolean
+  /** 룰 파일을 다시 등록할 수 있는지 (시트가 닫혀 있으면 못 함, 0009) */
+  canRegister: boolean
   onRegister(): void
   onValues(values: SheetValues): void
 }) {
@@ -527,13 +481,18 @@ function SheetBody({
       </div>
     )
   if (loaded.state === 'missing')
-    return (
+    return canRegister ? (
       <div className="cp-sheet-empty">
         <strong>‘{sheet.rule}’ 룰 파일이 없어요. 다시 등록하면 보여요.</strong>
         <span>이 캐릭터에 적어 둔 시트 값은 그대로 남아 있어요.</span>
         <button type="button" className="btn" onClick={onRegister}>
           <Icon name="plus" /> 룰 등록
         </button>
+      </div>
+    ) : (
+      <div className="cp-sheet-empty">
+        <strong>‘{sheet.rule}’ 시트는 지금 볼 수 없어요.</strong>
+        <span>이 룰의 룰 파일이 계정에 없어요. 이 캐릭터에 적어 둔 시트 값은 그대로 남아 있어요.</span>
       </div>
     )
   const file = loaded.file

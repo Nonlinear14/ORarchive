@@ -91,6 +91,8 @@ export class RepositoryError extends Error {
 /** DB 제한(마이그레이션 0005, 2026-11-30)에 걸린 오류는 알아들을 수 있는 말로 */
 export function documentErrorMessage(error: { message: string; code?: string }): string {
   if (isQuotaError(error)) return QUOTA_MESSAGE
+  // 캐릭터 시트 닫기 (0009, 2026-12-11): 새 시트 · 새 버전을 더한 저장 — 고친 내용은 이 기기에 남는다
+  if (error.code === 'ORS01') return '지금은 캐릭터 시트를 새로 만들거나 버전을 복사할 수 없어요. 더한 시트 · 버전을 지운 뒤 다시 저장해 주세요.'
   if (error.code === '54000') return '문서는 계정당 1,000개까지 만들 수 있어요. 휴지통을 비우거나 쓰지 않는 문서를 지워 주세요.'
   if (error.code === '23514' && /documents_content_size/.test(error.message)) return '문서가 너무 커서 저장할 수 없어요 (10MB 까지). 이미지를 줄이거나 문서를 나눠 주세요.'
   return error.message

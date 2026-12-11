@@ -46,6 +46,8 @@ function fail(error: { message: string; code?: string }): never {
     throw new RepositoryError(QUOTA_MESSAGE, error.code)
   }
   if (error.code === '54000') throw new RepositoryError('룰 파일은 50개까지 등록할 수 있어요.', error.code)
+  // 시트 닫기 (0009): 관리자가 아니면 새로 등록 · 바꾸기를 서버가 막는다
+  if (error.code === '42501') throw new RepositoryError('지금은 룰 파일을 등록할 수 없어요.', error.code)
   throw new RepositoryError(error.message, error.code)
 }
 

@@ -224,6 +224,12 @@
 - 잠금 풀기 · 다시 잠그기: `update public.app_settings set sheet_creation_locked = false;`(풀기) / `true`(잠그기) — 배포 없이 바뀜(열려 있던 화면은 새로고침 뒤).
 - 코드: `src/features/sheet/sheetPolicy.ts`(`my_sheet_policy()` → `{ locked, admin }`, 같은 계정이면 한 번만 읽음, 읽는 중 · 실패면 막아 둠, 함수가 없으면 막지 않음), `SheetTab` 의 `canCreate`, `CharacterEditorPage` 가 `onApply` 를 넘기지 않아 "시트에 반영"이 숨음. 화면에서만 막는다(시트는 캐릭터 문서 JSON 안). 테스트 `sheetUi.test.tsx` "새로 만들기 잠금".
 
+**캐릭터 시트 닫기 (2026-12-11, 마이그레이션 0009 — 0008 다음에 실행)**
+- 결정 내용은 CLAUDE.md 캐릭터 시트 줄 "시트 닫기". 0008 스위치(`app_settings.sheet_creation_locked`)를 그대로 쓴다 — 풀면 시트 · 룰 관리는 돌아오지만 공유는 돌아오지 않음.
+- 서버: `sheets_closed()`(잠금 + 관리자 아님), `documents_sheet_closure` 트리거(새 시트 · 버전 id → `ORS01`), 룰 파일 restrictive insert · update 정책, 공유 사본 삭제 + 정책 제거 + `get_shared_sheet` null. 트리거는 PGlite 로 22가지 경우를 확인함(저장소 밖 스크립트).
+- 화면: `CharacterEditorPage`(시트 탭 숨김 — 저장된 내용에 시트가 있으면 남김), `SheetTab`(공유 제거 · 룰 파일 없으면 다시 등록 안내 없음), `Sidebar`(`sheetsOnly` 메뉴), `App`(`SheetsOpenOnly`), `RuleFilesCard`(계정 설정), `documents.ts`/`ruleStore.ts` 오류 문구.
+- 목업: Claude 아티팩트 "캐릭터 시트 닫기 — 실제 화면 목업"(지어낸 데이터, 브랜치 `sheet-closure`).
+
 **룰 파일 암호 (사용자 요청, 2026-12-05)**
 - 룰 파일 · 암호 목록은 claude.ai 프로젝트 "ORarchive" 문서 `claude/rule-files.md` 에 있다(공개 저장소에는 적지 않음). 사용자가 물어보면 그 목록을 알려 주고, 룰 파일을 새로 만들거나 암호 · 버전을 바꾸면 그 문서도 고친다.
 

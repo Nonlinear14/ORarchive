@@ -5,6 +5,7 @@ import { useAuth } from '../lib/auth/context'
 import { QUOTA_WARN_RATIO, formatBytes, usageRatio, useStorageUsage } from '../lib/storageQuota'
 import { toggleTheme, useTheme } from '../lib/theme'
 import { navSections, type NavSection } from '../routes'
+import { useCanCreateSheet } from '../features/sheet/sheetPolicy'
 import { Icon } from './Icon'
 import './Sidebar.css'
 
@@ -24,9 +25,11 @@ function ThemeToggle() {
 }
 
 function SubLinks({ section }: { section: NavSection }) {
+  // 내 룰 관리는 캐릭터 시트가 열려 있을 때만 (닫혀 있으면 관리자만, 0009)
+  const { canCreate } = useCanCreateSheet()
   return (
     <>
-      {section.children?.map((route) => (
+      {section.children?.filter((route) => !route.sheetsOnly || canCreate).map((route) => (
         <NavLink key={route.path} to={route.path} end className="nav-sub" title={route.label}>
           <span>{route.label}</span>
         </NavLink>

@@ -7,6 +7,8 @@ export interface NavRoute {
   /** 페이지 헤딩 위 영문 eyebrow */
   eyebrow: string
   description: string
+  /** 캐릭터 시트가 열려 있을 때만 메뉴에 보임 (시트 닫기 · 0009 — 닫혀 있으면 관리자만) */
+  sheetsOnly?: boolean
 }
 
 /** 사이드바 상위 메뉴. 하위 메뉴가 있으면 제목 역할만 하고, 없으면 제목을 눌러 route 로 이동한다 */
@@ -123,6 +125,7 @@ export const navSections: NavSection[] = [
         icon: 'library',
         eyebrow: 'SETTING / RULES',
         description: '관리자에게 받은 룰 파일을 등록하고 칩 색을 정하세요.',
+        sheetsOnly: true,
       },
     ],
   },

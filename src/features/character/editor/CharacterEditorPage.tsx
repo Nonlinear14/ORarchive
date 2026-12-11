@@ -28,7 +28,6 @@ import {
   themeColor,
   applyGrowth,
   currentVersion,
-  type CharacterSheet,
   type CharacterView,
   type GrowthItem,
   type ScenarioRecord,
@@ -39,8 +38,6 @@ import { ProfileView } from './ProfileView'
 import { useCanCreateSheet } from '../../sheet/sheetPolicy'
 import { ScenarioTab } from './ScenarioTab'
 import { SheetTab } from './SheetTab'
-import { createShareRepository } from '../../sheet/shareStore'
-import type { FolioClient } from '../../../lib/supabase'
 import { useGrowthTargets } from './useGrowthTargets'
 import { useRuleFiles } from '../../sheet/ruleStore'
 
@@ -68,18 +65,6 @@ interface EditorProps {
   children?: ReactNode
 }
 
-/** 저장한 뒤: 지운 시트 · 버전의 공유를 함께 해제 (4-4). 실패해도 다음 저장 때 다시 해 본다 */
-async function unshareRemoved(client: FolioClient, documentId: string, sheets: CharacterSheet[]) {
-  try {
-    const repo = createShareRepository(client)
-    const rows = await repo.listForDocument(documentId)
-    const alive = new Set(sheets.flatMap((s) => s.versions.map((v) => `${s.id}/${v.id}`)))
-    await Promise.all(rows.filter((r) => !alive.has(`${r.sheet_id}/${r.version_id}`)).map((r) => repo.remove(r.id)))
-  } catch {
-    // 공유 정리는 다음 저장 때 다시
-  }
-}
-
 /** 캐릭터 화면: 보기(캐릭터 삭제 · 편집) ↔ 편집(취소 · 저장). 인적사항 · 캐릭터 시트(룰별, 4-2) · 시나리오 기록 */
 function CharacterEditor({ doc, draft, status, isNew, dirty, editing, edit, save, onStartEdit, onCancel, onDelete, children }: EditorProps) {
   const view = useMemo(() => resolveCharacter(draft.content, draft.title), [draft.content, draft.title])
@@ -89,7 +74,6 @@ function CharacterEditor({ doc, draft, status, isNew, dirty, editing, edit, save
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const ruleFiles = useRuleFiles()
-  const { client } = useAuth()
   // 시트는 시트를 고칠 때만 저장 값에 쓴다 (저장된 값은 사용자가 고칠 때만 바꾼다)
   const update = (next: Partial<Pick<CharacterView, 'profile' | 'scenarios' | 'sheets'>>) => {
     const merged = { ...view, ...next }
@@ -98,6 +82,12 @@ function CharacterEditor({ doc, draft, status, isNew, dirty, editing, edit, save
   const growthSheets = useGrowthTargets(view.sheets)
   // 새로 만들기 잠금 (2026-12-07, 0008): 관리자가 아니면 시트 추가 · 버전 복사 · 성장 반영(새 버전)을 숨긴다
   const { canCreate } = useCanCreateSheet()
+  // 시트 닫기 (2026-12-11, 0009): 닫혀 있으면 시트가 있는(있던) 캐릭터에만 시트 탭을 둔다
+  // (편집 중 마지막 시트를 지워도 저장 전까지는 탭이 남아 취소로 되돌릴 수 있게 저장된 내용도 본다)
+  const savedHasSheets = useMemo(() => !isNew && resolveCharacter(doc.content, doc.title).sheets.length > 0, [isNew, doc.content, doc.title])
+  const showSheetTab = canCreate || view.sheets.length > 0 || savedHasSheets
+  const tabs = TABS.filter(([key]) => key !== 'sheet' || showSheetTab)
+  const shownTab: Tab = tab === 'sheet' && !showSheetTab ? 'profile' : tab
   // 성장 반영 (4-3): 지금 버전을 복사해 값을 더한 새 버전 + 기록에 무엇을 얼마나 반영했는지
   const applyScenarioGrowth = (record: ScenarioRecord, sheetId: string, items: GrowthItem[]) => {
     const g = growthSheets.find((x) => x.sheetId === sheetId)
@@ -129,7 +119,6 @@ function CharacterEditor({ doc, draft, status, isNew, dirty, editing, edit, save
     setBusy(false)
     if (ok) {
       show('저장했어요.')
-      if (!isNew && client) void unshareRemoved(client, doc.id, view.sheets)
     }
     // 저장된 문서의 저장 실패 · 충돌은 머리 아래 안내(SyncNotices)가 알린다
     else if (isNew) show('저장하지 못했어요. 고친 내용은 이 화면에 그대로 있어요.', 'error')
@@ -211,13 +200,13 @@ function CharacterEditor({ doc, draft, status, isNew, dirty, editing, edit, save
         </div>
       )}
       <div className="char-tabs" role="tablist" aria-label="캐릭터 화면">
-        {TABS.map(([key, label]) => (
+        {tabs.map(([key, label]) => (
           <button
             key={key}
             type="button"
             role="tab"
             id={`char-tab-${key}`}
-            aria-selected={tab === key}
+            aria-selected={shownTab === key}
             aria-controls={`char-panel-${key}`}
             onClick={() => setTab(key)}
           >
@@ -225,12 +214,11 @@ function CharacterEditor({ doc, draft, status, isNew, dirty, editing, edit, save
           </button>
         ))}
       </div>
-      <div role="tabpanel" id={`char-panel-${tab}`} aria-labelledby={`char-tab-${tab}`}>
-        {tab === 'profile' &&
+      <div role="tabpanel" id={`char-panel-${shownTab}`} aria-labelledby={`char-tab-${shownTab}`}>
+        {shownTab === 'profile' &&
           (editing ? <ProfileTab profile={view.profile} onChange={(profile) => update({ profile })} /> : <ProfileView profile={view.profile} />)}
-        {tab === 'sheet' && (
+        {shownTab === 'sheet' && (
           <SheetTab
-            documentId={isNew ? null : doc.id}
             sheets={view.sheets}
             profile={view.profile}
             editing={editing}
@@ -239,7 +227,7 @@ function CharacterEditor({ doc, draft, status, isNew, dirty, editing, edit, save
             onToast={show}
           />
         )}
-        {tab === 'scenario' && (
+        {shownTab === 'scenario' && (
           <ScenarioTab
             scenarios={view.scenarios}
             rules={scenarioRules}

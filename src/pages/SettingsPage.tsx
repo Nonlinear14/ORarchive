@@ -20,6 +20,7 @@ import {
 } from '../lib/themeColors'
 import { NICKNAME_MAX, avatarUrl, displayName, validateNickname } from '../lib/auth/helpers'
 import { CONTACT_EMAIL, REPORT_FORM_URL } from './legal/legalInfo'
+import { RuleFilesCard } from '../features/sheet/RuleFilesCard'
 import './SettingsPage.css'
 
 function ProfileCard() {
@@ -465,6 +466,7 @@ export function SettingsPage() {
         <SyncCard />
         <LegalCard />
         <DangerCard />
+        <RuleFilesCard />
       </div>
     </>
   )

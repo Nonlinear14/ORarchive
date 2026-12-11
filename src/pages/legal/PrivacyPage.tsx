@@ -1,5 +1,5 @@
 import { LegalLayout, Mail } from './LegalLayout'
-import { EFFECTIVE_DATE } from './legalInfo'
+import { EFFECTIVE_DATE, REVISED_DATE } from './legalInfo'
 
 /** 개인정보 처리방침 (`/privacy`, 5단계 · 2026-11-30) */
 export default function PrivacyPage() {
@@ -16,7 +16,7 @@ export default function PrivacyPage() {
             <b>프로필:</b> 닉네임(처음에는 Google 이름으로 만들어지고 직접 바꿀 수 있음), 화면 색 설정
           </li>
           <li>
-            <b>이용자가 만든 자료:</b> 핸드아웃 · 롤꾸코드 · 로그 · 캐릭터 문서, 등록한 룰 파일(검사 · 정리한 틀과 설정만 — 원본 ZIP과 암호는 저장하지 않음), 공유 사본
+            <b>이용자가 만든 자료:</b> 핸드아웃 · 롤꾸코드 · 로그 · 캐릭터 문서, 등록한 룰 파일(검사 · 정리한 틀과 설정만 — 원본 ZIP과 암호는 저장하지 않음)
           </li>
           <li>
             <b>자동으로 생기는 정보:</b> 로그인 상태 정보, 서버 접속 기록(IP 주소, 브라우저 정보, 접속 시각)
@@ -29,14 +29,13 @@ export default function PrivacyPage() {
         <ul>
           <li>로그인과 본인 확인, 계정 관리</li>
           <li>문서 저장과 기기 간 동기화</li>
-          <li>이용자가 만든 공유 링크 제공</li>
           <li>신고 처리, 부정 이용 방지, 문의 답변</li>
         </ul>
       </section>
       <section>
         <h2>3. 보관 기간과 삭제</h2>
         <ul>
-          <li>계정을 삭제할 때까지 보관합니다. 계정을 삭제하면 프로필 · 문서 · 룰 파일 · 공유 사본이 서버에서 바로 지워집니다.</li>
+          <li>계정을 삭제할 때까지 보관합니다. 계정을 삭제하면 프로필 · 문서 · 룰 파일이 서버에서 바로 지워집니다.</li>
           <li>휴지통의 문서는 이용자가 비우거나 계정을 삭제할 때까지 남습니다.</li>
           <li>서버 접속 기록은 아래 서비스 제공 업체의 정책에 따라 짧은 기간 보관된 뒤 지워집니다.</li>
           <li>법령이 보관을 요구하는 정보는 그 기간 동안 보관합니다.</li>
@@ -44,10 +43,7 @@ export default function PrivacyPage() {
       </section>
       <section>
         <h2>4. 다른 사람에게 제공</h2>
-        <p>
-          개인정보를 다른 사람에게 주지 않습니다. 다만 이용자가 &ldquo;공유하기&rdquo;를 누른 캐릭터 시트(캐릭터 이름 · 인적사항 · 그 버전의 시트)는
-          링크를 아는 누구나 볼 수 있습니다. 공유 페이지에는 이메일 · 닉네임 같은 만든 사람의 정보가 나오지 않습니다. 법령에 따른 요청이 있을 때는 예외로 합니다.
-        </p>
+        <p>개인정보를 다른 사람에게 주지 않습니다. 법령에 따른 요청이 있을 때는 예외로 합니다.</p>
       </section>
       <section>
         <h2>5. 처리를 맡기는 업체와 국외 이전</h2>
@@ -115,7 +111,7 @@ export default function PrivacyPage() {
         <ul>
           <li>데이터베이스는 본인 계정의 자료만 읽고 쓸 수 있게 막혀 있습니다.</li>
           <li>모든 통신은 HTTPS로 암호화합니다. 비밀번호는 받지 않습니다(Google 로그인만 사용).</li>
-          <li>공유 페이지와 룰 파일은 화면에 그리기 전에 스크립트 · 외부 연결을 걸러 냅니다.</li>
+          <li>룰 파일은 화면에 그리기 전에 스크립트 · 외부 연결을 걸러 냅니다.</li>
         </ul>
       </section>
       <section>
@@ -138,6 +134,7 @@ export default function PrivacyPage() {
       <section>
         <h2>부칙</h2>
         <p>이 방침은 {EFFECTIVE_DATE}부터 시행합니다.</p>
+        <p>{REVISED_DATE} 개정: 캐릭터 시트 공유 기능을 닫으며 공유 사본 · 공유 링크에 관한 내용을 뺐습니다.</p>
       </section>
     </LegalLayout>
   )
