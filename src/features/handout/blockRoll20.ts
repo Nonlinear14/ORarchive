@@ -61,8 +61,11 @@ function blockHtml(block: LayoutBlock, align: Align, contentWidth: number): stri
     return `<div style="${NO_BORDER}margin:0;padding:0;height:${block.height}px;line-height:1px;font-size:1px;overflow:hidden;">&nbsp;</div>`
   const margin = `margin:${block.marginTop ?? 0}px 0 ${block.marginBottom ?? 0}px;`
   const image = blockImage(block)
-  if (image)
-    return `<p style="${NO_BORDER}${margin}padding:0;text-align:center;line-height:0;"><img src="${escapeHtml(image.url)}" alt="${escapeHtml(image.alt)}" width="100%" style="${inline(imageCss())}"></p>`
+  if (image) {
+    const width = block.widthPercent ?? 100
+    const imgAlign = block.align ?? 'center'
+    return `<p style="${NO_BORDER}${margin}padding:0;text-align:${imgAlign};line-height:0;"><img src="${escapeHtml(image.url)}" alt="${escapeHtml(image.alt)}" width="${width}%" style="${inline(imageCss(width, imgAlign))}"></p>`
+  }
   if (block.rule) {
     // 장식은 실제 요소로: 선의 조각(선분 · 점)을 표 칸으로 하나씩 그린다
     const { color } = block.rule

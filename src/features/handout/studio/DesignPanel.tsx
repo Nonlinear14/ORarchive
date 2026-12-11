@@ -11,6 +11,8 @@ import {
   MAX_FONT_SIZE,
   MAX_THICKNESS,
   MIN_FONT_SIZE,
+  MIN_IMAGE_WIDTH,
+  MAX_IMAGE_WIDTH,
   MIN_RULE_LENGTH,
   MIN_THICKNESS,
   MAX_SPACE,
@@ -25,7 +27,7 @@ import {
   VALIGNS,
 } from '../layout'
 import type { RunKey, RunStyle, ToggleKey } from '../richText'
-import { removeBlock, setBackground, setBlockValign, setSpaceHeight, setBlockImage, setBlockRule, setBlockStyle, type LayoutEdit } from '../layoutEdits'
+import { removeBlock, setBackground, setBlockValign, setSpaceHeight, setBlockImage, setBlockImageLayout, setBlockRule, setBlockStyle, type LayoutEdit } from '../layoutEdits'
 import { normalizeHex, validateImageUrl, type HandoutImage } from '../model'
 
 /** 이미지에서 사용자가 고친 부분. url 은 validateImageUrl 로 검사한 주소 */
@@ -520,6 +522,51 @@ function ImageForm({ image, onApply, onRemove }: {
   )
 }
 
+/** 이미지 너비(블록 폭의 %) · 가로 정렬 — 2026-12-11 */
+function ImageLayoutTools({ block, editAll }: { block: Extract<LayoutBlock, { type: 'image' }>; editAll: EditAll }) {
+  const width = block.widthPercent ?? 100
+  const current = block.align ?? 'center'
+  return (
+    <>
+      <div className="rule-tools">
+        <span className="rule-tool-label">너비</span>
+        <NumberStepper
+          key={`${block.id}:w:${width}`}
+          value={width}
+          min={MIN_IMAGE_WIDTH}
+          max={MAX_IMAGE_WIDTH}
+          unit="%"
+          label="이미지 너비 (%)"
+          less="이미지 좁게"
+          more="이미지 넓게"
+          onChange={(v) => editAll((id) => setBlockImageLayout(id, { widthPercent: v }))}
+        />
+      </div>
+      <span className="field-label sub" id={`img-align-${block.id}`}>
+        가로 정렬
+      </span>
+      <div className="align-tools" role="group" aria-labelledby={`img-align-${block.id}`}>
+        {ALIGNS.map(([value, label]) => {
+          const active = current === value
+          return (
+            <button
+              key={value}
+              type="button"
+              className={active ? 'btn small active' : 'btn small'}
+              aria-pressed={active}
+              aria-label={`이미지 ${label} 정렬`}
+              title={`${label} 정렬`}
+              onClick={() => !active && editAll((id) => setBlockImageLayout(id, { align: value }))}
+            >
+              <AlignIcon align={value} /> {label}
+            </button>
+          )
+        })}
+      </div>
+    </>
+  )
+}
+
 function ImageSection({ block, editAll }: { block: Extract<LayoutBlock, { type: 'image' }>; editAll: EditAll }) {
   const image = block.url ? { url: block.url, alt: block.alt ?? '' } : null
   return (
@@ -532,9 +579,10 @@ function ImageSection({ block, editAll }: { block: Extract<LayoutBlock, { type: 
         // 이미지를 빼면 빈 이미지 블록(이미지 고르기)으로 — 구분선으로 되돌아가지 않는다
         onRemove={() => editAll((id) => setBlockImage(id, { url: undefined, alt: undefined, rule: undefined }))}
       />
+      <ImageLayoutTools block={block} editAll={editAll} />
       <VAlignTools block={block} editAll={editAll} />
       <p className="field-help">
-        Roll20 에는 공개된 https 이미지만 보여요. 이미지 올리기는 아직 지원하지 않으니, 공개 주소를 붙여 넣어 주세요.
+        너비 100%는 작업 영역(2열이면 그 칸)을 가득 채우고, 높이는 원본 비율에 맞춰요. Roll20 에는 공개된 https 이미지만 보여요. 이미지 올리기는 아직 지원하지 않으니, 공개 주소를 붙여 넣어 주세요.
       </p>
     </div>
   )

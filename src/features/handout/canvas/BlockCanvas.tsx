@@ -106,7 +106,7 @@ function SpaceBody({ block, editing }: { block: SpaceBlock; editing: boolean }) 
 
 function ImageBody({ block, editing, contentWidth }: { block: ImageBlock; editing: boolean; contentWidth: number }) {
   const image = blockImage(block)
-  if (image) return <img src={image.url} alt={image.alt} referrerPolicy="no-referrer" style={rs(imageCss())} draggable={false} />
+  if (image) return <img src={image.url} alt={image.alt} referrerPolicy="no-referrer" style={rs(imageCss(block.widthPercent, block.align))} draggable={false} />
   if (block.rule) return <RuleLine rule={block.rule} contentWidth={contentWidth} />
   return editing ? <div className="hb-image-empty">이미지 블록 · 오른쪽 디자인 설정에서 이미지 주소를 넣어 주세요</div> : null
 }

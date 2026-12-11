@@ -68,14 +68,14 @@ export function sealCss(seal: NonNullable<TextBlockStyle['seal']>): Css {
   }
 }
 
-/** 이미지: 항상 블록 너비를 꽉 채우고 높이는 원본 비율 */
-export function imageCss(): Css {
+/** 이미지: 블록 폭의 widthPercent%(없으면 100) · 가로 정렬(없으면 가운데) · 높이는 원본 비율 (2026-12-11) */
+export function imageCss(widthPercent = 100, align: 'left' | 'center' | 'right' = 'center'): Css {
   return {
     display: 'block',
-    width: '100%',
+    width: `${widthPercent}%`,
     maxWidth: '100%',
     height: 'auto',
-    margin: '0',
+    margin: align === 'left' ? '0 auto 0 0' : align === 'right' ? '0 0 0 auto' : '0 auto',
     padding: '0',
     border: '0 none',
     verticalAlign: 'top',

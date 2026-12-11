@@ -78,6 +78,10 @@ export interface ImageBlock {
   url?: string
   alt?: string
   maxWidth: number
+  /** 이미지 너비: 블록 폭(한 열이면 작업 영역, 2열이면 그 칸)의 % (1–100 정수, 없으면 100) — 2026-12-11 */
+  widthPercent?: number
+  /** 이미지 가로 정렬 (없으면 가운데) — 2026-12-11 */
+  align?: Align
   marginTop?: number
   marginBottom?: number
   /** 이미지가 없을 때 그리는 구분선 */
@@ -87,6 +91,9 @@ export interface ImageBlock {
 export type LineStyle = 'solid' | 'dotted' | 'dashdot' | 'dashdotdot'
 export const LINE_STYLES: LineStyle[] = ['solid', 'dotted', 'dashdot', 'dashdotdot']
 export const MIN_RULE_LENGTH = 10
+/** 이미지 너비 % (2026-12-11) */
+export const MIN_IMAGE_WIDTH = 1
+export const MAX_IMAGE_WIDTH = 100
 export const MIN_THICKNESS = 1
 export const MAX_THICKNESS = 10
 
@@ -411,6 +418,9 @@ function parseBlock(raw: Json | undefined, fallback: TextBlockStyle): LayoutBloc
       if (check.ok) block.url = check.url
     }
     if (typeof raw.alt === 'string') block.alt = raw.alt
+    const wp = num(raw.widthPercent, MIN_IMAGE_WIDTH, MAX_IMAGE_WIDTH)
+    if (wp !== undefined) block.widthPercent = Math.round(wp)
+    if (typeof raw.align === 'string' && (ALIGNS as string[]).includes(raw.align)) block.align = raw.align as Align
     const mt = num(raw.marginTop, 0, 400)
     if (mt) block.marginTop = mt
     const mb = num(raw.marginBottom, 0, 400)

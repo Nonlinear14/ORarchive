@@ -8,7 +8,7 @@
 import type { Json } from '../../lib/database.types'
 import type { DocumentContent } from '../../lib/documents'
 import { HANDOUT_CONTENT_VERSION, isStructuredHandout } from './model'
-import { MAX_SPLIT, MIN_SPLIT, resolveLayout, storedRows, type LayoutBlock, type RuleSpec, type VAlign, type TextBlockStyle } from './layout'
+import { MAX_IMAGE_WIDTH, MAX_SPLIT, MIN_IMAGE_WIDTH, MIN_SPLIT, resolveLayout, storedRows, type Align, type LayoutBlock, type RuleSpec, type VAlign, type TextBlockStyle } from './layout'
 import { clearKeys, RUN_KEYS, type Run, type RunKey, type RunStyle } from './richText'
 import { resolveHandout } from './templates'
 
@@ -120,6 +120,18 @@ export const setBlockStyle = (id: string, patch: TextStylePatch): LayoutEdit =>
 /** 이미지 블록의 주소·대체 텍스트 (url 은 validateImageUrl 로 검사한 값, undefined 면 이미지 빼기) */
 export const setBlockImage = (id: string, patch: { url?: string; alt?: string; rule?: undefined }): LayoutEdit =>
   patchBlock(id, (block) => assign(block, patch))
+
+/** 이미지 너비 %(1–100 정수, 100 이면 키를 뺀다) · 가로 정렬(가운데면 키를 뺀다) — 2026-12-11 */
+export const setBlockImageLayout = (id: string, patch: { widthPercent?: number; align?: Align }): LayoutEdit =>
+  patchBlock(id, (block) => {
+    const out: { widthPercent?: number; align?: Align } = {}
+    if (patch.widthPercent !== undefined) {
+      const w = Math.round(Math.min(MAX_IMAGE_WIDTH, Math.max(MIN_IMAGE_WIDTH, patch.widthPercent)))
+      out.widthPercent = w === 100 ? undefined : w
+    }
+    if (patch.align !== undefined) out.align = patch.align === 'center' ? undefined : patch.align
+    return assign({ ...block }, out)
+  })
 
 /** 세로 정렬 (글상자 · 이미지). 가운데(기본)로 돌리면 그 키를 뺀다 */
 export const setBlockValign = (id: string, valign: VAlign): LayoutEdit =>

@@ -3,7 +3,7 @@ import type { DocumentContent } from '../../lib/documents'
 import { deepFreeze } from '../../test/json'
 import { blockRoll20Html, blockRoll20Text } from './blockRoll20'
 import { layoutOf, lineSegments, resolveLayout, type LayoutRow } from './layout'
-import { addBlock, moveBlock, removeBlock, setBlockRule, setBlockValign, setBlockStyle, setBlockText, setRowSplit, upgradeLegacy } from './layoutEdits'
+import { addBlock, moveBlock, removeBlock, setBlockImageLayout, setBlockRule, setBlockValign, setBlockStyle, setBlockText, setRowSplit, upgradeLegacy } from './layoutEdits'
 import { serializeHandout } from './model'
 import { applyToRange, normalizeRuns, rangeAllOn, rangeValue } from './richText'
 import { setBlockContent } from './layoutEdits'
@@ -178,6 +178,34 @@ describe('롤꾸 복사 (블록)', () => {
     const layout = resolveLayout(stored)
     expect(blockRoll20Html(layout)).toContain('&nbsp;&nbsp;&lt;제목&gt;<br>둘째 줄')
     expect(blockRoll20Text(layout)).toContain('  <제목>\n둘째 줄')
+  })
+})
+
+describe('이미지 너비 · 가로 정렬 (2026-12-11)', () => {
+  const withImage = () => addBlock({ id: 'im', type: 'image', maxWidth: 380, url: 'https://cdn.example.com/a.png' }, null)(start())
+  const img = (stored: DocumentContent) => resolveLayout(stored).rows.flatMap((r) => r.blocks).find((b) => b.id === 'im')!
+
+  it('없으면 100% · 가운데 (지금과 같은 모양), 롤꾸 복사는 width % 와 정렬', () => {
+    const stored = withImage()
+    expect(img(stored)).not.toHaveProperty('widthPercent')
+    expect(blockRoll20Html(resolveLayout(stored))).toMatch(/text-align:center;line-height:0;"><img src="https:\/\/cdn\.example\.com\/a\.png" alt="" width="100%" style="[^"]*width:100%;max-width:100%;height:auto;margin:0 auto;/)
+    const set = setBlockImageLayout('im', { widthPercent: 60, align: 'left' })(stored)
+    expect(img(set)).toMatchObject({ widthPercent: 60, align: 'left' })
+    expect(blockRoll20Html(resolveLayout(set))).toMatch(/text-align:left;line-height:0;"><img [^>]*width="60%" style="[^"]*width:60%;[^"]*margin:0 auto 0 0;/)
+    expect(blockRoll20Html(resolveLayout(setBlockImageLayout('im', { align: 'right' })(set)))).toContain('margin:0 0 0 auto;')
+  })
+
+  it('1–100 정수로 맞추고, 100 · 가운데는 키를 뺀다 · 저장된 엉뚱한 값은 보기에서만 맞춘다', () => {
+    let stored = setBlockImageLayout('im', { widthPercent: 33.6 })(withImage())
+    expect(img(stored).widthPercent).toBe(34)
+    expect(img(setBlockImageLayout('im', { widthPercent: 0 })(stored)).widthPercent).toBe(1)
+    stored = setBlockImageLayout('im', { widthPercent: 250, align: 'center' })(stored)
+    const raw = (stored.layout as unknown as { rows: { blocks: Record<string, unknown>[] }[] }).rows.flatMap((r) => r.blocks).find((b) => b.id === 'im')!
+    expect(raw).not.toHaveProperty('widthPercent')
+    expect(raw).not.toHaveProperty('align')
+    const odd = { ...stored, layout: { rows: [{ id: 'r', blocks: [{ id: 'im', type: 'image', url: 'https://cdn.example.com/a.png', maxWidth: 300, widthPercent: 500, align: 'middle' }] }] } } as unknown as DocumentContent
+    expect(img(odd)).toMatchObject({ widthPercent: 100 })
+    expect(img(odd)).not.toHaveProperty('align')
   })
 })
 

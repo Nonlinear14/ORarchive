@@ -653,6 +653,44 @@ describe('핸드아웃 스튜디오 — 블록 편집 · 디자인 설정', () =
     expect(img).not.toHaveProperty('rule')
   })
 
+  it('이미지 너비(%) · 가로 정렬: 1–100 정수, 100% · 가운데는 저장하지 않음, 구분선에는 없음 (2026-12-11)', async () => {
+    const { saved } = await openStudio()
+    fireEvent.click(screen.getByRole('button', { name: /이미지 추가/ }))
+    vi.useFakeTimers()
+    fireEvent.change(screen.getByLabelText('이미지 주소 (https)'), { target: { value: 'https://cdn.example.com/a.png' } })
+    fireEvent.click(screen.getByRole('button', { name: /이미지 넣기/ }))
+    const width = screen.getByLabelText('이미지 너비 (%)')
+    expect(width).toHaveValue('100')
+    expect(screen.getByRole('button', { name: '이미지 가운데 정렬' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.change(width, { target: { value: '0' } })
+    fireEvent.blur(width)
+    expect(screen.getByLabelText('이미지 너비 (%)')).toHaveValue('1')
+    fireEvent.change(screen.getByLabelText('이미지 너비 (%)'), { target: { value: '150' } })
+    fireEvent.blur(screen.getByLabelText('이미지 너비 (%)'))
+    expect(screen.getByLabelText('이미지 너비 (%)')).toHaveValue('100')
+    fireEvent.change(screen.getByLabelText('이미지 너비 (%)'), { target: { value: '45' } })
+    fireEvent.blur(screen.getByLabelText('이미지 너비 (%)'))
+    fireEvent.click(screen.getByRole('button', { name: '이미지 오른쪽 정렬' }))
+    await saveNow()
+    const imgBlock = () => rowsOf(saved().content)!.at(-1)!.blocks[0] as Record<string, unknown>
+    expect(imgBlock()).toMatchObject({ widthPercent: 45, align: 'right' })
+    const img = document.querySelector<HTMLImageElement>('.hb-canvas.editable img[src="https://cdn.example.com/a.png"]')!
+    expect(img.style.width).toBe('45%')
+    expect(img.style.margin).toBe('0px 0px 0px auto')
+    // 100% · 가운데로 되돌리면 키를 뺀다
+    fireEvent.click(screen.getByRole('button', { name: '이미지 넓게' }))
+    fireEvent.change(screen.getByLabelText('이미지 너비 (%)'), { target: { value: '100' } })
+    fireEvent.blur(screen.getByLabelText('이미지 너비 (%)'))
+    fireEvent.click(screen.getByRole('button', { name: '이미지 가운데 정렬' }))
+    await saveNow()
+    expect(imgBlock()).not.toHaveProperty('widthPercent')
+    expect(imgBlock()).not.toHaveProperty('align')
+    // 구분선에는 너비 · 이미지 정렬이 없다
+    select('r-0')
+    expect(screen.queryByLabelText('이미지 너비 (%)')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '이미지 가운데 정렬' })).not.toBeInTheDocument()
+  })
+
   it('손잡이 없음 · 한 번 누르면 선택, 더블 클릭하면 글자 편집 · 고른 블록은 ↑ ↓ 키로 옮기기 (선택 유지) · Esc', async () => {
     const { saved } = await openStudio()
     const order = (content: unknown) => (rowsOf(content) ?? []).flatMap((r) => r.blocks.map((b) => b.id))
