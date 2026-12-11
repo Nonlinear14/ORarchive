@@ -15,7 +15,7 @@ export const cryptoRng: Rng = (sides) => {
   }
 }
 
-export const DICE_LIMITS = { countMin: 1, countMax: 100, sidesMin: 2, sidesMax: 1000, trialsMin: 1, trialsMax: 10 } as const
+export const DICE_LIMITS = { countMin: 1, countMax: 100, sidesMin: 2, sidesMax: 1000, trialsMin: 1, trialsMax: 10, mulMin: 1, mulMax: 100, addMin: -1000, addMax: 1000 } as const
 
 export const PRESETS = [4, 6, 8, 10, 12, 20, 100] as const
 
@@ -26,7 +26,14 @@ export interface DiceRoll {
   count: number
   sides: number
   rolls: number[]
+  /** 결과 값 = (주사위 합계 × mul) + add — 비교도 이 값으로 */
   total: number
+  /** 곱하기 (1 이 아닐 때만, 2026-12-11) */
+  mul?: number
+  /** 더하기 (0 이 아닐 때만, 음수면 빼기) */
+  add?: number
+  /** 주사위 합계 (mul · add 가 있을 때만 — 없으면 total 이 합계) */
+  sum?: number
   /** 비교가 있으면 */
   compare?: { op: CompareOp; target: number; ok: boolean }
 }
@@ -50,23 +57,57 @@ export function compare(value: number, op: CompareOp, target: number): boolean {
   }
 }
 
+/** 곱하기 · 더하기 (직접 입력, 2026-12-11): 비우면 ×1 · +0 */
+export interface DiceMod {
+  mul?: number
+  add?: number
+}
+
 /** 입력 칸 값 검사: 범위 밖이면 오류 문구 */
-export function checkDiceInput(count: number, sides: number, target?: number): string | null {
-  const { countMin, countMax, sidesMin, sidesMax } = DICE_LIMITS
+export function checkDiceInput(count: number, sides: number, target?: number, mod: DiceMod = {}): string | null {
+  const { countMin, countMax, sidesMin, sidesMax, mulMin, mulMax, addMin, addMax } = DICE_LIMITS
   if (!Number.isInteger(count) || count < countMin || count > countMax) return `주사위 수는 ${countMin}~${countMax} 사이로 적어 주세요.`
   if (!Number.isInteger(sides) || sides < sidesMin || sides > sidesMax) return `면 수는 ${sidesMin}~${sidesMax} 사이로 적어 주세요.`
+  const mul = mod.mul ?? 1
+  const add = mod.add ?? 0
+  if (!Number.isInteger(mul) || mul < mulMin || mul > mulMax) return `×는 ${mulMin}~${mulMax} 사이로 적어 주세요.`
+  if (!Number.isInteger(add) || add < addMin || add > addMax) return `+는 ${addMin}~${addMax} 사이로 적어 주세요.`
   if (target !== undefined && !Number.isFinite(target)) return '비교할 숫자를 적어 주세요.'
   return null
 }
 
-export function roll(count: number, sides: number, cmp?: { op: CompareOp; target: number }, rng: Rng = cryptoRng): DiceRoll {
+export function roll(count: number, sides: number, cmp?: { op: CompareOp; target: number }, rng: Rng = cryptoRng, mod: DiceMod = {}): DiceRoll {
   const rolls = rollDice(count, sides, rng)
-  const total = rolls.reduce((a, b) => a + b, 0)
-  return { count, sides, rolls, total, ...(cmp ? { compare: { ...cmp, ok: compare(total, cmp.op, cmp.target) } } : {}) }
+  const sum = rolls.reduce((a, b) => a + b, 0)
+  const mul = mod.mul ?? 1
+  const add = mod.add ?? 0
+  const modded = mul !== 1 || add !== 0
+  const total = sum * mul + add
+  return {
+    count,
+    sides,
+    rolls,
+    total,
+    ...(mul !== 1 ? { mul } : {}),
+    ...(add !== 0 ? { add } : {}),
+    ...(modded ? { sum } : {}),
+    ...(cmp ? { compare: { ...cmp, ok: compare(total, cmp.op, cmp.target) } } : {}),
+  }
 }
 
-export function diceLabel(r: Pick<DiceRoll, 'count' | 'sides' | 'compare'>): string {
-  return `${r.count}D${r.sides}${r.compare ? `${r.compare.op}${r.compare.target}` : ''}`
+/** 식: "3D6×5+2≥50" (×1 · +0 은 적지 않음, 음수 더하기는 "-3") */
+export function diceLabel(r: Pick<DiceRoll, 'count' | 'sides' | 'compare' | 'mul' | 'add'>): string {
+  const mul = r.mul && r.mul !== 1 ? `×${r.mul}` : ''
+  const add = r.add ? (r.add > 0 ? `+${r.add}` : `${r.add}`) : ''
+  return `${r.count}D${r.sides}${mul}${add}${r.compare ? `${r.compare.op}${r.compare.target}` : ''}`
+}
+
+/** 계산 과정: "11 × 5 + 2" (곱하기 · 더하기가 없으면 null) */
+export function calcText(r: Pick<DiceRoll, 'sum' | 'mul' | 'add'>): string | null {
+  if (r.sum === undefined) return null
+  const mul = r.mul && r.mul !== 1 ? ` × ${r.mul}` : ''
+  const add = r.add ? ` ${r.add > 0 ? '+' : '−'} ${Math.abs(r.add)}` : ''
+  return `${r.sum}${mul}${add}`
 }
 
 /** 시행 횟수 칸 값 → 1~10 정수 (숫자가 아니면 fallback) */
@@ -76,8 +117,8 @@ export function clampTrials(raw: number, fallback: number): number {
 }
 
 /** 같은 식을 시행 횟수만큼 (2026-12-06) */
-export function rollTrials(trials: number, count: number, sides: number, cmp?: { op: CompareOp; target: number }, rng: Rng = cryptoRng): DiceRoll[] {
-  return Array.from({ length: trials }, () => roll(count, sides, cmp, rng))
+export function rollTrials(trials: number, count: number, sides: number, cmp?: { op: CompareOp; target: number }, rng: Rng = cryptoRng, mod: DiceMod = {}): DiceRoll[] {
+  return Array.from({ length: trials }, () => roll(count, sides, cmp, rng, mod))
 }
 
 /** 여러 번 굴린 기록 한 줄: "3D6≥10 × 3회" */
@@ -202,7 +243,8 @@ export const HISTORY_MAX = 10
 
 function isRoll(x: unknown): x is DiceRoll {
   const r = x as Record<string, unknown> | undefined
-  return !!r && typeof r === 'object' && typeof r.count === 'number' && typeof r.sides === 'number' && typeof r.total === 'number' && Array.isArray(r.rolls)
+  return !!r && typeof r === 'object' && typeof r.count === 'number' && typeof r.sides === 'number' && typeof r.total === 'number' && Array.isArray(r.rolls) &&
+    ['mul', 'add', 'sum'].every((k) => r[k] === undefined || typeof r[k] === 'number')
 }
 
 function isEntry(x: unknown): x is HistoryEntry {

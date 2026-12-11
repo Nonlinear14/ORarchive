@@ -409,3 +409,13 @@
     margin-left: 0;
   }
 }
+
+/* 곱하기 · 더하기 칸 (2026-12-11) */
+.dice-num.dice-mod {
+  width: 64px;
+}
+
+.dice-result-calc {
+  color: var(--text-muted);
+  font-size: 13px;
+}

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { PageHeading } from '../../components/PageHeading'
 import {
+  calcText,
   checkDiceInput,
   checkPickInput,
   clampTrials,
@@ -22,6 +23,7 @@ import {
   saveHistory,
   type CocResult,
   type CompareOp,
+  type DiceMod,
   type DiceRoll,
   type HistoryEntry,
   type PickResult,
@@ -44,6 +46,7 @@ function RollResult({ r }: { r: DiceRoll }) {
       <b className="dice-result-total">{r.total}</b>
       {r.compare && <span className="dice-result-verdict">{r.compare.ok ? '성공' : '실패'}</span>}
       {r.rolls.length > 1 && <span className="dice-result-rolls">({r.rolls.join(', ')})</span>}
+      {calcText(r) && <span className="dice-result-calc">{calcText(r)}</span>}
     </div>
   )
 }
@@ -60,6 +63,7 @@ function MultiResult({ rs }: { rs: DiceRoll[] }) {
             <b className="dice-multi-total">{r.total}</b>
             {r.compare && <span className="dice-result-verdict">{r.compare.ok ? '성공' : '실패'}</span>}
             {r.rolls.length > 1 && <span className="dice-result-rolls">({r.rolls.join(', ')})</span>}
+            {calcText(r) && <span className="dice-result-calc">{calcText(r)}</span>}
           </li>
         ))}
       </ol>
@@ -133,6 +137,8 @@ export default function DicePage() {
   const [sides, setSides] = useState('6')
   const [op, setOp] = useState<CompareOp | ''>('')
   const [target, setTarget] = useState('')
+  const [mul, setMul] = useState('')
+  const [add, setAdd] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [last, setLast] = useState<DiceRoll[] | null>(null)
   const [diceTrials, setDiceTrials] = useState('1')
@@ -153,8 +159,8 @@ export default function DicePage() {
     })
   }
 
-  const doRoll = (n: number, m: number, cmp?: { op: CompareOp; target: number }, times = 1) => {
-    const rs = rollTrials(times, n, m, cmp)
+  const doRoll = (n: number, m: number, cmp?: { op: CompareOp; target: number }, times = 1, mod: DiceMod = {}) => {
+    const rs = rollTrials(times, n, m, cmp, undefined, mod)
     setLast(rs)
     setError(null)
     remember(rs.length === 1 ? diceEntry(rs[0]) : multiEntry(rs))
@@ -165,14 +171,16 @@ export default function DicePage() {
     const n = Number(count)
     const m = Number(sides)
     const t = op ? (target.trim() === '' ? NaN : Number(target)) : undefined
-    const problem = checkDiceInput(n, m, t)
+    // 곱하기 · 더하기 칸이 비면 ×1 · +0 (2026-12-11)
+    const mod: DiceMod = { mul: mul.trim() === '' ? 1 : Number(mul), add: add.trim() === '' ? 0 : Number(add) }
+    const problem = checkDiceInput(n, m, t, mod)
     if (problem) {
       setError(problem)
       return
     }
     const times = clampTrials(Number(diceTrials), 1)
     setDiceTrials(String(times))
-    doRoll(n, m, op && t !== undefined ? { op, target: t } : undefined, times)
+    doRoll(n, m, op && t !== undefined ? { op, target: t } : undefined, times, mod)
   }
 
   const doCoc = (backstory: boolean) => {
@@ -239,6 +247,34 @@ export default function DicePage() {
               value={sides}
               onChange={(e) => setSides(e.target.value)}
               aria-label="면 수"
+            />
+            <b className="dice-d" aria-hidden="true">
+              ×
+            </b>
+            <input
+              className="field-input dice-num dice-mod"
+              type="number"
+              inputMode="numeric"
+              min={DICE_LIMITS.mulMin}
+              max={DICE_LIMITS.mulMax}
+              placeholder="1"
+              value={mul}
+              onChange={(e) => setMul(e.target.value)}
+              aria-label="곱하기"
+            />
+            <b className="dice-d" aria-hidden="true">
+              +
+            </b>
+            <input
+              className="field-input dice-num dice-mod"
+              type="number"
+              inputMode="numeric"
+              min={DICE_LIMITS.addMin}
+              max={DICE_LIMITS.addMax}
+              placeholder="0"
+              value={add}
+              onChange={(e) => setAdd(e.target.value)}
+              aria-label="더하기"
             />
             <select className="field-input dice-op" value={op} onChange={(e) => setOp(e.target.value as CompareOp | '')} aria-label="비교">
               <option value="">비교 없음</option>
@@ -364,6 +400,7 @@ export default function DicePage() {
                       <b className={`h-total${h.roll.compare ? (h.roll.compare.ok ? ' ok' : ' fail') : ''}`}>{h.roll.total}</b>
                       {h.roll.compare && <span className={`h-verdict ${h.roll.compare.ok ? 'ok' : 'fail'}`}>{h.roll.compare.ok ? '성공' : '실패'}</span>}
                       {h.roll.rolls.length > 1 && <span className="h-rolls">({h.roll.rolls.join(', ')})</span>}
+                      {calcText(h.roll) && <span className="h-rolls">{calcText(h.roll)}</span>}
                     </>
                   ) : h.kind === 'pick' ? (
                     <>

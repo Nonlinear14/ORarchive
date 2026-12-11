@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
+  calcText,
   checkDiceInput,
   checkPickInput,
   clampTrials,
@@ -50,6 +51,26 @@ describe('주사위 굴리기', () => {
     expect(roll(2, 6, { op: '≤', target: 7 }, seq([3, 5])).compare?.ok).toBe(false)
     expect(diceLabel(roll(1, 100, { op: '≤', target: 45 }, seq([12])))).toBe('1D100≤45')
     expect([compare(5, '<', 6), compare(6, '=', 6), compare(6, '≥', 6), compare(5, '≥', 6), compare(7, '>', 7)]).toEqual([true, true, true, false, false])
+  })
+
+  it('곱하기 · 더하기: (합계 × a) + b, 비교도 그 값으로, ×1 · +0 은 적지 않음 (2026-12-11)', () => {
+    const r = roll(3, 6, { op: '≥', target: 50 }, seq([2, 4, 5]), { mul: 5, add: 2 })
+    expect(r).toMatchObject({ rolls: [2, 4, 5], sum: 11, mul: 5, add: 2, total: 57, compare: { ok: true } })
+    expect(diceLabel(r)).toBe('3D6×5+2≥50')
+    expect(calcText(r)).toBe('11 × 5 + 2')
+    const neg = roll(1, 6, undefined, seq([4]), { mul: 1, add: -3 })
+    expect(neg).toEqual({ count: 1, sides: 6, rolls: [4], total: 1, add: -3, sum: 4 })
+    expect(diceLabel(neg)).toBe('1D6-3')
+    expect(calcText(neg)).toBe('4 − 3')
+    const plain = roll(2, 6, undefined, seq([1, 2]), { mul: 1, add: 0 })
+    expect(plain).toEqual({ count: 2, sides: 6, rolls: [1, 2], total: 3 })
+    expect(calcText(plain)).toBeNull()
+    expect(rollTrials(2, 1, 6, undefined, seq([1, 6]), { mul: 2 }).map((x) => x.total)).toEqual([2, 12])
+    expect(checkDiceInput(1, 6, undefined, { mul: 0 })).toBe('×는 1~100 사이로 적어 주세요.')
+    expect(checkDiceInput(1, 6, undefined, { mul: 1.5 })).toBe('×는 1~100 사이로 적어 주세요.')
+    expect(checkDiceInput(1, 6, undefined, { add: 1001 })).toBe('+는 -1000~1000 사이로 적어 주세요.')
+    expect(checkDiceInput(1, 6, undefined, { add: NaN })).toBe('+는 -1000~1000 사이로 적어 주세요.')
+    expect(checkDiceInput(1, 6, undefined, { mul: 100, add: -1000 })).toBeNull()
   })
 
   it('입력 범위 검사', () => {

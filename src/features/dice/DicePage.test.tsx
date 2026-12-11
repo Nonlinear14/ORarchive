@@ -25,6 +25,20 @@ describe('주사위 계산기 화면 (/dice)', () => {
     expect(screen.getAllByText('3D6≥3').length).toBeGreaterThan(0)
     expect(screen.getAllByText('성공').length).toBeGreaterThan(0)
 
+    // 곱하기 · 더하기: 1D6 × 10 + 5 ≥ 15 는 늘 성공
+    fireEvent.change(screen.getByLabelText('주사위 수'), { target: { value: '1' } })
+    fireEvent.change(screen.getByLabelText('곱하기'), { target: { value: '10' } })
+    fireEvent.change(screen.getByLabelText('더하기'), { target: { value: '5' } })
+    fireEvent.change(screen.getByLabelText('비교할 숫자'), { target: { value: '15' } })
+    fireEvent.click(screen.getByRole('button', { name: '굴리기' }))
+    expect(screen.getAllByText('1D6×10+5≥15').length).toBe(2)
+    expect(screen.getAllByText(/^\d × 10 \+ 5$/).length).toBe(2)
+    fireEvent.change(screen.getByLabelText('곱하기'), { target: { value: '0' } })
+    fireEvent.click(screen.getByRole('button', { name: '굴리기' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('×는 1~100 사이로 적어 주세요.')
+    fireEvent.change(screen.getByLabelText('곱하기'), { target: { value: '' } })
+    fireEvent.change(screen.getByLabelText('더하기'), { target: { value: '' } })
+
     // 잘못된 입력
     fireEvent.change(screen.getByLabelText('면 수'), { target: { value: '1' } })
     fireEvent.click(screen.getByRole('button', { name: '굴리기' }))
@@ -53,7 +67,7 @@ describe('주사위 계산기 화면 (/dice)', () => {
     expect(within(history).getByText('랜덤 선택 3개 (독립시행)')).toBeInTheDocument()
 
     // 이 기기에 남고, 지우기
-    expect(JSON.parse(localStorage.getItem('folio-dice-history') ?? '[]')).toHaveLength(4)
+    expect(JSON.parse(localStorage.getItem('folio-dice-history') ?? '[]')).toHaveLength(5)
     fireEvent.click(within(history).getByRole('button', { name: '기록 지우기' }))
     expect(within(history).queryAllByRole('listitem')).toHaveLength(0)
     expect(localStorage.getItem('folio-dice-history')).toBeNull()
