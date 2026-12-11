@@ -561,10 +561,10 @@ button.sheet-rule-pick[aria-expanded='true'] {
 }
 
 .owned-supps {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  /* 서플리먼트는 모두 보이고, 칸 폭을 넘으면 칸 안에서 줄을 바꾼다 (2026-12-11) */
   color: var(--text-muted);
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .rule-color-picker {

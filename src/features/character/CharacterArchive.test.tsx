@@ -19,7 +19,7 @@ function character(name: string, saying = '', scenarios = 0, extra: Record<strin
   const list = Array.from({ length: scenarios }, (_, i) => ({
     id: `s${i}`,
     title: `시나리오 ${i}`,
-    rule: '',
+    rule: Array.isArray(extra.rules) ? String((extra.rules as string[])[i] ?? '') : '',
     start: '',
     end: '',
     growth: '',
@@ -45,7 +45,8 @@ describe('캐릭터 아카이브 (4-1)', () => {
     fake.control.insertDocument({
       type: 'character',
       title: '한서윤',
-      content: character('한서윤', '오늘도 무사히', 3, { sheets: [{ rule: '인세인' }, { rule: '크툴루' }, { rule: '더블크로스' }] }),
+      // 룰은 시나리오 기록에서 센다 (2026-12-11) — 시트 룰(sheets)은 목록에 쓰지 않는다
+      content: character('한서윤', '오늘도 무사히', 4, { rules: ['인세인', '크툴루', '더블크로스', '인 세인'], sheets: [{ rule: '시트 룰' }] }),
     })
     fake.control.insertDocument({ type: 'log', title: '로그' })
     renderApp('/characters', { client: fake.client })
@@ -58,7 +59,7 @@ describe('캐릭터 아카이브 (4-1)', () => {
     fireEvent.click(screen.getByRole('radio', { name: /목록/ }))
     const table = screen.getByRole('table', { name: '캐릭터 목록' })
     const row = within(table).getAllByRole('row')[1]
-    expect(row).toHaveTextContent('시나리오 3')
+    expect(row).toHaveTextContent('시나리오 4')
     expect([...row.querySelectorAll('.kind-chip')].map((c) => c.textContent)).toEqual(['인세인', '크툴루', '+1'])
   })
 

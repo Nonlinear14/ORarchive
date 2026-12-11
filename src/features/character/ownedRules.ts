@@ -38,11 +38,6 @@ export function splitSupplements(text: string): string[] {
   return out
 }
 
-/** 서플리먼트 보기: 2개까지, 3개 이상이면 나머지는 +n */
-export function supplementsText(list: string[]): { shown: string; more: number } {
-  return { shown: list.slice(0, 2).join(', '), more: Math.max(0, list.length - 2) }
-}
-
 /** 저장된 값 읽기 (모양이 다른 항목은 빼고, 같은 이름은 처음 것만) */
 export function readOwnedRules(prefs: unknown): OwnedRule[] {
   const raw = prefs && typeof prefs === 'object' && !Array.isArray(prefs) ? (prefs as Record<string, unknown>).rules : null

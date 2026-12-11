@@ -4,7 +4,7 @@ import { Icon } from '../../../components/Icon'
 import { formatRelativeTime } from '../../../lib/format'
 import { RuleChip } from '../../character/CharacterCard'
 import { ruleKeyOf } from '../../character/model'
-import { MAX_OWNED_RULES, newOwnedRule, splitSupplements, supplementsText, useOwnedRules, type OwnedRule } from '../../character/ownedRules'
+import { MAX_OWNED_RULES, newOwnedRule, splitSupplements, useOwnedRules, type OwnedRule } from '../../character/ownedRules'
 import { RuleColorPicker } from '../RuleColorPicker'
 
 function EditRow({
@@ -154,9 +154,8 @@ export function OwnedRulesSection({ onToast }: { onToast(message: string, tone?:
                   </td>
                   <td data-label="서플리먼트">
                     {r.supplements.length ? (
-                      <span className="owned-supps" title={r.supplements.join(', ')}>
-                        {supplementsText(r.supplements).shown}
-                        {supplementsText(r.supplements).more > 0 && <span className="kind-chip tone-neutral">+{supplementsText(r.supplements).more}</span>}
+                      <span className="owned-supps">
+                        {r.supplements.join(', ')}
                       </span>
                     ) : (
                       <span className="char-muted">—</span>

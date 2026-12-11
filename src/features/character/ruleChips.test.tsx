@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { createFakeSupabase } from '../../test/fakeSupabase'
 import { renderApp } from '../../test/renderApp'
 import { characterContent, newCharacterContent, resolveCharacter, ruleChipVars, setFieldValue, type ScenarioRecord } from './model'
-import { findOwnedRule, readOwnedRules, splitSupplements, supplementsText, type OwnedRule } from './ownedRules'
+import { findOwnedRule, readOwnedRules, splitSupplements, type OwnedRule } from './ownedRules'
 
 afterEach(() => {
   cleanup()
@@ -30,7 +30,7 @@ function character(rules: string[], extra: Record<string, unknown> = {}) {
 }
 
 describe('내 룰 (2026-12-11)', () => {
-  it('저장 값 읽기 · 서플리먼트 나누기 · 2개 넘으면 +n · 이름으로 찾기', () => {
+  it('저장 값 읽기 · 서플리먼트 나누기 · 이름으로 찾기', () => {
     const rules = readOwnedRules({
       rules: [owned('인세인', 'r1'), owned('인 세 인', 'r2'), { id: 'x', name: '', color: 'r1' }, { id: 'y', name: 'DX', color: 'red', supplements: ['IC', 3, ' '] }],
     })
@@ -39,8 +39,6 @@ describe('내 룰 (2026-12-11)', () => {
       ['DX', 'r6', ['IC']],
     ])
     expect(splitSupplements(' IC, EA ,, IC,LM ')).toEqual(['IC', 'EA', 'LM'])
-    expect(supplementsText(['IC', 'EA', 'LM', 'IA'])).toEqual({ shown: 'IC, EA', more: 2 })
-    expect(supplementsText(['IC'])).toEqual({ shown: 'IC', more: 0 })
     expect(findOwnedRule(rules, 'dx')?.name).toBe('DX')
     expect(readOwnedRules(null)).toEqual([])
   })
@@ -66,8 +64,9 @@ describe('내 룰 (2026-12-11)', () => {
     expect(await screen.findByText('더블크로스 3rd 룰을 추가했어요.')).toBeInTheDocument()
     const table = screen.getByRole('table')
     expect(within(table).getByText('더블크로스 3rd')).toHaveClass('rule-chip-color')
-    expect(within(table).getByText('IC, EA')).toBeInTheDocument()
-    expect(within(table).getByText('+2')).toBeInTheDocument()
+    // 서플리먼트는 모두 보인다 (+n 없음, 2026-12-11)
+    expect(within(table).getByText('IC, EA, LM, IA')).toBeInTheDocument()
+    expect(within(table).queryByText('+2')).not.toBeInTheDocument()
     expect(savedRules(fake)).toEqual([expect.objectContaining({ name: '더블크로스 3rd', supplements: ['IC', 'EA', 'LM', 'IA'], color: '#aa3366' })])
 
     // 같은 이름(띄어쓰기 · 대소문자 무시)은 막는다
@@ -127,15 +126,14 @@ describe('내 룰 (2026-12-11)', () => {
   it('캐릭터 목록의 룰 칩도 내 룰의 색', async () => {
     const fake = createFakeSupabase()
     withOwned(fake, [owned('인세인 구판', 'r3')])
-    const sheets = [
-      { id: 'a', ruleKey: 'a', rule: '인세인 구판', versions: [{ id: 'v', name: '기본', values: {} }], current: 'v' },
-      { id: 'b', ruleKey: 'b', rule: '모르는 룰', versions: [{ id: 'v', name: '기본', values: {} }], current: 'v' },
-    ]
-    fake.control.insertDocument({ type: 'character', title: '한서윤', content: character([], { sheets }) })
+    // 목록의 룰은 시나리오 기록에서 센다 — 시트 룰(시트 룰)은 보이지 않는다
+    const sheets = [{ id: 'a', ruleKey: 'a', rule: '시트 룰', versions: [{ id: 'v', name: '기본', values: {} }], current: 'v' }]
+    fake.control.insertDocument({ type: 'character', title: '한서윤', content: character(['인세인 구판', '모르는 룰', '인세인구판'], { sheets }) })
     renderApp('/characters', { client: fake.client })
     fireEvent.click(await screen.findByRole('radio', { name: /목록/ }))
     const table = screen.getByRole('table', { name: '캐릭터 목록' })
     await waitFor(() => expect(within(table).getByText('인세인 구판')).toHaveClass('rule-tone-3'))
     expect(within(table).getByText('모르는 룰')).toHaveClass('tone-neutral')
+    expect(within(table).queryByText('시트 룰')).not.toBeInTheDocument()
   })
 })

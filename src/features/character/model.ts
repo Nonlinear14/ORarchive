@@ -152,7 +152,7 @@ export interface CharacterSummary {
   thumb: string
   color: string
   scenarios: number
-  /** 룰 이름 (시트를 등록한 순서) */
+  /** 룰 이름 — 시나리오 기록에 적은 룰 (최근 기록부터, 같은 이름은 띄어쓰기 · 대소문자 무시로 하나, 2026-12-11) */
   rules: string[]
 }
 
@@ -560,10 +560,28 @@ export function newCharacterContent(): DocumentContent {
   return characterContent({}, { profile: defaultProfile(''), scenarios: [], rules: [] })
 }
 
-/** 목록에 온 summary (content->summary) 읽기 */
-export function readSummary(raw: unknown, title: string): CharacterSummary {
+/** 시나리오 기록의 룰 이름 (최근 기록부터, 같은 이름은 띄어쓰기 · 대소문자 무시로 하나) */
+export function scenarioRuleNames(rawScenarios: unknown): string[] {
+  const records = (Array.isArray(rawScenarios) ? rawScenarios : []).map(resolveScenario).filter((s): s is ScenarioRecord => !!s)
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const s of sortScenarios(records)) {
+    const name = s.rule.trim()
+    const key = ruleKeyOf(name)
+    if (!key || seen.has(key)) continue
+    seen.add(key)
+    out.push(name)
+  }
+  return out
+}
+
+/**
+ * 목록에 온 summary (content->summary) 읽기. 룰은 시나리오 기록(content->scenarios)에서 센다 —
+ * 룰 파일(시트)이 닫혀서 summary.rules(시트 룰)는 쓰지 않는다 (2026-12-11)
+ */
+export function readSummary(raw: unknown, title: string, records?: unknown): CharacterSummary {
   const s = obj(raw)
-  const rules = Array.isArray(s.rules) ? s.rules.filter((r): r is string => typeof r === 'string') : []
+  const rules = scenarioRuleNames(records)
   const color = str(s.color)
   return {
     name: str(s.name) || (title === UNNAMED_CHARACTER ? '' : title),
@@ -576,8 +594,8 @@ export function readSummary(raw: unknown, title: string): CharacterSummary {
 }
 
 /** 목록 행(DocumentSummary)의 캐릭터 요약 */
-export function characterSummaryOf(doc: Pick<DocumentSummary, 'summary' | 'title'>): CharacterSummary {
-  return readSummary(doc.summary, doc.title)
+export function characterSummaryOf(doc: Pick<DocumentSummary, 'summary' | 'title' | 'records'>): CharacterSummary {
+  return readSummary(doc.summary, doc.title, doc.records)
 }
 
 /** 그림 주소는 우리가 만든 data URL(이미지) 이나 https 주소만 */

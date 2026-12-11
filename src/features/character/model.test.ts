@@ -10,6 +10,7 @@ import {
   moveField,
   newCharacterContent,
   readSummary,
+  scenarioRuleNames,
   removeField,
   resolveCharacter,
   ruleTone,
@@ -54,7 +55,16 @@ describe('캐릭터 문서', () => {
     const profile = setFieldValue(setFieldValue(v.profile, 'name', '도윤재'), 'saying', '문은 열지 마')
     const saved = characterContent(raw, { ...v, profile }) as Record<string, unknown>
     expect(saved.sheets).toEqual(raw.sheets)
-    expect(readSummary(saved.summary, '')).toMatchObject({ name: '도윤재', saying: '문은 열지 마', rules: ['인세인', '크툴루의 부름 7판'] })
+    // 목록의 룰은 시나리오 기록에서 센다 (2026-12-11) — 시트 룰은 쓰지 않는다
+    expect(readSummary(saved.summary, '', saved.scenarios)).toMatchObject({ name: '도윤재', saying: '문은 열지 마', rules: [] })
+  })
+
+  it('목록의 룰 = 시나리오 기록의 룰 (최근 기록부터, 같은 이름은 띄어쓰기 · 대소문자 무시로 하나, 빈 룰 빼기)', () => {
+    const rec = (id: string, rule: string, start: string) => ({ id, title: id, rule, start, end: '', growth: '', link: '' })
+    const records = [rec('a', '인세인', '2026-01-01'), rec('b', ' 크툴루 ', '2026-03-01'), rec('c', '인 세인', '2026-05-01'), rec('d', '', '2026-06-01'), 'x']
+    expect(scenarioRuleNames(records)).toEqual(['인 세인', '크툴루'])
+    expect(scenarioRuleNames(null)).toEqual([])
+    expect(readSummary({ rules: ['시트 룰'] }, '', records).rules).toEqual(['인 세인', '크툴루'])
   })
 
   it('칸 옮기기: 같은 줄 왼쪽 · 오른쪽(최대 3칸), 위 · 아래 새 줄, 다른 줄이 3칸이면 그대로', () => {

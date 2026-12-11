@@ -16,6 +16,8 @@ export type DocumentSummary = Pick<
   format?: string | null
   /** 목록용: content->summary (캐릭터 카드 · 목록 요약, 다른 종류는 null) */
   summary?: Json | null
+  /** 목록용: content->scenarios (캐릭터 시나리오 기록 — 목록의 룰 칩 · 룰 개수를 여기서 센다, 2026-12-11) */
+  records?: Json | null
 }
 
 /** 자동 저장으로 보내는 편집 가능 필드 */
@@ -106,10 +108,10 @@ function fail(error: { message: string; code?: string }): never {
 
 /**
  * 목록용 칸. 본문 전체 대신 로그의 룰 이름(content->>rule)·형식(content->>format),
- * 캐릭터 요약(content->summary — 이름 · 한마디 · 작은 저널 · 기록 수 · 룰)만 가져온다
+ * 캐릭터 요약(content->summary — 이름 · 한마디 · 작은 저널 · 기록 수)과 시나리오 기록(content->scenarios — 룰)만 가져온다
  */
 const SUMMARY_COLUMNS =
-  'id, type, title, visibility, version, project_id, created_at, updated_at, rule:content->>rule, format:content->>format, summary:content->summary'
+  'id, type, title, visibility, version, project_id, created_at, updated_at, rule:content->>rule, format:content->>format, summary:content->summary, records:content->scenarios'
 
 /**
  * documents 테이블 접근. 소유자 필터는 RLS 가 보장하지만, 쿼리에도 명시해 인덱스를 타게 한다.
