@@ -100,12 +100,12 @@ function ProfileCard() {
 }
 
 /** 내 클라우드 공간 (2026-12-05, 0006): 계정당 50MB 중 종류별로 쓰는 양 · 80% 넘으면 안내 · 휴지통 비우기 */
-const PARTS: { key: Exclude<keyof StorageDetail, 'trashCount'>; label: string; tone: string }[] = [
+// 룰 파일은 보여 주지 않는다(2026-12-11, 모든 계정 — 전체 사용량에는 서버가 그대로 셈)
+const PARTS: { key: Exclude<keyof StorageDetail, 'trashCount' | 'rules'>; label: string; tone: string }[] = [
   { key: 'character', label: '캐릭터', tone: 'r7' },
   { key: 'log', label: '로그', tone: 'r6' },
   { key: 'handout', label: '핸드아웃', tone: 'r5' },
   { key: 'roll20code', label: '롤꾸코드', tone: 'r4' },
-  { key: 'rules', label: '룰 파일', tone: 'r2' },
   { key: 'shares', label: '공유', tone: 'r8' },
   { key: 'trash', label: '휴지통', tone: 'trash' },
 ]

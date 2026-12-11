@@ -63,6 +63,9 @@ describe('내 클라우드 공간 (2026-12-05)', () => {
     const card = (await screen.findByRole('heading', { name: '내 클라우드 공간' })).closest('section')!
     expect(await within(card).findByText('45MB')).toBeInTheDocument()
     expect(within(card).getByRole('status')).toHaveTextContent('공간의 90%를 쓰고 있어요')
+    // 종류별 목록에 룰 파일은 없음 (2026-12-11)
+    expect(within(card).getByText('롤꾸코드')).toBeInTheDocument()
+    expect(within(card).queryByText('룰 파일')).not.toBeInTheDocument()
     // 사이드바도 같은 사용량
     const side = screen.getByRole('link', { name: /내 클라우드 공간 45MB \/ 50MB/ })
     expect(side).toHaveClass('is-warn')
