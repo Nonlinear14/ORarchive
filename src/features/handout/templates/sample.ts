@@ -135,7 +135,7 @@ export const SAMPLE_HANDOUT_CONTENT: DocumentContent = {
       },
     ],
   },
-  templateId: 'moonlit',
+  templateId: 'basic',
 }
 
 /** 새 문서로 넣을 때 쓰는 복사본 (상수를 공유하지 않게) */

@@ -3,7 +3,7 @@ import type { HandoutContent } from './model'
 import { blockRoll20Html, blockRoll20Text } from './blockRoll20'
 import { layoutOf } from './layout'
 import { escapeHtml, handoutFileName, whitespaceHtml } from './roll20'
-import { createHandoutContent, getTemplate, handoutTemplates } from './templates'
+import { createHandoutContent, getTemplate } from './templates'
 
 const NBSP = ' '
 
@@ -14,6 +14,11 @@ const roll20Text = (content: HandoutContent) => blockRoll20Text(layoutOf(content
 function withFields(content: HandoutContent, fields: Record<string, string>): HandoutContent {
   return { ...content, fields: { ...content.fields, ...fields } }
 }
+
+/** 머리 문구 · 제목 · 본문 · 서명을 채운 기본 모양 (2026-12-11 — 틀은 하나) */
+const filledBase = () => withFields(createHandoutContent(), { cap: '머리 문구', title: '제목', body: '본문', signature: '— 서명' })
+/** 인장은 표 칸이라 문단 줄 세기에서 뺀다 */
+const textOptional = () => getTemplate('basic').fields.filter((f) => f.optional && f.key !== 'seal')
 
 /** Roll20 은 <style>·<script>·class 를 버린다 — 인라인 스타일만. 틀은 <div>, 표는 테두리 · 여백을 !important 로 지운다 */
 function expectRoll20Safe(html: string) {
@@ -76,7 +81,7 @@ describe('공백 · 이스케이프', () => {
 })
 
 describe('공백만 있는 칸 (회귀)', () => {
-  const base = createHandoutContent('moonlit')
+  const base = filledBase()
 
   it('Roll20 HTML: 공백만 있는 선택 칸은 빼지 않고 &nbsp; 로 그린다 · 빈 문자열인 선택 칸만 뺀다', () => {
     const withSpaces = roll20Html(withFields(base, { signature: '   ', cap: '' }))
@@ -104,7 +109,7 @@ describe('공백만 있는 칸 (회귀)', () => {
   })
 
   it('HTML 과 평문이 같은 칸을 넣고 뺀다', () => {
-    const optional = getTemplate('moonlit').fields.filter((f) => f.optional)
+    const optional = textOptional()
     for (const value of ['', ' ', 'x']) {
       const fields = Object.fromEntries(optional.map((f) => [f.key, value]))
       const content = withFields(base, fields)
@@ -122,7 +127,7 @@ describe('공백만 있는 칸 (회귀)', () => {
 })
 
 describe('줄바꿈만 있는 칸 · 줄바꿈으로 끝나는 칸 (회귀: 빈 줄이 사라지던 문제)', () => {
-  const base = createHandoutContent('moonlit')
+  const base = filledBase()
   const MARK = 'BODY-MARK'
 
   it('whitespaceHtml: 마지막 빈 줄은 &nbsp; 로 남겨 캔버스와 줄 수가 같다 (HTML 은 끝 <br> 뒤에 줄을 그리지 않음)', () => {
@@ -162,8 +167,9 @@ describe('줄바꿈만 있는 칸 · 줄바꿈으로 끝나는 칸 (회귀: 빈 
   })
 })
 
-describe.each(handoutTemplates.map((t) => [t.id, t] as const))('Roll20 HTML — %s', (id, template) => {
-  const base = createHandoutContent(id)
+describe('Roll20 HTML — 기본 모양', () => {
+  const template = getTemplate('basic')
+  const base = filledBase()
 
   it('표 기반 · 인라인 스타일만 · class/style/script 없음', () => {
     expectRoll20Safe(roll20Html(base))
@@ -180,14 +186,9 @@ describe.each(handoutTemplates.map((t) => [t.id, t] as const))('Roll20 HTML — 
 
   it('테마 색과 강조 색이 인라인으로 들어가고, 글꼴은 Pretendard', () => {
     expect(roll20Html(base)).toContain('font-family:Pretendard')
-    for (const theme of template.themes) {
-      const html = roll20Html({ ...base, theme: theme.id })
-      expect(html).toContain(`background-color:${theme.colors.paper}`)
-      expect(html).toContain(theme.colors.ink)
-    }
-    const accented = roll20Html({ ...base, style: { accent: '#123abc' } })
-    expect(accented).toContain('#123abc')
-    expect(accented).not.toContain(template.themes[0].colors.accent)
+    const html = roll20Html(base)
+    expect(html).toContain(`background-color:${template.themes[0].colors.paper}`)
+    expect(html).toContain(template.themes[0].colors.ink)
   })
 
   it('비어 있는 선택 칸은 빼고, 필수 칸은 자리를 남긴다', () => {
@@ -195,7 +196,7 @@ describe.each(handoutTemplates.map((t) => [t.id, t] as const))('Roll20 HTML — 
     const emptied = Object.fromEntries(template.fields.map((f) => [f.key, '']))
     const html = roll20Html(withFields(base, emptied))
     expectRoll20Safe(html)
-    for (const key of optional) expect(html).not.toContain(base.fields[key])
+    for (const key of optional) if (base.fields[key]) expect(html).not.toContain(base.fields[key])
     expect(html).toContain('&nbsp;</p>')
   })
 
@@ -217,31 +218,14 @@ describe.each(handoutTemplates.map((t) => [t.id, t] as const))('Roll20 HTML — 
   })
 })
 
-describe('템플릿별 장식', () => {
-  it('달빛의 초대: 맺음말과 꽃 장식, 목업의 양피지 색', () => {
-    const html = roll20Html(createHandoutContent('moonlit'))
-    expect(html).toContain('THE END OF THE LETTER')
-    expect(html).toContain('❧')
-    expect(html).toContain('#e8ddc9')
-  })
-
-  it('오래된 조사 기록: 서류 머리칸(이름표 + 값)과 기밀 도장', () => {
-    const html = roll20Html(createHandoutContent('casefile'))
-    expect(html).toContain('사건 번호')
+describe('예전 템플릿에만 있던 칸 (2026-12-11)', () => {
+  it('인장은 원형 표 칸, 표어 · 날짜 · 번호 · 담당은 글이 있을 때만 문단', () => {
+    const html = roll20Html(withFields(filledBase(), { seal: '✠', motto: '표어', caseNo: '№ 1927-0413' }))
+    expectRoll20Safe(html)
+    expect(html).toMatch(/<td width="70" height="70"[^>]*border-radius:50%[^>]*>✠<\/td>/)
+    expect(html).toContain('표어')
     expect(html).toContain('№ 1927-0413')
-    expect(html).toContain('CONFIDENTIAL')
-    expect(html).toContain('border:2px solid #9b3b2f')
-    expect(roll20Text(createHandoutContent('casefile'))).toContain('사건 번호    № 1927-0413')
-  })
-
-  it('비밀 결사의 인장: 원형 인장 칸', () => {
-    const html = roll20Html(createHandoutContent('order'))
-    expect(html).toMatch(/<td width="76" height="76"[^>]*border-radius:50%[^>]*>✠<\/td>/)
-  })
-
-  it('숲의 기록: 본문 왼쪽 세로 막대', () => {
-    const html = roll20Html(createHandoutContent('forest'))
-    expect(html).toMatch(/<td width="3" bgcolor="#5f7f4f"/)
+    expect(roll20Html(filledBase())).not.toContain('border-radius:50%')
   })
 })
 

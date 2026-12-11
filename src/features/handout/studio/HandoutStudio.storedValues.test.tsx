@@ -78,12 +78,12 @@ describe('핸드아웃 스튜디오 — 블록 편집도 고친 값만 저장된
     expect(changedPaths(MOONLIT, saved())).toEqual(['layout'])
     const rows = (saved().layout as { rows: { blocks: { id: string; text?: string }[] }[] }).rows
     const blocks = rows.flatMap((r) => r.blocks)
-    expect(blocks.map((b) => b.id).filter((id) => !id.startsWith('sp-'))).toEqual(['f-cap', 'f-title', 'r-0', 'f-body', 's-1', 's-2'])
+    expect(blocks.map((b) => b.id).filter((id) => !id.startsWith('sp-'))).toEqual(['f-cap', 'f-title', 'r-0', 'f-body'])
     // 블록 사이 간격은 공백 블록
-    expect(blocks.find((b) => b.id === 'sp-0')).toMatchObject({ type: 'space', height: 44 })
+    expect(blocks.find((b) => b.id === 'sp-0')).toMatchObject({ type: 'space', height: 20 })
     expect(blocks.find((b) => b.id === 'f-body')!.text).toBe('고친 본문')
-    // 보이던 모양 그대로 (강조 색 #ABC 가 들어간 머리 문구 색)
-    expect(blocks.find((b) => b.id === 'f-cap')).toMatchObject({ style: { color: '#aabbcc', size: 11, letterSpacing: 4 } })
+    // 보이던 모양 그대로 (기본 모양의 머리 문구)
+    expect(blocks.find((b) => b.id === 'f-cap')).toMatchObject({ style: { color: '#8a8a8a', size: 12, letterSpacing: 1 } })
   })
 
   it('그다음부터는 고친 블록의 고친 값만: 다른 블록 · 블록 안의 모르는 키 · 쓸 수 없는 값은 그대로', async () => {
@@ -106,7 +106,7 @@ describe('핸드아웃 스튜디오 — 블록 편집도 고친 값만 저장된
     }
     const { saved, settle } = await openStudio(stored)
     // 쓸 수 없는 색은 화면에서만 본문 색으로
-    expect(textBox('a').style.color).toBe('rgb(102, 88, 71)')
+    expect(textBox('a').style.color).toBe('rgb(26, 26, 26)')
     expect(block('b').closest('.hb-row')).toHaveClass('two')
     typeInto(textBox('b'), '고친 왼쪽')
     await settle()

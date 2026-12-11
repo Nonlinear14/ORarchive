@@ -15,9 +15,13 @@ import { isPrivateHost, PRIVATE_URL_MESSAGE } from '../../lib/publicUrl'
 
 export const HANDOUT_CONTENT_VERSION = 1
 
-export const templateIds = ['moonlit', 'casefile', 'order', 'forest'] as const
+/**
+ * 저장된 templateId 로 알아보는 값. 2026-12-11 부터 틀은 기본 모양(`basic`) 하나뿐이고, 예전 템플릿 4종의 id 는
+ * 이미 저장된 핸드아웃을 "핸드아웃 형식"으로 알아보는 데만 쓴다(값은 그대로 두고, 그릴 때는 모두 기본 모양).
+ */
+export const templateIds = ['basic', 'moonlit', 'casefile', 'order', 'forest'] as const
 export type TemplateId = (typeof templateIds)[number]
-export const DEFAULT_TEMPLATE_ID: TemplateId = 'moonlit'
+export const DEFAULT_TEMPLATE_ID: TemplateId = 'basic'
 
 export const fontChoices = ['serif', 'sans', 'hand'] as const
 export type FontChoice = (typeof fontChoices)[number]

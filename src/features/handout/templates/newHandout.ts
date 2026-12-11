@@ -178,7 +178,7 @@ export const NEW_HANDOUT_CONTENT: DocumentContent = {
       },
     ],
   },
-  templateId: 'moonlit',
+  templateId: 'basic',
 }
 
 /** 새 핸드아웃의 제목과 content (매번 새 객체) */

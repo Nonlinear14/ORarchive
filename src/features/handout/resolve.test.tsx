@@ -15,7 +15,8 @@ import {
   type HandoutContent,
 } from './model'
 import { escapeHtml } from './roll20'
-import { createHandoutContent, getTemplate, resolveHandout, resolveLook } from './templates'
+import { getTemplate, resolveHandout, resolveLook } from './templates'
+import { oldTemplateContent } from '../../test/handoutFixtures'
 
 /*
  * 화면 · 출력은 저장된 값이 무엇이든 검사 · 정규화한 값만 쓴다.
@@ -135,7 +136,7 @@ describe('Roll20 HTML · 평문 · 캔버스 — 쓸 수 없는 값은 그리지
   })
 
   it('그리는 쪽의 두 번째 방어: resolveHandout 를 거치지 않은 보기라도 위험한 주소 · 색 · 글꼴은 그리지 않는다', () => {
-    const base = createHandoutContent('moonlit')
+    const base = oldTemplateContent('moonlit')
     const unsafe = {
       ...base,
       style: { accent: 'url(javascript:alert(1))', font: 'x;background:url(javascript:alert(1))' },
@@ -153,7 +154,7 @@ describe('Roll20 HTML · 평문 · 캔버스 — 쓸 수 없는 값은 그리지
     expect(container.innerHTML).not.toMatch(DANGEROUS)
   })
 
-  it('편집한 뒤에도 출력은 정규화한 값: 저장된 #ABC · 대문자 호스트는 그대로 남고, Roll20 HTML 에는 #aabbcc · 소문자 호스트', () => {
+  it('편집한 뒤에도 출력은 정규화한 값: 저장된 #ABC · 대문자 호스트는 그대로 남고, Roll20 HTML 에는 소문자 호스트', () => {
     const stored = {
       v: 1,
       templateId: 'moonlit',
@@ -165,7 +166,6 @@ describe('Roll20 HTML · 평문 · 캔버스 — 쓸 수 없는 값은 그리지
     const edited = setBlockText('f-body', '새 본문')(stored)
     expect(edited).toMatchObject({ style: { accent: '#ABC' }, image: { url: 'https://EXAMPLE.com/map.png' } })
     const html = blockRoll20Html(resolveLayout(edited))
-    expect(html).toContain('#aabbcc')
     expect(html).not.toContain('#ABC')
     expect(html).toContain('src="https://example.com/map.png"')
     expect(html).toContain('새 본문')

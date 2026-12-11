@@ -11,21 +11,18 @@ import {
   type HandoutContent,
   type TemplateId,
 } from '../model'
-import { casefile } from './casefile'
-import { forest } from './forest'
-import { moonlit } from './moonlit'
-import { order } from './order'
+import { basic } from './basic'
 import type { HandoutTemplate, ThemeColors, ThemeDef } from './types'
 
 export type { Block, FieldDef, HandoutTemplate, TemplateCategory, TextStyle, ThemeColors, ThemeDef } from './types'
-export { templateCategories } from './types'
 
-export const handoutTemplates: HandoutTemplate[] = [moonlit, casefile, order, forest]
+/** 틀 목록 — 기본 모양 하나 (2026-12-11) */
+export const handoutTemplates: HandoutTemplate[] = [basic]
 
-const byId = new Map<TemplateId, HandoutTemplate>(handoutTemplates.map((t) => [t.id, t]))
-
-export function getTemplate(id: TemplateId): HandoutTemplate {
-  return byId.get(id) ?? moonlit
+/** 모든 핸드아웃이 쓰는 틀 (2026-12-11 — 저장된 templateId 와 상관없이 기본 모양 하나) */
+export function getTemplate(_id?: TemplateId): HandoutTemplate {
+  void _id
+  return basic
 }
 
 function defaultFields(template: HandoutTemplate): Record<string, string> {

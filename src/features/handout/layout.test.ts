@@ -12,64 +12,72 @@ import { createHandoutContent } from './templates'
 /** 공백 줄을 뺀 내용 줄 */
 const body = (rows: LayoutRow[]) => rows.filter((r) => r.blocks[0].type !== 'space')
 const ids = (rows: LayoutRow[]) => body(rows).map((r) => r.blocks.map((b) => b.id).join('+'))
-const start = (id: Parameters<typeof createHandoutContent>[0]) => deepFreeze(serializeHandout(createHandoutContent(id))) as DocumentContent
+/** 머리 문구 · 제목 · 본문 · 서명을 채운 기본 모양 핸드아웃 (2026-12-11 — 틀은 하나) */
+const filled = (extra: Record<string, string> = {}) => {
+  const content = createHandoutContent()
+  return { ...content, fields: { cap: '머리 문구', title: '제목', body: '본문', signature: '— 서명', ...extra } }
+}
+const start = () => deepFreeze(serializeHandout(filled())) as DocumentContent
 
-describe('템플릿 → 블록', () => {
-  it('달빛의 초대: 머리 문구 · 제목 · 구분선(이미지 블록) · 본문 · 서명 · 장식 글자', () => {
-    const layout = layoutOf(createHandoutContent('moonlit'))
-    expect(ids(layout.rows)).toEqual(['f-cap', 'f-title', 'r-0', 'f-body', 'f-signature', 's-1', 's-2'])
-    expect(layout.frames).toHaveLength(2)
-    expect(layout.background).toBe('#e8ddc9')
-    const rule = body(layout.rows)[2].blocks[0]
-    expect(rule).toMatchObject({ type: 'image', rule: { widthPercent: 70, color: '#9c795f' } })
+describe('기본 모양 → 블록 (2026-12-11, 틀 하나)', () => {
+  it('캔버스 450 · 바깥 10 + 안쪽 10 (상하좌우) · 작업 영역 410 · 머리 문구 · 제목 · 구분선 · 본문 · 서명', () => {
+    const layout = layoutOf(filled())
+    expect(ids(layout.rows)).toEqual(['f-cap', 'f-title', 'r-0', 'f-body', 'f-signature'])
+    expect(layout.width).toBe(450)
+    expect(layout.frames).toEqual([{ padding: '10px' }, { padding: '10px' }])
+    expect(layout.contentWidth).toBe(410)
+    expect(layout.background).toBe('#fafafa')
+    expect(body(layout.rows)[2].blocks[0]).toMatchObject({ type: 'image', rule: { widthPercent: 70, color: '#1a1a1a' } })
+    expect(blockRoll20Html(layout)).toMatch(/^<div style="[^"]*padding:10px;[^"]*width:450px;[^"]*"><div style="[^"]*padding:10px;/)
+  })
+
+  it('예전 템플릿 id 로 저장된 핸드아웃도 같은 틀 · 저장된 행이 있어도 여백은 10 + 10', () => {
+    for (const templateId of ['moonlit', 'casefile', 'order', 'forest', 'nope'] as const) {
+      const stored = { ...serializeHandout(filled()), templateId } as DocumentContent
+      const layout = resolveLayout(stored)
+      expect(layout.frames).toEqual([{ padding: '10px' }, { padding: '10px' }])
+      expect(ids(layout.rows)).toEqual(['f-cap', 'f-title', 'r-0', 'f-body', 'f-signature'])
+    }
+    const edited = setBlockText('f-title', '고친 제목')({ ...start(), templateId: 'order' } as DocumentContent)
+    expect(resolveLayout(edited).frames).toEqual([{ padding: '10px' }, { padding: '10px' }])
+  })
+
+  it('예전 템플릿에만 있던 칸(인장 · 표어 · 날짜 · 번호 · 담당)은 글이 있으면 보이고 없으면 빠진다', () => {
+    expect(ids(layoutOf(filled({ seal: '✠', motto: '표어', date: '1927', caseNo: '№ 1', agent: '담당' })).rows)).toEqual([
+      'f-seal',
+      'f-cap',
+      'f-title',
+      'f-motto',
+      'f-date',
+      'f-caseNo',
+      'f-agent',
+      'r-0',
+      'f-body',
+      'f-signature',
+    ])
+    const seal = layoutOf(filled({ seal: '✠' })).rows.flatMap((r) => r.blocks).find((b) => b.id === 'f-seal')!
+    expect(seal).toMatchObject({ style: { seal: { size: 70, ring: '#1a1a1a' } } })
   })
 
   it('블록 사이 간격은 공백 블록 (맞닿은 여백은 큰 쪽), 블록 자체 여백은 0', () => {
-    const rows = layoutOf(createHandoutContent('moonlit')).rows
+    const rows = layoutOf(filled()).rows
     const seq = rows.map((r) => (r.blocks[0].type === 'space' ? `[${r.blocks[0].height}]` : r.blocks[0].id))
-    // 머리 문구 아래 44 · 제목 아래 22 · 구분선 아래 24 · 서명 위 26 · 맺음말 위 40 · 장식 위 18
-    expect(seq).toEqual(['f-cap', '[44]', 'f-title', '[22]', 'r-0', '[24]', 'f-body', '[26]', 'f-signature', '[40]', 's-1', '[18]', 's-2'])
+    expect(seq).toEqual(['f-cap', '[20]', 'f-title', '[16]', 'r-0', '[20]', 'f-body', '[20]', 'f-signature'])
     for (const r of rows) for (const b of r.blocks) if (b.type === 'text') expect([b.style.marginTop ?? 0, b.style.marginBottom ?? 0]).toEqual([0, 0])
-    const html = blockRoll20Html(layoutOf(createHandoutContent('moonlit')))
     // 공백은 표 없이 높이만 가진 div (Roll20 표 칸 테두리 · 여백이 생기지 않게)
-    expect(html).toContain('<div style="border:0 none;margin:0;padding:0;height:44px;')
+    expect(blockRoll20Html(layoutOf(filled()))).toContain('<div style="border:0 none;margin:0;padding:0;height:20px;')
   })
 
   it('공백은 2열에 놓을 수 없다', () => {
-    const stored = start('moonlit')
+    const stored = start()
     expect(moveBlock('sp-0', { kind: 'beside', blockId: 'f-title', side: 'right' })(stored)).toBe(stored)
     expect(moveBlock('f-title', { kind: 'beside', blockId: 'sp-0', side: 'left' })(stored)).toBe(stored)
-  })
-
-  it('오래된 조사 기록: 머리칸은 2열 행, 서류 칸은 이름표 + 값 2열 행, 머리칸 아래 선은 구분선 블록', () => {
-    const layout = layoutOf(createHandoutContent('casefile'))
-    expect(ids(layout.rows)).toEqual([
-      'f-cap+s-0',
-      'r-1',
-      'f-title',
-      'm-caseNo+f-caseNo',
-      'm-date+f-date',
-      'm-agent+f-agent',
-      'r-2',
-      'f-body',
-      'f-signature',
-      's-3',
-    ])
-    expect(body(layout.rows)[0].blocks[1]).toMatchObject({ text: 'CONFIDENTIAL', style: { boxed: true, align: 'right' } })
-  })
-
-  it('비밀 결사의 인장은 인장 모양 텍스트 블록, 숲의 기록 본문은 세로 막대가 있는 텍스트 블록', () => {
-    const order = layoutOf(createHandoutContent('order'))
-    expect(body(order.rows)[0].blocks[0]).toMatchObject({ id: 'f-seal', style: { seal: { size: 76 } } })
-    const forest = layoutOf(createHandoutContent('forest'))
-    const bodyBlock = forest.rows.flatMap((r) => r.blocks).find((b) => b.id === 'f-body')!
-    expect(bodyBlock).toMatchObject({ style: { bar: { width: 3, gap: 16 } } })
   })
 })
 
 describe('블록 편집 연산', () => {
   it('처음 편집은 보이던 블록을 적고, 다음 편집은 그 블록만', () => {
-    const stored = start('moonlit')
+    const stored = start()
     const once = setBlockText('f-title', '새 제목')(stored)
     expect(resolveLayout(once).rows.map((r) => r.blocks[0].id)).toEqual(resolveLayout(stored).rows.map((r) => r.blocks[0].id))
     const twice = setBlockStyle('f-body', { bold: true, size: 15 })(once)
@@ -80,22 +88,22 @@ describe('블록 편집 연산', () => {
   })
 
   it('옮기기: 다른 블록의 오른쪽에 놓으면 2열, 3열은 안 되고, 빈 행은 지운다', () => {
-    let stored = start('moonlit')
+    let stored = start()
     stored = moveBlock('f-signature', { kind: 'beside', blockId: 'f-body', side: 'right' })(stored)
-    expect(ids(resolveLayout(stored).rows)).toEqual(['f-cap', 'f-title', 'r-0', 'f-body+f-signature', 's-1', 's-2'])
+    expect(ids(resolveLayout(stored).rows)).toEqual(['f-cap', 'f-title', 'r-0', 'f-body+f-signature'])
     // 이미 2열인 행 옆에는 놓을 수 없다 (그대로)
-    expect(moveBlock('s-1', { kind: 'beside', blockId: 'f-body', side: 'left' })(stored)).toBe(stored)
+    expect(moveBlock('f-cap', { kind: 'beside', blockId: 'f-body', side: 'left' })(stored)).toBe(stored)
     // 왼쪽에 놓기
     stored = moveBlock('f-cap', { kind: 'beside', blockId: 'f-title', side: 'left' })(stored)
     expect(ids(resolveLayout(stored).rows)[0]).toBe('f-cap+f-title')
     // 2열에서 빼서 위 행으로
     const rowId = body(resolveLayout(stored).rows)[0].id
     stored = moveBlock('f-signature', { kind: 'before', rowId })(stored)
-    expect(ids(resolveLayout(stored).rows)).toEqual(['f-signature', 'f-cap+f-title', 'r-0', 'f-body', 's-1', 's-2'])
+    expect(ids(resolveLayout(stored).rows)).toEqual(['f-signature', 'f-cap+f-title', 'r-0', 'f-body'])
   })
 
   it('2열 너비(split): 20–80 정수로 맞추고, 롤꾸 복사 칸 너비 · 세로 정렬에 쓴다', () => {
-    let stored = moveBlock('f-signature', { kind: 'beside', blockId: 'f-body', side: 'right' })(start('moonlit'))
+    let stored = moveBlock('f-signature', { kind: 'beside', blockId: 'f-body', side: 'right' })(start())
     const rowId = body(resolveLayout(stored).rows)[3].id
     expect(body(resolveLayout(stored).rows)[3].split).toBeUndefined()
     stored = setRowSplit(rowId, 91.6)(stored)
@@ -103,13 +111,13 @@ describe('블록 편집 연산', () => {
     stored = setRowSplit(rowId, 63.4)(stored)
     expect(setRowSplit(rowId, 63)(stored)).toBe(stored)
     const html = blockRoll20Html(resolveLayout(stored))
-    expect(html).toMatch(/<td width="63%" valign="middle"[^>]*>.*<\/td><td width="37%" valign="middle"[^>]*>.*블랙우드/)
+    expect(html).toMatch(/<td width="63%" valign="middle"[^>]*>.*<\/td><td width="37%" valign="middle"[^>]*>.*서명/)
     const top = blockRoll20Html(resolveLayout(setBlockValign('f-signature', 'top')(stored)))
     expect(top).toMatch(/<td width="37%" valign="top"[^>]*vertical-align:top;/)
   })
 
   it('구분선은 2열에 놓을 수 없다 (구분선을 옆에 · 구분선 옆에)', () => {
-    const stored = start('moonlit')
+    const stored = start()
     expect(moveBlock('r-0', { kind: 'beside', blockId: 'f-title', side: 'right' })(stored)).toBe(stored)
     expect(moveBlock('f-title', { kind: 'beside', blockId: 'r-0', side: 'left' })(stored)).toBe(stored)
     // 위아래로는 옮길 수 있다
@@ -118,10 +126,10 @@ describe('블록 편집 연산', () => {
   })
 
   it('추가는 고른 블록이 있는 행 아래(없으면 맨 아래), 삭제는 그 블록만', () => {
-    let stored = start('moonlit')
+    let stored = start()
     stored = addBlock({ id: 'n1', type: 'text', text: '', style: { size: 14, color: '#000000' } }, 'f-title')(stored)
     stored = addBlock({ id: 'n2', type: 'image', maxWidth: 300 }, null)(stored)
-    expect(ids(resolveLayout(stored).rows)).toEqual(['f-cap', 'f-title', 'n1', 'r-0', 'f-body', 'f-signature', 's-1', 's-2', 'n2'])
+    expect(ids(resolveLayout(stored).rows)).toEqual(['f-cap', 'f-title', 'n1', 'r-0', 'f-body', 'f-signature', 'n2'])
     stored = removeBlock('r-0')(stored)
     expect(ids(resolveLayout(stored).rows)).not.toContain('r-0')
   })
@@ -139,17 +147,17 @@ describe('구분선 모양', () => {
   })
 
   it('롤꾸 복사: 구분선 조각은 표 칸 (선분 · 점은 bgcolor, 간격은 빈 칸), 길이 · 굵기 그대로', () => {
-    const stored = setBlockRule('r-0', { length: 40, thickness: 2, style: 'dotted' })(start('moonlit'))
+    const stored = setBlockRule('r-0', { length: 40, thickness: 2, style: 'dotted' })(start())
     const html = blockRoll20Html(resolveLayout(stored))
     const table = html.match(/<table width="40"[^>]*>.*?<\/table>/)![0]
     expect(table.match(/<td /g)).toHaveLength(14) // (점 2 + 간격 4) × 6 + 점 2 + 간격 2
-    expect(table).toContain('<td width="2" height="2" bgcolor="#9c795f"')
+    expect(table).toContain('<td width="2" height="2" bgcolor="#1a1a1a"')
     expect(table).toContain('<td width="4" height="2" style=')
   })
 })
 
 describe('롤꾸 복사 (블록)', () => {
-  const html = blockRoll20Html(layoutOf(createHandoutContent('casefile')))
+  const html = blockRoll20Html(layoutOf(filled({ seal: '✠' })))
 
   it('틀은 div · 표는 2열 · 구분선 등만(테두리 · 여백은 !important 로 지움) · 인라인 스타일만 · Pretendard', () => {
     expect(html.startsWith('<div ')).toBe(true)
@@ -158,14 +166,15 @@ describe('롤꾸 복사 (블록)', () => {
     expect(html).toContain('font-family:Pretendard')
   })
 
-  it('2열 행은 칸 두 개짜리 표, 구분선은 1px 표, 도장은 테두리 글자', () => {
-    expect(html).toMatch(/<td width="50%"[^>]*>.*CASE FILE \/ 1927.*<\/td><td width="50%"[^>]*>.*CONFIDENTIAL/)
-    expect(html).toContain('height="1" bgcolor="#b9a47c"')
-    expect(html).toContain('border:2px solid #9b3b2f')
+  it('2열 행은 칸 두 개짜리 표, 구분선은 1px 표, 인장은 원형 표 칸', () => {
+    const two = blockRoll20Html(resolveLayout(moveBlock('f-signature', { kind: 'beside', blockId: 'f-body', side: 'right' })(start())))
+    expect(two).toMatch(/<td width="50%"[^>]*>.*본문.*<\/td><td width="50%"[^>]*>.*서명/)
+    expect(html).toContain('height="1" bgcolor="#1a1a1a"')
+    expect(html).toContain('border:3px double #1a1a1a')
   })
 
   it('사용자 글자는 이스케이프하고 공백 · 줄바꿈을 지킨다 · 평문도 같은 블록', () => {
-    const stored = setBlockText('f-title', '  <제목>\n둘째 줄')(start('moonlit'))
+    const stored = setBlockText('f-title', '  <제목>\n둘째 줄')(start())
     const layout = resolveLayout(stored)
     expect(blockRoll20Html(layout)).toContain('&nbsp;&nbsp;&lt;제목&gt;<br>둘째 줄')
     expect(blockRoll20Text(layout)).toContain('  <제목>\n둘째 줄')
@@ -185,7 +194,7 @@ describe('일부 글자 꾸밈 (runs)', () => {
   })
 
   it('블록 전체 꾸밈은 조각의 같은 꾸밈을 지우고, 롤꾸 복사는 조각마다 span (밑줄 · 취소선 포함)', () => {
-    let stored = setBlockContent('f-title', 'AB', [{ t: 'A', s: { color: '#ff0000', underline: true } }, { t: 'B' }])(start('moonlit'))
+    let stored = setBlockContent('f-title', 'AB', [{ t: 'A', s: { color: '#ff0000', underline: true } }, { t: 'B' }])(start())
     let html = blockRoll20Html(resolveLayout(stored))
     expect(html).toContain('<span style="color:#ff0000;text-decoration:underline;">A</span>B')
     stored = setBlockStyle('f-title', { color: '#00ff00', strike: true })(stored)
@@ -204,7 +213,7 @@ describe('예전 형식 업데이트 (upgradeLegacy, 2026-11-28)', () => {
     const next = upgradeLegacy(stored) as Record<string, unknown>
     expect(next.text).toBe('예전 본문')
     expect(next.other).toBe('남는 값')
-    expect(next.templateId).toBe('moonlit')
+    expect(next.templateId).toBe('basic')
     // 보이던 모양 그대로 (롤꾸 복사 출력 · 글이 같다)
     expect(blockRoll20Html(resolveLayout(next as DocumentContent))).toBe(blockRoll20Html(resolveLayout(stored)))
     expect(blockRoll20Text(resolveLayout(next as DocumentContent))).toBe(blockRoll20Text(resolveLayout(stored)))

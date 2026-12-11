@@ -279,6 +279,7 @@ export function deriveRows(content: HandoutContent, look: HandoutLook, children:
         return { id: 'img', type: 'image', url: image.url, alt: image.alt, maxWidth: block.maxWidth, marginBottom: block.marginBottom }
       }
       case 'seal': {
+        if (optionalEmpty(block.field)) return null
         const style = textStyleOf(block.style, look, 'center')
         style.seal = { ring: look.colors[block.ring], size: block.size }
         return { id: `f-${block.field}`, type: 'text', text: fieldText(block.field), style }

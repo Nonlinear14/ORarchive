@@ -9,7 +9,6 @@
 import type { FontChoice, TemplateId } from '../model'
 
 export type TemplateCategory = '고딕' | '미스터리' | '판타지'
-export const templateCategories: TemplateCategory[] = ['고딕', '미스터리', '판타지']
 
 /** 테마 색. accent 는 사용자가 고른 강조 색으로 바뀔 수 있다 */
 export interface ThemeColors {

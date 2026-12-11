@@ -28,18 +28,6 @@
   background: var(--surface-3);
 }
 
-.template-preview.tp-casefile {
-  background: var(--surface-3);
-}
-
-.template-preview.tp-order {
-  background: var(--surface-2);
-}
-
-.template-preview.tp-forest {
-  background: var(--surface-3);
-}
-
 .template-preview-scale {
   position: absolute;
   top: 18px;

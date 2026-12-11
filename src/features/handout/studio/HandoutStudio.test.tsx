@@ -4,11 +4,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { DocumentContent } from '../../../lib/documents'
 import { createFakeSupabase } from '../../../test/fakeSupabase'
 import { createTestServices, renderApp } from '../../../test/renderApp'
+import { oldTemplateContent } from '../../../test/handoutFixtures'
 import { BlockCanvas } from '../canvas/BlockCanvas'
 import * as exportImage from '../exportImage'
 import { layoutOf } from '../layout'
 import { RECOMMENDED_FIELD_LENGTH, serializeHandout, type HandoutContent } from '../model'
-import { createHandoutContent } from '../templates'
 
 /** 수동 저장(2026-11-28): 편집 패널의 저장을 눌러 보낸다 (저장할 것이 없으면 기다리기만) */
 /** 예전 형식 핸드아웃: 안내의 "업데이트"를 눌러 지금 형식으로 저장한다 */
@@ -31,7 +31,7 @@ afterEach(() => {
   Reflect.deleteProperty(navigator, 'clipboard')
 })
 
-function setup(content: DocumentContent = serializeHandout(createHandoutContent('moonlit'))) {
+function setup(content: DocumentContent = serializeHandout(oldTemplateContent('moonlit'))) {
   const fake = createFakeSupabase()
   const row = fake.control.insertDocument({ type: 'handout', title: '달빛 초대장', content })
   renderApp(`/studio/handout/${row.id}`, { client: fake.client })
@@ -122,7 +122,7 @@ describe('핸드아웃 스튜디오 — 캔버스 직접 편집', () => {
     const canvas = screen.getByRole('group', { name: '핸드아웃 캔버스' })
     expect(canvas).not.toHaveClass('editable')
     expect(canvas).toHaveTextContent('예전 본문')
-    expect(canvas).toHaveTextContent('달빛 아래의 초대장')
+    expect(canvas).toHaveTextContent('제목')
     expect(screen.getByRole('complementary', { name: '디자인 설정', hidden: true })).toHaveAttribute('inert')
     expect(screen.getByLabelText('문서 제목')).toHaveAttribute('readonly')
     expect(screen.queryByText(/블록을 누르면 선택, 글상자는 더블 클릭해서 수정하고/)).not.toBeInTheDocument()
@@ -135,7 +135,7 @@ describe('핸드아웃 스튜디오 — 캔버스 직접 편집', () => {
     // 보이던 모양 그대로 지금 형식으로 저장 — 예전 본문 text 는 지우지 않는다
     expect(textOf(saved().content, 'body')).toBe('예전 본문')
     expect((saved().content as unknown as { text: string }).text).toBe('예전 본문')
-    expect(saved().content).toMatchObject({ templateId: 'moonlit' })
+    expect(saved().content).toMatchObject({ templateId: 'basic' })
     expect(screen.queryByText(/예전 형식으로 저장된 핸드아웃입니다/)).not.toBeInTheDocument()
     expect(field('body')).toHaveTextContent('예전 본문')
     expect(screen.getByLabelText('문서 제목')).not.toHaveAttribute('readonly')
@@ -157,8 +157,8 @@ describe('핸드아웃 스튜디오 — 캔버스 직접 편집', () => {
   it('충돌 → "서버 버전 불러오기" 를 고르면 캔버스 글자도 서버 값으로 바뀐다', async () => {
     const { control, row } = await openStudio()
     const serverContent = serializeHandout({
-      ...createHandoutContent('moonlit'),
-      fields: { ...createHandoutContent('moonlit').fields, title: '노트북에서 바꾼 제목' },
+      ...oldTemplateContent('moonlit'),
+      fields: { ...oldTemplateContent('moonlit').fields, title: '노트북에서 바꾼 제목' },
     })
     control.serverEdit('documents', row.id, { content: serverContent })
 
@@ -268,8 +268,8 @@ describe('핸드아웃 스튜디오 — 긴 글 (화면 = 저장 값, 자르지 
     const { control, row } = await openStudio()
     const serverBody = longText('서버의 끝')
     const serverContent = serializeHandout({
-      ...createHandoutContent('moonlit'),
-      fields: { ...createHandoutContent('moonlit').fields, body: serverBody },
+      ...oldTemplateContent('moonlit'),
+      fields: { ...oldTemplateContent('moonlit').fields, body: serverBody },
     })
     control.serverEdit('documents', row.id, { content: serverContent })
 
@@ -303,7 +303,7 @@ describe('핸드아웃 스튜디오 — 줄바꿈만 있는 본문 (회귀: 빈 
     fireEvent.input(el)
   }
   const withBody = (body: string): DocumentContent => {
-    const start = createHandoutContent('moonlit')
+    const start = oldTemplateContent('moonlit')
     return serializeHandout({ ...start, fields: { ...start.fields, body } })
   }
 
@@ -381,7 +381,7 @@ describe('핸드아웃 스튜디오 — 줄바꿈만 있는 본문 (회귀: 빈 
   })
 
   it('읽기 전용 미리보기도 줄바꿈으로 끝나는 값의 마지막 빈 줄을 그린다', () => {
-    const start = createHandoutContent('moonlit')
+    const start = oldTemplateContent('moonlit')
     const content: HandoutContent = { ...start, fields: { ...start.fields, body: '\n\n' } }
     const { container } = render(<BlockCanvas layout={layoutOf(content)} />)
     const bodyEl = Array.from(container.querySelectorAll('.hc-field')).find((el) => el.textContent === '\n\n\n')
@@ -401,7 +401,7 @@ describe('핸드아웃 스튜디오 — 블록 편집 · 디자인 설정', () =
     expect(within(panel).queryByRole('button', { name: /오래된 조사 기록/ })).not.toBeInTheDocument()
     expect(within(panel).queryByText('강조 색')).not.toBeInTheDocument()
     expect(within(panel).queryByRole('button', { name: '산세리프' })).not.toBeInTheDocument()
-    expect(within(panel).getByLabelText('배경색 HEX 코드')).toHaveValue('#e8ddc9')
+    expect(within(panel).getByLabelText('배경색 HEX 코드')).toHaveValue('#fafafa')
     expect(within(panel).getByText(/블록을 고르면 여기에 편집 옵션이 나와요/)).toBeInTheDocument()
     // 순서: 배경색 → 블록 추가 → 편집
     const labels = [...panel.querySelectorAll('.panel-section > .field-label:not(.sub), .border-toggle > .field-label')].map((el) => el.textContent)
@@ -452,8 +452,8 @@ describe('핸드아웃 스튜디오 — 블록 편집 · 디자인 설정', () =
     const { saved, control } = await openStudio()
     select('f-title')
     expect(block('f-title')).toHaveClass('is-selected')
-    expect(screen.getByLabelText('글자 색 HEX 코드')).toHaveValue('#594733')
-    expect(screen.getByLabelText('글자 크기 (px)')).toHaveValue('30')
+    expect(screen.getByLabelText('글자 색 HEX 코드')).toHaveValue('#1a1a1a')
+    expect(screen.getByLabelText('글자 크기 (px)')).toHaveValue('26')
 
     vi.useFakeTimers()
     fireEvent.click(screen.getByRole('button', { name: '굵게' }))
@@ -462,10 +462,10 @@ describe('핸드아웃 스튜디오 — 블록 편집 · 디자인 설정', () =
     fireEvent.change(screen.getByLabelText('글자 색 HEX 코드'), { target: { value: '#9b3b2f' } })
     fireEvent.submit(screen.getByLabelText('글자 색 HEX 코드'))
     await saveNow()
-    expect(blockOf(saved().content, 'f-title')?.style).toMatchObject({ bold: true, italic: true, size: 31, color: '#9b3b2f' })
+    expect(blockOf(saved().content, 'f-title')?.style).toMatchObject({ bold: true, italic: true, size: 27, color: '#9b3b2f' })
     expect(screen.getByRole('button', { name: '굵게' })).toHaveAttribute('aria-pressed', 'true')
     const title = field('title')
-    expect(title.style.fontSize).toBe('31px')
+    expect(title.style.fontSize).toBe('27px')
     expect(title.style.fontWeight).toBe('700')
 
     // 크기 입력은 정수 · 8–48 로 맞춘다
@@ -537,7 +537,7 @@ describe('핸드아웃 스튜디오 — 블록 편집 · 디자인 설정', () =
     fireEvent.pointerDown(rule)
     expect(screen.getByText('구분선 편집')).toBeInTheDocument()
     expect(screen.queryByLabelText('이미지 주소 (https)')).not.toBeInTheDocument()
-    expect(screen.getByLabelText('구분선 색 HEX 코드')).toHaveValue('#9c795f')
+    expect(screen.getByLabelText('구분선 색 HEX 코드')).toHaveValue('#1a1a1a')
     vi.useFakeTimers()
     fireEvent.change(screen.getByLabelText('구분선 색 HEX 코드'), { target: { value: '#335577' } })
     fireEvent.submit(screen.getByLabelText('구분선 색 HEX 코드'))
@@ -560,20 +560,20 @@ describe('핸드아웃 스튜디오 — 블록 편집 · 디자인 설정', () =
     const id = rule.dataset.blockId!
     fireEvent.pointerDown(rule)
     // 달빛의 초대: 폭 450 − 틀 여백 = 내용 칸 370px (450 − 16·2 − 24·2, 2026-11-27 430→450), 템플릿 구분선은 70% → 259px
-    expect(screen.getByLabelText('구분선 길이 (px)')).toHaveValue('259')
+    expect(screen.getByLabelText('구분선 길이 (px)')).toHaveValue('287')
     expect(screen.getByLabelText('구분선 굵기 (px)')).toHaveValue('1')
     expect(screen.getByRole('button', { name: /^실선/ })).toHaveAttribute('aria-pressed', 'true')
     vi.useFakeTimers()
     const len = screen.getByLabelText('구분선 길이 (px)')
     fireEvent.change(len, { target: { value: '999' } })
     fireEvent.blur(len)
-    expect(screen.getByLabelText('구분선 길이 (px)')).toHaveValue('370')
+    expect(screen.getByLabelText('구분선 길이 (px)')).toHaveValue('410')
     fireEvent.click(screen.getByRole('button', { name: '구분선 굵게' }))
     fireEvent.click(screen.getByRole('button', { name: /1점 쇄선/ }))
     await saveNow()
-    expect(blockOf(saved().content, id)).toMatchObject({ rule: { length: 370, thickness: 2, style: 'dashdot' } })
+    expect(blockOf(saved().content, id)).toMatchObject({ rule: { length: 410, thickness: 2, style: 'dashdot' } })
     const line = rule.querySelector<HTMLElement>('.hc-rule')!
-    expect(line.style.width).toBe('370px')
+    expect(line.style.width).toBe('410px')
     expect(line.style.height).toBe('2px')
     expect(line.children.length).toBeGreaterThan(10)
     // 고르기 쉽게 편집 화면에서만 위아래 영역을 넓힌다 (보이는 자리는 그대로)
@@ -727,15 +727,15 @@ describe('핸드아웃 스튜디오 — 블록 편집 · 디자인 설정', () =
     fireEvent.click(screen.getByRole('button', { name: '글자 크게' }))
     fireEvent.click(screen.getByRole('button', { name: '굵게' }))
     await saveNow()
-    // 처음 고른 블록 값(제목 30px)에 맞춰 모두 31px · 굵게
-    for (const id of ['f-title', 'f-body', 'f-signature']) expect(blockOf(saved().content, id)?.style).toMatchObject({ size: 31, bold: true })
+    // 처음 고른 블록 값(제목 26px)에 맞춰 모두 27px · 굵게
+    for (const id of ['f-title', 'f-body', 'f-signature']) expect(blockOf(saved().content, id)?.style).toMatchObject({ size: 27, bold: true })
     // Ctrl+누르기로 빼기
     fireEvent.pointerDown(block('f-body'), { ctrlKey: true })
     expect(picked()).toEqual(['f-title', 'f-signature'])
     // 되돌리기 한 번에 크기 · 굵게가 각각 한 단계 (블록 수와 상관없이)
     fireEvent.click(screen.getByRole('button', { name: /되돌리기/ }))
     expect(field('body').style.fontWeight).toBe('400')
-    expect(field('body').style.fontSize).toBe('31px')
+    expect(field('body').style.fontSize).toBe('27px')
     // 고른 블록 모두 삭제
     fireEvent.click(screen.getByRole('button', { name: /선택한 블록 삭제/ }))
     await saveNow()
@@ -785,8 +785,8 @@ describe('핸드아웃 스튜디오 — 블록 편집 · 디자인 설정', () =
     await saveNow()
     const title = blockOf(saved().content, 'f-title') as unknown as { text: string; runs: unknown; style: Record<string, unknown> }
     expect(title.text).toBe('달빛 아래의 초대장')
-    expect(title.runs).toEqual([{ t: '달빛 ' }, { t: '아래의', s: { bold: true, size: 31 } }, { t: ' 초대장' }])
-    expect(title.style).toMatchObject({ align: 'right', size: 30 })
+    expect(title.runs).toEqual([{ t: '달빛 ' }, { t: '아래의', s: { bold: true, size: 27 } }, { t: ' 초대장' }])
+    expect(title.style).toMatchObject({ align: 'right', size: 26 })
     expect(title.style).not.toHaveProperty('bold')
     const spans = [...field('title').querySelectorAll('span')]
     expect(spans.map((sp) => sp.textContent)).toEqual(['달빛 ', '아래의', ' 초대장'])
@@ -799,14 +799,14 @@ describe('핸드아웃 스튜디오 — 블록 편집 · 디자인 설정', () =
     const labels = [...document.querySelectorAll('.rule-tool-label, .field-label.sub')].map((el) => el.textContent)
     expect(labels.indexOf('자간')).toBeLessThan(labels.indexOf('가로 정렬'))
     expect(screen.getByLabelText('자간 (px)')).toHaveValue('0')
-    expect(screen.getByLabelText('행간 (글자 크기의 배수)')).toHaveValue('2.2')
+    expect(screen.getByLabelText('행간 (글자 크기의 배수)')).toHaveValue('1.8')
     vi.useFakeTimers()
     fireEvent.click(screen.getByRole('button', { name: '자간 넓게' }))
     fireEvent.click(screen.getByRole('button', { name: '행간 넓게' }))
     await saveNow()
-    expect(blockOf(saved().content, 'f-body')?.style).toMatchObject({ letterSpacing: 0.5, lineHeight: 2.3 })
+    expect(blockOf(saved().content, 'f-body')?.style).toMatchObject({ letterSpacing: 0.5, lineHeight: 1.9 })
     expect(field('body').style.letterSpacing).toBe('0.5px')
-    expect(field('body').style.lineHeight).toBe('2.3')
+    expect(field('body').style.lineHeight).toBe('1.9')
     const ls = screen.getByLabelText('자간 (px)')
     fireEvent.change(ls, { target: { value: '-9' } })
     fireEvent.blur(ls)
@@ -866,7 +866,7 @@ describe('핸드아웃 스튜디오 — 블록 편집 · 디자인 설정', () =
 
   it('세로 정렬(위 · 가운데 · 아래): 글상자 · 이미지 편집에 있고, 2열 줄에서 보인다 (롤꾸 복사는 칸의 valign)', async () => {
     const two = {
-      ...serializeHandout(createHandoutContent('moonlit')),
+      ...serializeHandout(oldTemplateContent('moonlit')),
       layout: {
         rows: [
           {
@@ -898,7 +898,7 @@ describe('핸드아웃 스튜디오 — 블록 편집 · 디자인 설정', () =
 
   it('2열: 두 블록은 같은 줄 높이 · 여백은 줄에 한 번 · 사이 손잡이의 ← → 키는 아무것도 하지 않는다', async () => {
     const two = {
-      ...serializeHandout(createHandoutContent('moonlit')),
+      ...serializeHandout(oldTemplateContent('moonlit')),
       layout: {
         rows: [
           {
@@ -972,7 +972,7 @@ describe('핸드아웃 스튜디오 — 내보내기', () => {
       fireEvent.click(screen.getByRole('button', { name: /이미지 파일 저장/ }))
       expect(await screen.findByText(/달빛 초대장\.jpg 파일을 저장했습니다\. 다른 사이트에서 막아 둔 이미지 1개는 빼고/)).toBeInTheDocument()
       expect(jpg.mock.calls[0][0].closest('.jpg-snapshot')).not.toBeNull()
-      expect(jpg.mock.calls[0][1]).toBe('#e8ddc9')
+      expect(jpg.mock.calls[0][1]).toBe('#fafafa')
       expect(download).toHaveBeenCalledWith('달빛 초대장.jpg', 'data:image/jpeg;base64,AAAA')
     } finally {
       jpg.mockRestore()
@@ -1029,7 +1029,7 @@ describe('템플릿 아카이브 › 템플릿 목록 · 핸드아웃 편집', (
 
   it('템플릿 목록에서 핸드아웃을 고르면 미리보기 창 없이 바로 원본 편집기 (카드 · 목록 줄 모두)', async () => {
     const fake = createFakeSupabase()
-    const original = fake.control.insertDocument({ type: 'handout', title: '잃어버린 연대기', content: serializeHandout(createHandoutContent('forest')) })
+    const original = fake.control.insertDocument({ type: 'handout', title: '잃어버린 연대기', content: serializeHandout(oldTemplateContent('forest')) })
     const { router } = renderApp('/templates', { client: fake.client })
     const mine = await screen.findByRole('region', { name: '내 템플릿' })
     fireEvent.click(await within(mine).findByRole('button', { name: '잃어버린 연대기 열기' }))
@@ -1048,7 +1048,7 @@ describe('템플릿 아카이브 › 템플릿 목록 · 핸드아웃 편집', (
 
   it('핸드아웃 편집: 저장 · 사본으로 저장 · 나가기 창 · 새 핸드아웃', async () => {
     const fake = createFakeSupabase()
-    const stored = { ...serializeHandout(createHandoutContent('forest')), extra: { keep: '저장 값 그대로' } }
+    const stored = { ...serializeHandout(oldTemplateContent('forest')), extra: { keep: '저장 값 그대로' } }
     const original = fake.control.insertDocument({ type: 'handout', title: '잃어버린 연대기', content: stored })
     const { router } = renderApp(`/studio/handout/${original.id}`, { client: fake.client })
     await screen.findByRole('group', { name: '핸드아웃 캔버스' })
@@ -1092,8 +1092,8 @@ describe('템플릿 아카이브 › 템플릿 목록 · 핸드아웃 편집', (
 
   it('템플릿 선택 창: 내 핸드아웃 목록(최근 수정순) · 카드는 미리보기 · 이름 · 이 템플릿 사용하기 · 이름 검색', async () => {
     const fake = createFakeSupabase()
-    fake.control.insertDocument({ type: 'handout', title: '봉인된 편지', content: serializeHandout(createHandoutContent('order')) })
-    fake.control.insertDocument({ type: 'handout', title: '달빛 초대장 (사본)', content: serializeHandout(createHandoutContent('moonlit')) })
+    fake.control.insertDocument({ type: 'handout', title: '봉인된 편지', content: serializeHandout(oldTemplateContent('order')) })
+    fake.control.insertDocument({ type: 'handout', title: '달빛 초대장 (사본)', content: serializeHandout(oldTemplateContent('moonlit')) })
     fake.control.insertDocument({ type: 'log', title: '세션 1' })
     renderApp('/studio/handout', { client: fake.client })
     // 전체 테스트를 함께 돌리면 느려질 때가 있어(가끔 실패하던 테스트, 2026-11-30) 비동기로 바뀌는 것은 기다려서 본다
@@ -1120,7 +1120,7 @@ describe('템플릿 아카이브 › 템플릿 목록 · 핸드아웃 편집', (
     fake.control.insertDocument({
       type: 'handout',
       title: '봉인된 편지',
-      content: serializeHandout(createHandoutContent('order')),
+      content: serializeHandout(oldTemplateContent('order')),
     })
     fake.control.insertDocument({ type: 'log', title: '세션 1' })
     renderApp('/templates', { client: fake.client })
@@ -1166,7 +1166,7 @@ describe('템플릿 아카이브 › 템플릿 목록 · 핸드아웃 편집', (
 
   it('/studio/handout(핸드아웃 편집 메뉴): 고르면 사본을 만들어 연다 (원본 그대로)', async () => {
     const fake = createFakeSupabase()
-    const stored = serializeHandout(createHandoutContent('forest'))
+    const stored = serializeHandout(oldTemplateContent('forest'))
     const original = fake.control.insertDocument({ type: 'handout', title: '잃어버린 연대기', content: stored })
     renderApp('/studio/handout', { client: fake.client })
     const dialog = await screen.findByRole('dialog', { name: '템플릿 선택' })
@@ -1230,7 +1230,7 @@ describe('템플릿 목록 · 로그 목록 검색', () => {
 describe('기본 편집기와의 연결', () => {
   it('/documents/:id 로 연 스튜디오 형식 핸드아웃은 스튜디오로 넘긴다', async () => {
     const fake = createFakeSupabase()
-    const row = fake.control.insertDocument({ type: 'handout', title: '봉인', content: serializeHandout(createHandoutContent('order')) })
+    const row = fake.control.insertDocument({ type: 'handout', title: '봉인', content: serializeHandout(oldTemplateContent('order')) })
     renderApp(`/documents/${row.id}`, { client: fake.client })
     await screen.findByRole('group', { name: '핸드아웃 캔버스' })
     expect(screen.getByTestId('location').textContent).toBe(`/studio/handout/${row.id}`)
@@ -1250,8 +1250,8 @@ describe('서버에서 삭제된 핸드아웃', () => {
   it('이 기기에 남은 변경을 읽기 전용으로 보여 주고, 새 핸드아웃으로 복구하면 스튜디오로 연다', async () => {
     const fake = createFakeSupabase()
     const content = serializeHandout({
-      ...createHandoutContent('forest'),
-      fields: { ...createHandoutContent('forest').fields, title: '오프라인 연대기', body: '서버에 없는 기록' },
+      ...oldTemplateContent('forest'),
+      fields: { ...oldTemplateContent('forest').fields, title: '오프라인 연대기', body: '서버에 없는 기록' },
     })
     const row = fake.control.insertDocument({ type: 'handout', title: '숲의 기록', content })
     const services = createTestServices()

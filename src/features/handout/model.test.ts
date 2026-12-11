@@ -14,7 +14,7 @@ describe('parseHandoutContent (저장된 content 읽기 · 이전 형식 이전)
   it('빈 {} 는 기본 템플릿 · 빈 필드 · legacy', () => {
     const { content, legacy } = parseHandoutContent({})
     expect(legacy).toBe(true)
-    expect(content).toEqual({ v: 1, templateId: 'moonlit', theme: '', fields: {}, style: {}, image: null })
+    expect(content).toEqual({ v: 1, templateId: 'basic', theme: '', fields: {}, style: {}, image: null })
   })
 
   it('Phase 1 의 { text } 는 본문으로 옮긴다', () => {
@@ -32,7 +32,7 @@ describe('parseHandoutContent (저장된 content 읽기 · 이전 형식 이전)
   it('null · 배열 · 숫자 같은 엉뚱한 값에도 예외 없이 기본값', () => {
     for (const raw of [null, undefined, [], 3, 'x', { fields: 'nope', style: [], image: 'x' }]) {
       expect(() => parseHandoutContent(raw as never)).not.toThrow()
-      expect(parseHandoutContent(raw as never).content.templateId).toBe('moonlit')
+      expect(parseHandoutContent(raw as never).content.templateId).toBe('basic')
     }
   })
 
@@ -61,7 +61,7 @@ describe('parseHandoutContent (저장된 content 읽기 · 이전 형식 이전)
       style: { accent: '#ABC', font: 'hand' },
       image: { url: ' https://cdn.example.com/map.png ', alt: '지도' },
     })
-    expect(content.templateId).toBe('moonlit')
+    expect(content.templateId).toBe('basic')
     expect(content.style).toEqual({ accent: '#aabbcc', font: 'hand' })
     expect(content.image).toEqual({ url: 'https://cdn.example.com/map.png', alt: '지도' })
   })
@@ -96,7 +96,7 @@ describe('parseHandoutContent (저장된 content 읽기 · 이전 형식 이전)
   })
 
   it('oversizedFields: 권장 한도를 넘는 칸만 (내용은 바꾸지 않음)', () => {
-    const base = createHandoutContent('moonlit')
+    const base = createHandoutContent()
     expect(oversizedFields(base)).toEqual([])
     const body = 'a'.repeat(RECOMMENDED_FIELD_LENGTH + 1)
     const content = { ...base, fields: { ...base.fields, body, title: 'b'.repeat(RECOMMENDED_FIELD_LENGTH) } }
@@ -105,7 +105,7 @@ describe('parseHandoutContent (저장된 content 읽기 · 이전 형식 이전)
   })
 
   it('serialize → parse 왕복', () => {
-    const original = { ...createHandoutContent('casefile'), style: { accent: '#123456' }, image: { url: 'https://a.example/x.png', alt: '' } }
+    const original = { ...createHandoutContent(), style: { accent: '#123456' }, image: { url: 'https://a.example/x.png', alt: '' } }
     const { content, legacy } = parseHandoutContent(serializeHandout(original))
     expect(legacy).toBe(false)
     expect(content).toEqual(original)
@@ -116,12 +116,12 @@ describe('readHandout (템플릿에 맞추기)', () => {
   it('legacy 내용은 템플릿 기본 문구로 빈 칸을 채우고, 옮겨 온 본문은 유지', () => {
     const content = readHandout({ text: '예전 본문' })
     expect(content.fields.body).toBe('예전 본문')
-    expect(content.fields.title).toBe(getTemplate('moonlit').fields.find((f) => f.key === 'title')?.defaultText)
+    expect(content.fields.title).toBe(getTemplate('basic').fields.find((f) => f.key === 'title')?.defaultText)
     expect(content.theme).toBe('classic')
   })
 
   it('리뷰 회귀: legacy 의 빈 본문("")은 빈 칸으로 — 기본 문구는 저장된 적 없는 칸(머리 문구 · 제목 · 서명)에만', () => {
-    const defaults = Object.fromEntries(getTemplate('moonlit').fields.map((f) => [f.key, f.defaultText]))
+    const defaults = Object.fromEntries(getTemplate('basic').fields.map((f) => [f.key, f.defaultText]))
     expect(readHandout({ text: '' }).fields).toEqual({ ...defaults, body: '' })
     // 공백 · 줄바꿈만 있는 이전 본문도 그대로
     expect(readHandout({ text: ' \n ' }).fields.body).toBe(' \n ')
@@ -129,8 +129,8 @@ describe('readHandout (템플릿에 맞추기)', () => {
     expect(readHandout({ text: 5 }).fields.body).toBe(defaults.body)
   })
 
-  it('템플릿에 없는 테마는 첫 테마로', () => {
-    expect(readHandout({ templateId: 'forest', theme: 'classic', fields: {} }).theme).toBe('moss')
+  it('예전 템플릿 · 테마 id 는 저장 값 그대로 두고, 보기는 기본 모양의 테마 하나 (2026-12-11)', () => {
+    expect(readHandout({ templateId: 'forest', theme: 'moss', fields: {} })).toMatchObject({ templateId: 'forest', theme: 'classic' })
   })
 
   it('저장된 핸드아웃의 빈 칸은 기본 문구로 채우지 않는다 (사용자가 지운 것)', () => {
@@ -138,27 +138,27 @@ describe('readHandout (템플릿에 맞추기)', () => {
   })
 })
 
-describe('템플릿', () => {
-  it('4개 템플릿, 각자 고유한 필드·테마·블록', () => {
-    expect(handoutTemplates.map((t) => t.id)).toEqual(['moonlit', 'casefile', 'order', 'forest'])
-    expect(handoutTemplates.map((t) => t.name)).toEqual(['달빛의 초대', '오래된 조사 기록', '비밀 결사의 인장', '숲의 기록'])
-    for (const t of handoutTemplates) {
-      expect(t.fields.some((f) => f.key === 'title')).toBe(true)
-      expect(t.fields.find((f) => f.key === 'body')?.multiline).toBe(true)
-      expect(t.themes.length).toBeGreaterThanOrEqual(3)
-    }
+describe('틀 (2026-12-11 — 기본 모양 하나)', () => {
+  it('어떤 templateId 든 기본 모양: 캔버스 450 · 테마 하나 · 제목 · 본문 칸 · 예전 칸 이름도 받아 줌', () => {
+    expect(handoutTemplates.map((t) => t.id)).toEqual(['basic'])
+    for (const id of ['basic', 'moonlit', 'casefile', 'order', 'forest'] as const) expect(getTemplate(id).id).toBe('basic')
+    const t = getTemplate('basic')
+    expect(t.width).toBe(450)
+    expect(t.themes).toHaveLength(1)
+    expect(t.fields.find((f) => f.key === 'body')?.multiline).toBe(true)
+    expect(t.fields.map((f) => f.key)).toEqual(['seal', 'cap', 'title', 'motto', 'date', 'caseNo', 'agent', 'body', 'signature'])
   })
 
-  it('newHandoutDocument: 템플릿 기본 제목과 저장용 content', () => {
-    const doc = newHandoutDocument('casefile')
-    expect(doc.title).toBe('아컴 부두 실종 사건')
-    expect(doc.content).toMatchObject({ v: 1, templateId: 'casefile', theme: 'manila' })
+  it('newHandoutDocument: 기본 제목과 저장용 content', () => {
+    const doc = newHandoutDocument()
+    expect(doc.title).toBe('제목')
+    expect(doc.content).toMatchObject({ v: 1, templateId: 'basic', theme: 'classic' })
   })
 
   it('resolveLook: 강조 색과 글꼴을 테마 위에 얹는다', () => {
-    const look = resolveLook({ ...createHandoutContent('order'), style: { accent: '#ff0000', font: 'sans' } })
+    const look = resolveLook({ ...createHandoutContent(), style: { accent: '#ff0000', font: 'sans' } })
     expect(look.colors.accent).toBe('#ff0000')
-    expect(look.colors.paper).toBe('#191b21')
+    expect(look.colors.paper).toBe('#fafafa')
     expect(look.font).toBe('sans')
     expect(look.fontStack).toContain('Malgun Gothic')
   })
