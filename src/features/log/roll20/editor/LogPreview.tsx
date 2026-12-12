@@ -631,7 +631,7 @@ const MessageRow = memo(function MessageRow({
             type="button"
             className="msg-act"
             disabled={!editable}
-            title={editable ? '수정' : '판정·주사위·이미지만 있는 메시지는 내용을 고칠 수 없어요'}
+            title={editable ? '수정' : '이미지만 있는 메시지는 내용을 고칠 수 없어요'}
             aria-label="수정"
             onClick={() => onAction('edit', message)}
           >

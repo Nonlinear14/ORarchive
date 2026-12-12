@@ -213,12 +213,13 @@ describe('꾸민 글자 메시지 (롤꾸)', () => {
 <div class="message rollresult" data-messageid="-s5"><div class="spacer"></div><span class="by">엘리너:</span><div class="formula">rolling 1d100 마법소녀</div></div>
 </div></div></body></html>`
 
-  it('꾸민 글자는 html 그대로 두고 고칠 수 있다 · 판정·이미지만 있는 메시지는 아님', () => {
+  it('꾸민 글자 · 판정 메시지는 html 그대로 두고 고칠 수 있다 · 이미지만 있는 메시지는 아님', () => {
     const { content } = parseRoll20Log(STYLED)
     const by = (id: string) => content.messages.find((m) => m.id === id)!
     expect(by('-s1').html).toContain('font-size: 20px')
     expect(['-s1', '-s2', '-s3'].map((id) => isEditable(by(id)))).toEqual([true, true, true])
-    expect(['-s4', '-s5'].map((id) => isEditable(by(id)))).toEqual([false, false])
+    // 판정 메시지(/r)도 2026-12-12 부터 글자 · 숫자를 고친다
+    expect(['-s4', '-s5'].map((id) => isEditable(by(id)))).toEqual([false, true])
   })
 
   it('setMessageHtml: 고친 HTML 을 정리해서 그 메시지만 바꾼다', () => {
@@ -231,14 +232,28 @@ describe('꾸민 글자 메시지 (롤꾸)', () => {
     expect(setMessageHtml('-s1', resolveLog(stored).messages[0].html!)(stored)).toBe(stored)
   })
 
-  it('찾아 바꾸기: 꾸밈은 두고 글자만, 인라인 판정 결과·판정 메시지는 그대로', () => {
+  it('찾아 바꾸기: 꾸밈은 두고 글자만 — 인라인 판정 결과 · 판정 메시지도 (2026-12-12)', () => {
     const { content } = parseRoll20Log(STYLED)
-    expect(countMatches(content.messages, '마법소녀')).toBe(3)
+    expect(countMatches(content.messages, '마법소녀')).toBe(5)
     const after = resolveLog(replaceAll('마법소녀', '소녀')(serializeLog(content))).messages
     expect(after[0].html).toContain('font-size: 20px">소녀 이야기</a>')
     expect(after[1].html).toBe('<a style="color: #8d7d94">HO1</a><a style="color: #333"> 소녀</a>')
-    expect(after[2].html).toContain('소녀 판정 <span class="inlinerollresult showtip">마법소녀 15</span>')
-    expect(after[4].html).toContain('rolling 1d100 마법소녀')
+    expect(after[2].html).toContain('소녀 판정 <span class="inlinerollresult showtip">소녀 15</span>')
+    expect(after[4].html).toContain('rolling 1d100 소녀')
+  })
+})
+
+describe('판정 · 시트 판정 템플릿 고치기 (2026-12-12)', () => {
+  it('템플릿 안 글자 · 결과 숫자도 고칠 수 있고, 표 모양은 그대로', () => {
+    const { content } = parseRoll20Log(SAMPLE)
+    const roll = content.messages.find((m) => m.id === '-a4')!
+    expect(isEditable(roll)).toBe(true)
+    expect(countMatches([roll], '관찰력')).toBe(1)
+    const stored = serializeLog(content)
+    const fixed = roll.html!.replace('<caption>관찰력</caption>', '<caption>관찰</caption>').replace('>23<', '>32<')
+    const m = resolveLog(setMessageHtml('-a4', fixed)(stored)).messages.find((x) => x.id === '-a4')!
+    expect(m.html).toContain('<div class="sheet-rolltemplate-coc-1"><table><caption>관찰</caption>')
+    expect(m.html).toContain('<span class="inlinerollresult">32</span>')
   })
 })
 

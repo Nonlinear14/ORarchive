@@ -1,7 +1,8 @@
 import type { CcfRow } from '../render'
 
-/** 내용을 고칠 수 있는 메시지 (대사만 — system · 주사위 · 표 결과는 고칠 수 없다) */
-export const isCcfEditable = (row: Pick<CcfRow, 'kind'>) => row.kind.kind === 'talk'
+/** 내용을 고칠 수 있는 메시지 — 2026-12-12 부터 모두 (system · 주사위 · 표도 원래 글 한 줄을 고친다, 고치면 카드를 다시 읽는다) */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- 메시지마다 묻는 자리는 남겨 둔다
+export const isCcfEditable = (_row: Pick<CcfRow, 'kind'>) => true
 
 /** 고친 글자 칸 → 저장할 글 (줄바꿈 \n, 꾸밈 없음) */
 export function plainEditableToText(root: Node): string {

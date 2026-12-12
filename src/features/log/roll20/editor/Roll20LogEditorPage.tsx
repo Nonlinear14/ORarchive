@@ -135,7 +135,7 @@ function MessageSheet({
           <b>{message.speaker ?? '서술'}</b>
           <small>{preview || ' '}</small>
         </div>
-        {item('edit', 'edit', isEditable(message) ? '수정' : '수정 (판정·주사위·이미지만 있는 메시지는 고칠 수 없어요)', !isEditable(message))}
+        {item('edit', 'edit', isEditable(message) ? '수정' : '수정 (이미지만 있는 메시지는 고칠 수 없어요)', !isEditable(message))}
         {item('duplicate', 'copy', '복제')}
         {item('up', 'up', '위로 옮기기', first)}
         {item('down', 'down', '아래로 옮기기', last)}

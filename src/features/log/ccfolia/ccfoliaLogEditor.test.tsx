@@ -129,7 +129,7 @@ describe('코코포리아 로그 편집', () => {
     expect(await screen.findByText('프로필 이미지 1개는 저널로 넣지 못했어요. 캐릭터 목록에서 저널을 직접 넣을 수 있어요.')).toBeInTheDocument()
   })
 
-  it('대사를 클릭해 고치고 되돌린다 · 판정 · system 은 고칠 수 없고 옮길 수 있다', async () => {
+  it('대사를 클릭해 고치고 되돌린다 · 판정 · system 도 원래 글 한 줄을 고치고 옮길 수 있다 (2026-12-12)', async () => {
     const { client, row: doc, saved, ids } = seedLog()
     renderApp(`/studio/log/ccfolia/${doc.id}`, { client })
     const root = await stage()
@@ -142,17 +142,38 @@ describe('코코포리아 로그 편집', () => {
     fireEvent.click(screen.getByRole('button', { name: '되돌리기' }))
     await waitFor(() => expect(saved().messages[1].text).toBe('누구 있어요?'), { timeout: 3000 })
 
+    // 판정: 수정 칸에는 원래 글 한 줄, 고치면 카드를 다시 읽는다 (결과 낱말을 바꾸면 색도)
     fireEvent.click(row(root, ids[2]).querySelector('.ccf-msg')!)
     const toolbar = within(row(root, ids[2])).getByRole('toolbar', { name: '메시지 편집' })
-    expect(within(toolbar).getByRole('button', { name: '수정' })).toBeDisabled()
-    fireEvent.doubleClick(row(root, ids[2]).querySelector('.ccf-msg')!) // 판정은 더블 클릭해도 수정되지 않는다
-    expect(within(root).queryByRole('textbox', { name: '메시지 내용' })).toBeNull()
+    expect(within(toolbar).getByRole('button', { name: '수정' })).toBeEnabled()
+    fireEvent.doubleClick(row(root, ids[2]).querySelector('.ccf-msg')!)
+    const dice = within(root).getByRole('textbox', { name: '메시지 내용' })
+    expect(dice.textContent).toContain('＞ 28 ＞ 어려운 성공')
+    expect(row(root, ids[2]).querySelector('.ccf-dice')).toBeNull()
+    dice.textContent = 'CC<=60  [ 관찰력 ] (1D100<=60) ＞ 72 ＞ 실패'
+    fireEvent.keyDown(dice, { key: 'Enter' })
+    await waitFor(() => expect(saved().messages[2].text).toBe('CC<=60  [ 관찰력 ] (1D100<=60) ＞ 72 ＞ 실패'), { timeout: 3000 })
+    expect(row(root, ids[2]).querySelector('.ccf-dice-v')).toHaveTextContent('72')
+    expect(row(root, ids[2]).querySelector('.ccf-dice-w')).toHaveTextContent('실패')
+
+    // system: 이름 줄 없이 글만
+    openEdit(row(root, ids[3]).querySelector('.ccf-msg')!)
+    const sys = within(root).getByRole('textbox', { name: '메시지 내용' })
+    expect(sys.textContent).toBe('[ 하늘 ] 이성 : 60 → 57')
+    expect(row(root, ids[3]).querySelector('.ccf-name')).toBeNull()
+    sys.textContent = '[ 하늘 ] 이성 : 60 → 55'
+    fireEvent.keyDown(sys, { key: 'Enter' })
+    await waitFor(() => expect(saved().messages[3].text).toBe('[ 하늘 ] 이성 : 60 → 55'), { timeout: 3000 })
+    expect(row(root, ids[3]).querySelector('.ccf-sys-val')).toHaveTextContent('60 → 55')
+
+    // 옮기기 · 지우기는 그대로
+    fireEvent.click(row(root, ids[2]).querySelector('.ccf-msg')!)
     fireEvent.keyDown(row(root, ids[2]), { key: 'ArrowUp' })
     await waitFor(() => expect(saved().messages.map((m) => m.id)).toEqual([ids[0], ids[2], ids[1], ids[3], ids[4]]), { timeout: 3000 })
     expect(row(root, ids[2])).toHaveAttribute('aria-selected', 'true')
     fireEvent.keyDown(row(root, ids[2]), { key: 'Backspace' })
     await waitFor(() => expect(saved().messages.map((m) => m.id)).not.toContain(ids[2]), { timeout: 3000 })
-  })
+  }, 15000)
 
   it('패널: 서술자 · 탭 끄기 · 전체 다듬기 · 찾아 바꾸기 (GM 은 처음부터 서술자가 아니다)', async () => {
     const { client, row: doc, saved, ids } = seedLog()

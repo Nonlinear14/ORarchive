@@ -153,12 +153,14 @@ describe('코코포리아 로그 편집 연산', () => {
     expect(t.messages[1].color).toBeUndefined()
   })
 
-  it('찾아 바꾸기는 대사만 (판정 · system · 표 결과는 그대로)', () => {
+  it('찾아 바꾸기는 모든 메시지의 글 (판정 · system · 표 결과도, 2026-12-12) — 이름은 그대로', () => {
     const content = sample()
-    expect(countCcfMatches(content.messages, '하늘')).toBe(0)
     expect(countCcfMatches(content.messages, '누구')).toBe(1)
+    const n = countCcfMatches(content.messages, '하늘')
+    expect(n).toBeGreaterThan(0)
     const s = resolveCcfLog(replaceAllCcf('하늘', '바다')(stored()))
-    expect(s.messages[4].text).toBe('[ 하늘 ] 이성 : 60 → 57')
+    expect(s.messages[4].text).toBe('[ 바다 ] 이성 : 60 → 57')
+    expect(s.messages.map((m) => m.speaker)).toEqual(content.messages.map((m) => m.speaker))
   })
 
   it('문서 경로: 코코포리아 로그는 코코포리아 로그 편집으로', () => {

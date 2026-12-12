@@ -23,7 +23,7 @@ import { displayableImage } from '../../../../lib/publicUrl'
 /**
  * 코코포리아 로그 미리보기 (Roll20 로그 미리보기와 같은 방식: 그림자 DOM 안에 그리고, 메시지를 그 자리에서 고친다).
  * 코코포리아 글에는 꾸밈이 없어서 글자만 고친다 (굵게 · 기울임 없음). Enter 적용 · Shift+Enter 줄바꿈 · Esc 취소.
- * system · 주사위 · 표 결과 메시지는 내용을 고칠 수 없다 (복제 · 이동 · 삭제는 된다).
+ * system · 주사위 · 표 결과 메시지도 원래 글 한 줄을 그대로 고친다 (2026-12-12 — 고치면 카드를 다시 읽고, 형식이 깨지면 보통 대사로 보인다).
  */
 
 const CCF_OVERLAY_CSS = `
@@ -228,8 +228,9 @@ function EditingBody({
   }
   // 표정 (2026-12-07): 그 캐릭터에게 표정이 있으면 이름 옆에 드롭다운 (서술자는 저널이 없어 빼고)
   const faces = (!row.narrator && message.speaker && content.characters[message.speaker]?.faces) || []
-  // 이름 줄은 그대로 두고 글만 고친다
-  const head = ccfBodyHtml(content, { ...row, message: { ...message, text: '' } }, faces.length ? FACE_SLOT : '').replace(/<span class="ccf-text">.*<\/span>$/, '')
+  // 이름 줄은 그대로 두고 글만 고친다 (system · 주사위 · 표 카드도 수정 중에는 원래 글 한 줄 — system 은 이름 줄 없이)
+  const headMessage = { ...message, text: '', ...(row.kind.kind === 'system' ? { speaker: '' } : {}) }
+  const head = ccfBodyHtml(content, { ...row, kind: { kind: 'talk' }, message: headMessage }, faces.length ? FACE_SLOT : '').replace(/<span class="ccf-text">.*<\/span>$/, '')
   const { headRef, slot } = useFaceSlot(faces.length > 0, head)
 
   return (

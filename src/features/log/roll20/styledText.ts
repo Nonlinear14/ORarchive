@@ -1,10 +1,9 @@
 /**
  * 꾸민 글자 메시지 (롤꾸: style 이 붙은 <a>·<span> 등 → html 로 저장된 메시지).
- * 꾸밈(요소·style)은 그대로 두고 글자만 고친다. 판정 메시지·시트 판정·인라인 판정 결과는 고치지 않는다.
+ * 꾸밈(요소·style)은 그대로 두고 글자만 고친다.
+ * 2026-12-12: 판정 메시지(/r) · 시트 판정 템플릿 · 인라인 판정 결과의 글자 · 숫자도 같은 방식으로 고친다 (칸 · 색 · 표 모양은 그대로).
  */
 import type { LogMessage } from './model'
-
-const LOCKED = '.inlinerollresult, .sheet-rolltemplate'
 
 function fragmentOf(html: string): DocumentFragment {
   const template = document.createElement('template')
@@ -12,13 +11,11 @@ function fragmentOf(html: string): DocumentFragment {
   return template.content
 }
 
-/** 고칠 수 있는 글자 조각 (인라인 판정 결과 속 글자는 빼고) */
+/** 고칠 수 있는 글자 조각 (모든 글자 — 판정 결과 속 글자 · 숫자도) */
 function editableTextNodes(root: Node): Text[] {
   const out: Text[] = []
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    if (!node.parentElement?.closest(LOCKED)) out.push(node as Text)
-  }
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) out.push(node as Text)
   return out
 }
 
@@ -27,7 +24,7 @@ const cache = new WeakMap<LogMessage, boolean>()
 /** html 로 저장됐지만 꾸민 글자라서 글자를 고칠 수 있는 메시지인가 */
 export function isStyledEditable(message: LogMessage): boolean {
   if (message.text !== undefined || message.html === undefined) return false
-  if (message.kind === 'roll' || message.kind === 'hidden' || message.html.includes('sheet-rolltemplate')) return false
+  if (message.kind === 'hidden') return false
   const hit = cache.get(message)
   if (hit !== undefined) return hit
   const result = editableTextNodes(fragmentOf(message.html)).some((t) => (t.textContent ?? '').trim() !== '')
@@ -35,9 +32,9 @@ export function isStyledEditable(message: LogMessage): boolean {
   return result
 }
 
-/** 수정 칸 안에서 고치면 안 되는 부분(인라인 판정·이미지)을 잠근다 */
+/** 수정 칸 안에서 고치면 안 되는 부분(이미지)을 잠근다 */
 export function lockInlineParts(root: HTMLElement) {
-  for (const el of root.querySelectorAll(`${LOCKED}, img`)) el.setAttribute('contenteditable', 'false')
+  for (const el of root.querySelectorAll('img')) el.setAttribute('contenteditable', 'false')
 }
 
 /** 꾸민 글자 메시지에서 찾을 글자 수 */

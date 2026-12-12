@@ -255,7 +255,7 @@ describe('Roll20 로그 편집 — 편집 화면', () => {
     await waitFor(() => expect(saved().messages[1].text).toBe('서가 번호가 **이상해요**.'), { timeout: 3000 })
   })
 
-  it('꾸민 글자(롤꾸)는 꾸밈을 둔 채 바로 고친다 · 인라인 판정은 잠겨 있다', async () => {
+  it('꾸민 글자(롤꾸)는 꾸밈을 둔 채 바로 고친다 · 인라인 판정 결과도 고칠 수 있다 (2026-12-12)', async () => {
     const fake = createFakeSupabase()
     const html = SAMPLE.replace(
       '1923년 가을, 아컴.',
@@ -268,11 +268,12 @@ describe('Roll20 로그 편집 — 편집 화면', () => {
     openEdit(row(root, '-d1').querySelector('.message a')!)
     const box = within(root).getByRole('textbox', { name: '메시지 내용' })
     expect(box.querySelector('a')).toHaveAttribute('style', 'color: #8d7d94 ; font-size: 20px')
-    expect(box.querySelector('.inlinerollresult')).toHaveAttribute('contenteditable', 'false')
+    expect(box.querySelector('.inlinerollresult')).not.toHaveAttribute('contenteditable')
     box.querySelector('a')!.textContent = '안개 낀 서고'
+    box.querySelector('.inlinerollresult')!.textContent = '17'
     fireEvent.keyDown(box, { key: 'Enter' })
     await waitFor(
-      () => expect(saved().messages[0].html).toBe('<a style="color: #8d7d94 ; font-size: 20px">안개 낀 서고</a> <span class="inlinerollresult showtip">15</span>'),
+      () => expect(saved().messages[0].html).toBe('<a style="color: #8d7d94 ; font-size: 20px">안개 낀 서고</a> <span class="inlinerollresult showtip">17</span>'),
       { timeout: 3000 },
     )
     expect(row(root, '-d1').querySelector('a')).toHaveTextContent('안개 낀 서고')
@@ -290,7 +291,8 @@ describe('Roll20 로그 편집 — 편집 화면', () => {
     expect(row(root, '-r1')).toHaveAttribute('aria-selected', 'true')
     expect(within(root).queryByRole('textbox', { name: '메시지 내용' })).toBeNull() // 한 번 누르면 수정은 아님
     const toolbar = within(row(root, '-r1')).getByRole('toolbar', { name: '메시지 편집' })
-    expect(within(toolbar).getByRole('button', { name: /수정/ })).toBeDisabled()
+    // 판정 메시지도 2026-12-12 부터 고칠 수 있다
+    expect(within(toolbar).getByRole('button', { name: /수정/ })).toBeEnabled()
     expect(within(toolbar).queryByRole('button', { name: '위로' })).toBeNull()
 
     // ↑ 두 번: 옮긴 메시지(-r1)가 계속 선택돼 있다

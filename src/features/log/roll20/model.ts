@@ -9,7 +9,7 @@ import { readFaces, type Face } from '../faces'
  *
  * - 수정할 수 있는 메시지(글자·줄바꿈·굵게·기울임만 있는 대사)는 `text` 로 저장한다 (*기울임* **굵게**, 줄바꿈 \n).
  * - 그 밖의 메시지(시트 판정·주사위·인라인 굴림·꾸민 글자·이미지)는 정리(DOMPurify)한 `html` 로 저장한다.
- *   꾸민 글자는 꾸밈을 둔 채 글자만 고칠 수 있다(`styledText.ts`). 판정·주사위(인라인 판정 포함)는 고칠 수 없다.
+ *   꾸민 글자 · 판정 · 시트 판정 템플릿은 꾸밈을 둔 채 글자 · 숫자만 고칠 수 있다(`styledText.ts`, 판정은 2026-12-12 부터).
  */
 export const ROLL20_LOG_FORMAT = 'roll20-log'
 export const ROLL20_LOG_VERSION = 1

@@ -1,7 +1,6 @@
 import type { Json } from '../../../lib/database.types'
 import type { DocumentContent } from '../../../lib/documents'
 import { newMessageId, type LogEdit } from '../roll20/edits'
-import { classifyMessage } from './classify'
 import type { CcfMessage, CcfOptions, DividerChoice, TabSetting } from './model'
 
 /**
@@ -99,12 +98,10 @@ export const setCcfDivider =
     return { ...stored, options: next }
   }
 
-/** 찾아 바꾸기: 고칠 수 있는 대사만 (system · 주사위 · 표 결과는 그대로) */
-const isTalk = (speaker: unknown, text: string) => classifyMessage({ speaker: typeof speaker === 'string' ? speaker : '', text }).kind === 'talk'
-
+/** 찾아 바꾸기: 모든 메시지의 글 (2026-12-12 — system · 주사위 · 표 결과도 고칠 수 있게 되면서 함께) */
 export function countCcfMatches(messages: CcfMessage[], find: string): number {
   if (!find) return 0
-  return messages.reduce((n, m) => (isTalk(m.speaker, m.text) ? n + m.text.split(find).length - 1 : n), 0)
+  return messages.reduce((n, m) => n + m.text.split(find).length - 1, 0)
 }
 
 export const replaceAllCcf =
@@ -113,7 +110,7 @@ export const replaceAllCcf =
     if (!find) return stored
     let changed = false
     const list = messagesOf(stored).map((m) => {
-      if (!isObject(m) || typeof m.text !== 'string' || !m.text.includes(find) || !isTalk(m.speaker, m.text)) return m
+      if (!isObject(m) || typeof m.text !== 'string' || !m.text.includes(find)) return m
       changed = true
       return { ...m, text: m.text.split(find).join(replacement) }
     })
