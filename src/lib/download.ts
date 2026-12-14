@@ -10,3 +10,16 @@ export function downloadTextFile(fileName: string, content: string, type = 'text
   link.remove()
   setTimeout(() => URL.revokeObjectURL(url), 2000)
 }
+
+/** 만든 파일(Blob)을 내려받기 */
+export function downloadBlob(fileName: string, blob: Blob): void {
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = fileName
+  link.rel = 'noopener'
+  document.body.append(link)
+  link.click()
+  link.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 5000)
+}
