@@ -266,7 +266,7 @@ export function CcfPanel({ content, apply, notify }: PanelProps) {
         </div>
         <div className="fr-foot">
           <span className="field-help" role="status">
-            {find ? `${matches.toLocaleString('ko-KR')}곳 찾음` : '수정할 수 있는 대사에서만 찾아요'}
+            {find ? `${matches.toLocaleString('ko-KR')}곳 찾음` : '메시지 글에서 찾아요 (이름은 그대로)'}
           </span>
           <button
             type="button"
