@@ -29,6 +29,8 @@ import { CcfPanel } from './CcfPanel'
 import { useSelectionKeys, type DropTarget } from '../../roll20/editor/messageSelect'
 import { CcfPreview } from './CcfPreview'
 import { isCcfEditable } from './editing'
+import { EpubDialog } from '../../epub/EpubDialog'
+import { setEpubInfo } from '../../epub/epubInfo'
 
 const HISTORY_LIMIT = 50
 const TOUCH_QUERY = '(max-width: 750px), (hover: none)'
@@ -159,6 +161,7 @@ function CcfEditor({ doc, draft, content, status, offlineCopy, edit, flush, chil
     show(`프로필 이미지 ${avatarFailed}개는 저널로 넣지 못했어요. 캐릭터 목록에서 저널을 직접 넣을 수 있어요.`, 'error')
   }, [avatarFailed, show])
   const { apply, undo, redo, canUndo, canRedo } = useLogHistory(draft.content, edit)
+  const [epubOpen, setEpubOpen] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [menuId, setMenuId] = useState<string | null>(null)
   // 선택한 메시지 (PC): 한 번 누르면 선택, 더블 클릭하면 수정. 옮겨도 같은 메시지가 선택된 채로
@@ -346,9 +349,22 @@ function CcfEditor({ doc, draft, content, status, offlineCopy, edit, flush, chil
             >
               <Icon name="code" /> 블로그용 코드 복사
             </button>
+            <button type="button" className="btn" onClick={() => setEpubOpen(true)}>
+              <Icon name="library" /> 전자책(EPUB) 저장
+            </button>
             <p className="field-help">
-              HTML 파일은 바로 열어 볼 수 있는 완성된 페이지예요. 블로그용 코드는 티스토리 등의 HTML 편집 모드에 붙여 넣어요. 지금 보이는 모양 그대로(숨긴 탭 · 메시지 제외) 내보내요.
+              HTML 파일은 바로 열어 볼 수 있는 완성된 페이지예요. 블로그용 코드는 티스토리 등의 HTML 편집 모드에 붙여 넣어요. 전자책은 EPUB 파일로 저장해 전자책 앱에서 읽어요. 지금 보이는 모양 그대로(숨긴 탭 · 메시지 제외) 내보내요.
             </p>
+            {epubOpen && (
+              <EpubDialog
+                title={draft.title}
+                info={content.epub ?? {}}
+                bodyHtml={() => ccfBlogCode(content)}
+                onRemember={(info) => edit({ content: setEpubInfo(info)(draft.content) })}
+                onDone={(message) => show(message, message.includes('남았어요') ? 'error' : undefined)}
+                onClose={() => setEpubOpen(false)}
+              />
+            )}
           </div>
           <div className="canvas-footer">
             <span>✧ ORarchive Log Engine</span>

@@ -2,6 +2,7 @@ import type { Json } from '../../../lib/database.types'
 import type { DocumentContent } from '../../../lib/documents'
 import { HEX, type AvatarShape, type CharacterSetting } from '../roll20/model'
 import { readFaces } from '../faces'
+import { readEpubInfo, type EpubInfo } from '../epub/epubInfo'
 
 /**
  * 코코포리아 채팅 로그 (documents.type = 'log' 의 content, format 'ccfolia-log').
@@ -62,6 +63,8 @@ export interface CcfoliaLogContent {
   narrators: string[]
   options: CcfOptions
   source?: { name?: string; importedAt: string }
+  /** 전자책 저장 창에 적은 날짜 · 룰 (2026-12-14) */
+  epub?: EpubInfo
 }
 
 export type DividerTone = 'light' | 'dark'
@@ -164,6 +167,7 @@ export function resolveCcfLog(stored: DocumentContent): CcfoliaLogContent {
     narrators,
     options: readOptions(raw.options),
     ...(source ? { source } : {}),
+    ...(readEpubInfo(raw.epub) ? { epub: readEpubInfo(raw.epub) } : {}),
   }
 }
 

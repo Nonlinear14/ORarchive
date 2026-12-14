@@ -39,6 +39,8 @@ import type { DetectedColors } from '../detectColors'
 import { LogPanel } from './LogPanel'
 import { LogPreview, type MessageAction, type MessageEdit, type SpeakerTarget } from './LogPreview'
 import { useSelectionKeys, type DropTarget } from './messageSelect'
+import { EpubDialog } from '../../epub/EpubDialog'
+import { setEpubInfo } from '../../epub/epubInfo'
 
 const HISTORY_LIMIT = 50
 const TOUCH_QUERY = '(max-width: 750px), (hover: none)'
@@ -163,6 +165,7 @@ interface EditorProps {
 function LogEditor({ doc, draft, content, status, offlineCopy, edit, flush, children }: EditorProps) {
   const { toast, show } = useToast()
   const { apply, undo, redo, canUndo, canRedo } = useLogHistory(draft.content, edit)
+  const [epubOpen, setEpubOpen] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   // 미리보기에서 읽은 원래 색 (저장하지 않음). 지금 안 보이는 캐릭터(숨김)는 전에 읽은 색을 남겨 둔다
   const [detected, setDetected] = useState<DetectedColors>({})
@@ -373,9 +376,22 @@ function LogEditor({ doc, draft, content, status, offlineCopy, edit, flush, chil
             >
               <Icon name="code" /> 블로그용 코드 복사
             </button>
+            <button type="button" className="btn" onClick={() => setEpubOpen(true)}>
+              <Icon name="library" /> 전자책(EPUB) 저장
+            </button>
             <p className="field-help">
-              HTML 파일은 바로 열어 볼 수 있는 완성된 페이지예요. 블로그용 코드는 티스토리 등의 HTML 편집 모드에 붙여 넣어요. 지금 보이는 모양 그대로(숨긴 메시지 제외) 내보내요.
+              HTML 파일은 바로 열어 볼 수 있는 완성된 페이지예요. 블로그용 코드는 티스토리 등의 HTML 편집 모드에 붙여 넣어요. 전자책은 EPUB 파일로 저장해 전자책 앱에서 읽어요. 지금 보이는 모양 그대로(숨긴 메시지 제외) 내보내요.
             </p>
+            {epubOpen && (
+              <EpubDialog
+                title={draft.title}
+                info={content.epub ?? {}}
+                bodyHtml={() => logBlogCode(content)}
+                onRemember={(info) => edit({ content: setEpubInfo(info)(draft.content) })}
+                onDone={(message) => show(message, message.includes('남았어요') ? 'error' : undefined)}
+                onClose={() => setEpubOpen(false)}
+              />
+            )}
           </div>
           <div className="canvas-footer">
             <span>✧ ORarchive Log Engine</span>

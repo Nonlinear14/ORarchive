@@ -1,5 +1,6 @@
 import type { Json } from '../../../lib/database.types'
 import type { DocumentContent } from '../../../lib/documents'
+import { readEpubInfo, type EpubInfo } from '../epub/epubInfo'
 import { isStyledEditable } from './styledText'
 import { readFaces, type Face } from '../faces'
 
@@ -92,6 +93,8 @@ export interface Roll20LogContent {
    */
   rule?: string
   source?: { name?: string; importedAt: string }
+  /** 전자책 저장 창에 적은 날짜 · 룰 (2026-12-14) */
+  epub?: EpubInfo
 }
 
 export const defaultLogOptions: LogOptions = {
@@ -195,6 +198,7 @@ export function resolveLog(stored: DocumentContent): Roll20LogContent {
     extCss: str(raw.extCss) ?? '',
     ...(str(raw.rule) !== undefined ? { rule: str(raw.rule) } : {}),
     ...(source ? { source } : {}),
+    ...(readEpubInfo(raw.epub) ? { epub: readEpubInfo(raw.epub) } : {}),
   }
 }
 
